@@ -8,11 +8,16 @@ import { switchHomeRing, getActiveRingIndex } from "../render/home.js";
 
 export var TUTORIAL_STORAGE_KEY = "ragnarsDen.tutorial.v1";
 
-var MOBILE_MAX = 800; // matches the sidebar's off-canvas breakpoint
+// The sidebar's drawer breakpoint (css/layout/sidebar.css): phones, also
+// on their side.
+var MOBILE_QUERY = "(max-width:800px), (max-width:1000px) and (max-height:500px) and (pointer:coarse)";
 var GAP = 14;         // space between the lit target and the popup
 var EDGE = 12;        // keep the popup this far from the viewport edge
 
-function isMobile(){ return window.innerWidth <= MOBILE_MAX; }
+function isMobile(){
+  if(window.matchMedia) return window.matchMedia(MOBILE_QUERY).matches;
+  return window.innerWidth <= 800;
+}
 function byId(id){ return function(){ return document.getElementById(id); }; }
 
 /* On phones the sidebar is off-canvas, so its steps point at the
@@ -210,6 +215,12 @@ function position(){
   if(key === lastKey) return;
   lastKey = key;
 
+  // An iPhone's status bar, notch and home bar (the overlay's padding in
+  // tutorial.css, 0 elsewhere): the popup stays clear of them too.
+  var cs = getComputedStyle(document.getElementById("tutorial"));
+  var inT = parseFloat(cs.paddingTop) || 0, inR = parseFloat(cs.paddingRight) || 0;
+  var inB = parseFloat(cs.paddingBottom) || 0, inL = parseFloat(cs.paddingLeft) || 0;
+
   // No target: center over the content area beside the sidebar, where
   // the home hub sits, rather than over the whole window.
   if(!el){
@@ -248,24 +259,28 @@ function position(){
     bottom: Math.max(spot.bottom, r.bottom)
   };
   var space = {
-    bottom: vh - box.bottom,
-    top: box.top,
-    right: vw - box.right,
-    left: box.left
+    bottom: vh - inB - box.bottom,
+    top: box.top - inT,
+    right: vw - inR - box.right,
+    left: box.left - inL
   };
-  var side = ["bottom", "top", "right", "left"].find(function(s){
-    var need = (s === "top" || s === "bottom") ? ph : pw;
-    return space[s] >= need + GAP + EDGE;
-  }) || "bottom";
+  var sides = ["bottom", "top", "right", "left"];
+  function spare(s){ return space[s] - ((s === "top" || s === "bottom") ? ph : pw) - GAP - EDGE; }
+  // None fits (a small phone on its side): the roomiest, kept on the
+  // screen below even if it covers a little of the target.
+  var side = sides.find(function(s){ return spare(s) >= 0; }) ||
+    sides.slice().sort(function(a, b){ return spare(b) - spare(a); })[0];
 
   var left, top;
   if(side === "bottom" || side === "top"){
-    left = Math.min(Math.max(cx - pw / 2, EDGE), vw - pw - EDGE);
+    left = cx - pw / 2;
     top = side === "bottom" ? box.bottom + GAP : box.top - GAP - ph;
   }else{
-    top = Math.min(Math.max(cy - ph / 2, EDGE), vh - ph - EDGE);
+    top = cy - ph / 2;
     left = side === "right" ? box.right + GAP : box.left - GAP - pw;
   }
+  left = Math.max(EDGE + inL, Math.min(left, vw - pw - EDGE - inR));
+  top = Math.max(EDGE + inT, Math.min(top, vh - ph - EDGE - inB));
   els.pop.style.left = left + "px";
   els.pop.style.top = top + "px";
 

@@ -177,14 +177,16 @@ function startDrag(){
   li.classList.add("dragging");
   list.classList.add("reordering");
   moveDrag();
+  // On a phone on its side the whole sidebar scrolls, not the list.
+  var box = getComputedStyle(list).overflowY==="visible" ? list.parentNode : list;
   (function edgeScroll(){
     if(!press || !press.drag) return;
-    var r = list.getBoundingClientRect();
+    var r = box.getBoundingClientRect();
     var step = press.lastY < r.top + EDGE ? -6 : press.lastY > r.bottom - EDGE ? 6 : 0;
     if(step){
-      var before = list.scrollTop;
-      list.scrollTop += step;
-      if(list.scrollTop!==before) moveDrag();
+      var before = box.scrollTop;
+      box.scrollTop += step;
+      if(box.scrollTop!==before) moveDrag();
     }
     requestAnimationFrame(edgeScroll);
   })();

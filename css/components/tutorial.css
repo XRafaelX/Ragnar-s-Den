@@ -1,6 +1,11 @@
 /* First-run tutorial: dimmed page, lit spotlight and a pointing popup. */
 
-#tutorial{position:fixed;inset:0;z-index:1300;animation:tut-fade .25s ease;}
+/* The padding moves nothing (everything in it is absolute): the popup's
+   placing in js/ui/tutorial.js reads an iPhone's insets from it. */
+#tutorial{
+  position:fixed;inset:0;z-index:1300;animation:tut-fade .25s ease;
+  padding:env(safe-area-inset-top, 0px) env(safe-area-inset-right, 0px) env(safe-area-inset-bottom, 0px) env(safe-area-inset-left, 0px);
+}
 #tutorial.out{opacity:0;transition:opacity .25s ease;}
 
 /* Swallows clicks so the tour can't be half-driven by the page below. */

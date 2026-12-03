@@ -2,7 +2,7 @@
 
 /* ---------------- Dice tray & Smooth Animations ---------------- */
 #dice-fab{
-  position:fixed;right:22px;bottom:calc(22px + env(safe-area-inset-bottom, 0px));
+  position:fixed;right:calc(22px + env(safe-area-inset-right, 0px));bottom:calc(22px + env(safe-area-inset-bottom, 0px));
   width:54px;height:54px;border-radius:50%;
   background:linear-gradient(135deg, var(--brass) 0%, var(--brass-active) 100%);
   color:#fff;
@@ -15,11 +15,11 @@
 #dice-fab:active{transform:scale(0.92);}
 
 #dice-tray{
-  position:fixed;right:22px;bottom:calc(88px + env(safe-area-inset-bottom, 0px));width:320px;max-width:calc(100vw - 28px);
+  position:fixed;right:calc(22px + env(safe-area-inset-right, 0px));bottom:calc(88px + env(safe-area-inset-bottom, 0px));width:320px;max-width:calc(100vw - 28px);
   /* One height whatever the roll adds, so the dice never move: the history
      gives up its room to the follow-up buttons. Too short a screen scrolls. */
-  --tray-room:calc(100vh - 96px - env(safe-area-inset-bottom, 0px));
-  --tray-room:calc(100dvh - 96px - env(safe-area-inset-bottom, 0px));
+  --tray-room:calc(100vh - 96px - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px));
+  --tray-room:calc(100dvh - 96px - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px));
   height:min(600px, var(--tray-room));
   overflow-x:hidden;overflow-y:auto;
   background:linear-gradient(180deg, #221c32 0%, var(--ink-deep) 100%);
@@ -350,7 +350,7 @@
 
 /* Floating Roll Toast Notification */
 .floating-roll-toast{
-  position:fixed;bottom:88px;left:50%;transform:translateX(-50%) translateY(30px);
+  position:fixed;bottom:calc(88px + env(safe-area-inset-bottom, 0px));left:50%;transform:translateX(-50%) translateY(30px);
   background:linear-gradient(135deg, var(--parchment) 0%, var(--field-bg) 100%);
   border:1px solid var(--brass);border-radius:12px;
   padding:10px 18px;display:none;align-items:center;gap:12px;
@@ -383,7 +383,7 @@
 .die-btn.selected{border-color:var(--brass-bright);background:color-mix(in srgb, var(--brass) 22%, transparent);color:#fff;}
 
 @media (max-width:800px){
-  #dice-tray{right:12px;left:12px;width:auto;max-width:none;bottom:calc(84px + env(safe-area-inset-bottom, 0px));}
-  #dice-tray{--tray-room:calc(100vh - 92px - env(safe-area-inset-bottom, 0px));--tray-room:calc(100dvh - 92px - env(safe-area-inset-bottom, 0px));}
-  #dice-fab{right:16px;bottom:calc(16px + env(safe-area-inset-bottom, 0px));}
+  #dice-tray{right:calc(12px + env(safe-area-inset-right, 0px));left:calc(12px + env(safe-area-inset-left, 0px));width:auto;max-width:none;bottom:calc(84px + env(safe-area-inset-bottom, 0px));}
+  #dice-tray{--tray-room:calc(100vh - 92px - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px));--tray-room:calc(100dvh - 92px - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px));}
+  #dice-fab{right:calc(16px + env(safe-area-inset-right, 0px));bottom:calc(16px + env(safe-area-inset-bottom, 0px));}
 }

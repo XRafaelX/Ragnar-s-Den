@@ -10,11 +10,13 @@
 #bottom-sheet-scrim.open{opacity:1;pointer-events:auto;}
 #bottom-sheet{
   position:fixed;left:0;right:0;bottom:0;margin:0 auto;max-width:520px;
-  max-height:85vh;overflow-y:auto;
+  max-height:85vh;max-height:85dvh;overflow-y:auto;
   background:linear-gradient(180deg, var(--parchment) 0%, var(--ink-deep) 100%);
   border:1px solid var(--rule);border-bottom:none;border-radius:16px 16px 0 0;
   box-shadow:0 -14px 40px rgba(0,0,0,.6);
   z-index:1151;padding:10px 20px 26px;
+  /* Its last button above an iPhone's home bar (0 elsewhere). */
+  padding-bottom:calc(26px + env(safe-area-inset-bottom, 0px));
   transform:translateY(100%);pointer-events:none;
   /* Hidden once it has slid away, or its shadow would peek up over the
      bottom of every screen. */

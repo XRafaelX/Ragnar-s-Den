@@ -3,6 +3,8 @@
 /* Import/export + confirm modal (rd- prefix avoids clashing with Bootstrap's .modal) */
 .rd-backdrop{
   position:fixed;inset:0;background:rgba(0,0,0,.7);display:none;align-items:center;justify-content:center;z-index:1100;
+  /* A tall modal stays clear of an iPhone's status bar, notch and home bar. */
+  padding:env(safe-area-inset-top, 0px) env(safe-area-inset-right, 0px) env(safe-area-inset-bottom, 0px) env(safe-area-inset-left, 0px);
 }
 .rd-backdrop.open{display:flex;}
 .rd-modal{
@@ -13,7 +15,12 @@
   box-shadow:0 18px 50px rgba(0,0,0,.6);
 }
 .rd-modal-wide{
-  max-width:680px;width:94%;max-height:88vh;display:flex;flex-direction:column;
+  max-width:680px;width:94%;max-height:88vh;max-height:88dvh;display:flex;flex-direction:column;
+}
+/* A short screen (a phone on its side): a dialog taller than it scrolls,
+   or its close button would be off the top. */
+@media (max-height:600px){
+  .rd-modal:not(.rd-modal-wide){max-height:calc(100% - 16px);overflow-y:auto;}
 }
 .rd-modal-header{
   display:flex;align-items:center;justify-content:space-between;margin-bottom:12px;padding-bottom:8px;border-bottom:1px solid var(--rule);

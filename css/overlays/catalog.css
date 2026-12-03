@@ -4,6 +4,11 @@
 #catalog-overlay{
   position:fixed;inset:0;background:var(--ink-deep);z-index:950;
   display:none;flex-direction:column;
+  /* Clear of an iPhone's status bar and, on its side, the notch (0
+     elsewhere). The bottom is left to the content, which has room. */
+  padding-top:env(safe-area-inset-top, 0px);
+  padding-left:env(safe-area-inset-left, 0px);
+  padding-right:env(safe-area-inset-right, 0px);
 }
 #catalog-overlay.open{display:flex;}
 #catalog-header{
@@ -53,7 +58,7 @@
 .catalog-pill-more .tp-trigger.catalog-pill-more-btn:hover,.catalog-pill-more.open .catalog-pill-more-btn{color:var(--text-on-parch);border-color:var(--brass);}
 #catalog-pills .catalog-pill-more .tp-menu{left:auto;right:0;min-width:200px;}
 .catalog-pill-more .tp-list{max-height:340px;}
-#catalog-list{flex:1;overflow-y:auto;padding:8px 16px 90px;}
+#catalog-list{flex:1;overflow-y:auto;padding:8px 16px calc(90px + env(safe-area-inset-bottom, 0px));}
 .catalog-group-label{
   font-family:var(--serif);color:var(--brass-bright);font-size:15px;margin:18px 0 6px;padding-bottom:6px;border-bottom:1px solid var(--rule);
 }
@@ -154,7 +159,7 @@
 .catalog-empty{padding:24px;text-align:center;color:var(--text-on-parch-dim);font-size:13px;}
 
 #catalog-fab{
-  position:fixed;right:22px;bottom:22px;
+  position:fixed;right:calc(22px + env(safe-area-inset-right, 0px));bottom:calc(22px + env(safe-area-inset-bottom, 0px));
   width:54px;height:54px;border-radius:50%;
   background:linear-gradient(135deg, var(--brass) 0%, var(--brass-active) 100%);
   color:#fff;display:flex;align-items:center;justify-content:center;
@@ -166,7 +171,7 @@
 #catalog-fab:active{transform:scale(0.92);}
 #catalog-fab.no-custom{display:none;}
 
-#catalog-custom-view{display:none;flex:1;overflow-y:auto;padding:16px;flex-direction:column;gap:14px;}
+#catalog-custom-view{display:none;flex:1;overflow-y:auto;padding:16px 16px calc(16px + env(safe-area-inset-bottom, 0px));flex-direction:column;gap:14px;}
 /* "Back to catalog" sits at the left edge of the centered content column. */
 #catalog-custom-back{align-self:center;width:100%;max-width:1040px;text-align:left;flex:none;}
 #catalog-custom-body{width:100%;}

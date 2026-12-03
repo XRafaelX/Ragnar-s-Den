@@ -35,7 +35,7 @@ body.idle{cursor:none;}
 @media (prefers-reduced-motion:reduce){ #pv-pause, #pv-pause.on{transition:none;} }
 
 #pv-full{
-  position:fixed;top:16px;right:16px;width:44px;height:44px;border-radius:10px;
+  position:fixed;top:calc(16px + env(safe-area-inset-top, 0px));right:calc(16px + env(safe-area-inset-right, 0px));width:44px;height:44px;border-radius:10px;
   display:flex;align-items:center;justify-content:center;cursor:pointer;
   background:rgba(20,17,28,.8);border:1px solid rgba(255,255,255,.12);color:#e8e2f4;
   transition:opacity .4s ease, background .15s ease;

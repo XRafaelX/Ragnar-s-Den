@@ -2,7 +2,7 @@
 
 /* Generic top-of-screen success toast (Armory add confirmations, etc.) */
 .action-toast{
-  position:fixed;top:18px;left:50%;transform:translateX(-50%) translateY(-16px);
+  position:fixed;top:calc(18px + env(safe-area-inset-top, 0px));left:50%;transform:translateX(-50%) translateY(-16px);
   background:linear-gradient(135deg, #2a4a33 0%, #1a3322 100%);
   border:1px solid var(--moss);border-radius:10px;
   padding:11px 20px;font-size:13.5px;color:var(--text-on-ink);

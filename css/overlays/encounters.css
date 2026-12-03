@@ -5,6 +5,11 @@
 #encounter-overlay{
   position:fixed;inset:0;background:var(--ink-deep);z-index:940;
   display:none;flex-direction:column;
+  /* Clear of an iPhone's status bar and, on its side, the notch (0
+     elsewhere). The bottom is left to the content, which has room. */
+  padding-top:env(safe-area-inset-top, 0px);
+  padding-left:env(safe-area-inset-left, 0px);
+  padding-right:env(safe-area-inset-right, 0px);
 }
 #encounter-overlay.open{display:flex;}
 
