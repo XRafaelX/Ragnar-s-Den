@@ -164,12 +164,22 @@ function targetOf(step){
   return (r.width && r.height) ? el : null;
 }
 
+/* A phone on its side scrolls the home menu, so a step's target can be
+   below the screen's edge (or cut by it). */
+function bringIntoView(step){
+  var el = targetOf(step);
+  if(!el || !el.scrollIntoView) return;
+  var r = outerRect(el);
+  if(r.top < 0 || r.bottom > window.innerHeight) el.scrollIntoView({block: "center"});
+}
+
 function go(i){
   if(i < 0) return;
   if(i >= steps.length){ finish(); return; }
   index = i;
   var step = steps[i];
 
+  bringIntoView(step);
   els.step.textContent = "Step " + (i + 1) + " of " + steps.length;
   els.title.textContent = step.title;
   els.text.textContent = typeof step.text === "function" ? step.text() : step.text;

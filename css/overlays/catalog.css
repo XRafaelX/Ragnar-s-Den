@@ -13,6 +13,9 @@
 #catalog-overlay.open{display:flex;}
 #catalog-header{
   padding:14px 16px;border-bottom:1px solid var(--rule);
+  /* Its line reaches the screen's edges past the notch, its contents don't. */
+  margin-left:calc(0px - env(safe-area-inset-left, 0px));margin-right:calc(0px - env(safe-area-inset-right, 0px));
+  padding-left:calc(16px + env(safe-area-inset-left, 0px));padding-right:calc(16px + env(safe-area-inset-right, 0px));
   display:flex;align-items:center;gap:10px;flex:none;
 }
 #catalog-back{
@@ -28,6 +31,9 @@
 #catalog-tabs{
   display:flex;gap:4px;padding:0 16px;border-bottom:1px solid var(--rule);overflow-x:auto;flex:none;
   scrollbar-width:none;-ms-overflow-style:none;
+  /* Like the header: its line reaches the screen's edges. */
+  margin-left:calc(0px - env(safe-area-inset-left, 0px));margin-right:calc(0px - env(safe-area-inset-right, 0px));
+  padding-left:calc(16px + env(safe-area-inset-left, 0px));padding-right:calc(16px + env(safe-area-inset-right, 0px));
 }
 #catalog-tabs::-webkit-scrollbar{display:none;}
 .catalog-tab-btn{

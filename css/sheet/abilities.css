@@ -6,8 +6,17 @@
   grid-template-columns:repeat(3,1fr);
   gap:10px;
 }
-@media (min-width:480px){
+/* The narrowest phones (an iPhone on Display Zoom): three don't fit. */
+@media (max-width:350px){
+  .abilities-grid{grid-template-columns:repeat(2,1fr);}
+}
+/* Six side by side need about 570px inside the card. A small phone on its
+   side gives part of its width to the notch and the dice button. */
+@media (min-width:640px){
   .abilities-grid{grid-template-columns:repeat(6,1fr);}
+}
+@media (max-width:800px) and (max-height:500px) and (pointer:coarse){
+  .abilities-grid{grid-template-columns:repeat(3,1fr);}
 }
 .ability-box{
   border:1px solid var(--rule);

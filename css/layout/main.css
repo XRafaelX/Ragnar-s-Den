@@ -88,3 +88,9 @@ body::before{
     padding-right:calc(14px + env(safe-area-inset-right, 0px));
   }
 }
+/* A phone on its side has width to spare and little height: the sheet
+   leaves the dice button (css/dice/dice.css: 22px in, 54px wide) a column
+   of its own, or it covers the Level up button. */
+@media (max-width:1000px) and (max-height:500px) and (pointer:coarse){
+  #sheet{padding-right:calc(86px + env(safe-area-inset-right, 0px));}
+}

@@ -56,6 +56,17 @@
 .tut-arrow.right{left:0;border-top:none;border-right:none;}
 .tut-arrow.left{left:100%;border-bottom:none;border-left:none;}
 
+/* A phone on its side: beside its target, so narrower and without the dots
+   (the popup says "Step 2 of 10" anyway). */
+@media (max-width:1000px) and (max-height:500px) and (pointer:coarse){
+  .tut-pop{width:290px;}
+  .tut-dots{display:none;}
+}
+@media (max-width:780px) and (max-height:500px) and (pointer:coarse){
+  .tut-pop{width:208px;padding:12px 12px 10px;}
+  .tut-pop p{font-size:13px;margin-bottom:10px;}
+}
+
 @keyframes tut-fade{from{opacity:0;}to{opacity:1;}}
 @keyframes tut-pop-in{from{opacity:0;transform:scale(.92);}to{opacity:1;transform:scale(1);}}
 
