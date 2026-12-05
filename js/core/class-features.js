@@ -3,7 +3,7 @@
    each level, spell slots, proficiencies, and the Features tab's list. */
 import { CLASSES_INFO, CLASS_PROFICIENCIES } from "../data/classes.js";
 import { RACE_TRAITS, RACE_TRAIT_FALLBACK } from "../data/races.js";
-import { RACE_DATA, DRAGONBORN_BREATH, TRAIT_DCS } from "../data/race-data.js";
+import { RACE_DATA, DRAGONBORN_BREATH, TRAIT_DCS, TRAIT_ROLLS } from "../data/race-data.js";
 import { BACKGROUND_INFO, BACKGROUND_INFO_FALLBACK, backgroundFeatures } from "../data/backgrounds.js";
 import { CLASS_PROGRESSION, SUBCLASSES, SPELL_SLOT_TABLE, PACT_SLOT_TABLE } from "../data/progression.js";
 import { featDef, featPicksSummary, featPickDetail } from "./feat-picks.js";
@@ -511,8 +511,10 @@ export function raceTraitFeatures(c){
     // (A card showing only the chosen option already says what was picked.)
     var text = pickedOptionText(t, values);
     var extra = [picked && text===t.text ? "Your picks: " + picked + "." : "", worked || ""].concat(traitDcLines(c, t, values)).filter(Boolean).join("\n");
+    var roll = TRAIT_ROLLS[t.name];
     return {id: "race_" + c.race + "_" + t.name, name: t.name, source: source,
-      text: text + (extra ? "\n\n" + extra : ""), category: "race", isDerived: true};
+      text: text + (extra ? "\n\n" + extra : ""), category: "race", isDerived: true,
+      roll: roll ? {qty: roll.qty, die: roll.die, bonus: 0, label: roll.label} : null};
   }));
 }
 /* Every value picked for a race trait's pick slots ([] for none yet). */

@@ -278,11 +278,11 @@ function featureItemCard(c, item){
 
   top.appendChild(titleGrp);
 
-  // A roll with no other home (Vigilant Rebuke).
+  // A roll with no other home (Vigilant Rebuke, a satyr's Mirthful Leaps).
   if(item.roll){
     var fr = item.roll, frBtn = document.createElement("button");
     frBtn.type = "button"; frBtn.className = "btn small inv-roll-btn ff-roll-btn";
-    frBtn.textContent = fr.qty + "d" + fr.die + fmtMod(fr.bonus);
+    frBtn.textContent = fr.qty + "d" + fr.die + (fr.bonus ? fmtMod(fr.bonus) : "");
     frBtn.title = "Roll " + fr.label;
     frBtn.addEventListener("click", function(){ performRoll(fr.die, fr.qty, fr.bonus, "none", fr.label); });
     titleGrp.appendChild(frBtn);

@@ -418,6 +418,11 @@ test("race traits' reminders (2026-11-03)", async () => {
   assert.deepEqual(r(race("Lightfoot Halfling")), ["Lucky:always", "Halfling Nimbleness:always"]);
   assert.deepEqual(r(race("Goblin")), ["Nimble Escape:bonus"], "Fury of the Small is a resource row");
   assert.deepEqual(r(race("Human")), []);
+  // A satyr's Mirthful Leaps: on the Remember card, and a d8 button on its Features card.
+  assert.deepEqual(r(race("Satyr")), ["Mirthful Leaps:always"]);
+  const leaps = H.raceTraitFeatures(race("Satyr")).find((f) => f.name === "Mirthful Leaps");
+  assert.deepEqual(leaps.roll, { qty: 1, die: 8, bonus: 0, label: "Mirthful Leaps (extra feet)" });
+  assert.equal(H.raceTraitFeatures(race("Satyr")).find((f) => f.name === "Ram").roll, null, "only traits with their own dice");
   const rows = H.characterReminders(race("Half-Orc", { name: "Rogue", subclass: "", level: 2 }));
   assert.deepEqual(rows.map((x) => x.name), ["Savage Attacks", "Cunning Action"], "race traits from level 1");
   assert.equal(rows[0].source, "Race · Half-Orc");

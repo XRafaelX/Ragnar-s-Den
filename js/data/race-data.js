@@ -999,7 +999,14 @@ export var RACE_TRAIT_REMINDS = {
   "Dexterous Feet": {when:"bonus", line:"Use your feet to handle an object, a door or a container"},
   "Glide": {when:"reaction", line:"When you fall 10 feet or more, glide sideways and take no damage"},
   "Khenra Twins": {when:"always", line:"With your twin alive and in sight, reroll a 1 on an attack, check or save"},
-  "Speed Burst": {when:"bonus", line:"With both hands free, 5 feet more walking speed this turn"}
+  "Speed Burst": {when:"bonus", line:"With both hands free, 5 feet more walking speed this turn"},
+  "Mirthful Leaps": {when:"always", line:"On a long or high jump, add a d8 to the feet you cover, even standing"}
+};
+
+/* Dice a trait rolls that nothing else on the sheet rolls, as a button
+   on its Features card: {qty, die, label}. */
+export var TRAIT_ROLLS = {
+  "Mirthful Leaps": {qty:1, die:8, label:"Mirthful Leaps (extra feet)"}
 };
 
 /* Dragonmark traits that add a d4 to some skill checks (Eberron: Rising
