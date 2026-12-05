@@ -381,3 +381,45 @@ export function flamesOn(item){
   if(item.ablaze && !(item.equipped && weaponFlames(item))) delete item.ablaze;
   return !!item.ablaze;
 }
+
+/* ---- Sun Blade ----
+   Only a hilt until a bonus action makes the blade (`lit` on the row):
+   then it's a finesse weapon dealing the blade's damage type, with extra
+   dice against undead, and it sheds light (`bladeLight` on the row: the
+   bright radius, the dim one the same). The blade vanishes when the hilt
+   leaves your hand or its magic stops, cleared here the next time it's
+   looked at, like the Flame Tongue's flames. */
+export function weaponBlade(item){
+  var d = magicItemDef(item);
+  return d && d.blade && magicItemActive(item) ? d.blade : null;
+}
+export function bladeOn(item){
+  if(item.lit && !(item.equipped && weaponBlade(item))) { delete item.lit; delete item.bladeLight; }
+  return !!item.lit;
+}
+/* Why it can't attack now, or "" (it isn't a hilt, or the blade is out). */
+export function bladeProblem(item){
+  var d = magicItemDef(item);
+  if(!d || !d.blade || bladeOn(item)) return "";
+  if(!magicItemActive(item)) return "Only a hilt: attune to it to make the blade";
+  if(!item.equipped) return "Only a hilt: hold it, then make the blade (a bonus action)";
+  return "Only a hilt: make the blade first (a bonus action)";
+}
+/* The light it sheds while the blade is out, in feet: {bright, dim}
+   (dim light reaches that much farther), or null. */
+export function bladeLight(item){
+  var b = weaponBlade(item);
+  if(!b || !b.light || !bladeOn(item)) return null;
+  var r = Number(item.bladeLight) || b.light.bright;
+  return {bright: r, dim: r, min: b.light.min, max: b.light.max, step: b.light.step};
+}
+/* An action widens (+1) or narrows (-1) the light by one step, both
+   radiuses together. False when it's already at the limit. */
+export function stepBladeLight(item, dir){
+  var l = bladeLight(item);
+  if(!l) return false;
+  var r = l.bright + dir * l.step;
+  if(r < l.min || r > l.max) return false;
+  item.bladeLight = r;
+  return true;
+}

@@ -37,6 +37,13 @@
      returning   can be thrown and called back to your hand
      ablaze      a sword lit by a bonus action (Flame Tongue): {qty, die,
                  type}, its extra damage on a hit while the flames last
+     blade       a hilt whose blade a bonus action makes appear or vanish
+                 (Sun Blade): {type (the damage it deals in place of the
+                 weapon's), finesse, undead: {qty, die} (extra damage of
+                 that type to undead), light: {bright, dim, min, max, step}
+                 (feet, and how far an action changes both), proficientWith
+                 (being proficient with any of these weapons is enough)}.
+                 With no blade it can't attack
      coin        a coin flipped for a boon: charges (all back at a long
                  rest) and its sides, each {name, boons}. A boon is {id,
                  text} plus what it does: minutes (lasts that long, else

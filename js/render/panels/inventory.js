@@ -29,7 +29,7 @@ import { renderBackgroundKitCard } from "./background-kit.js";
 import { propulsionGauntlets, infusionWornProblem } from "../../core/infusion-effects.js";
 import { infusionOn, infusionWorks, activeInfusionData, infusionCharges, useInfusionCharge, refuelLevels, refuelSlot, endInfusion, syncInfusions } from "../../core/artificer.js";
 import { itemCharges, spendCharges, potionHealing, drinkPotion } from "../../core/magic-items.js";
-import { magicItemDef, magicItemActive, ringRefuelLevels, ringRefuel, needsAttunement, holsterKnives, attuneProblem, coinCharges, flipCoin, boonProblem, chooseBoon, closeEmptyFlip, endBoon, activeBoons, boonLabel, weaponFlames, flamesOn } from "../../core/magic-items.js";
+import { magicItemDef, magicItemActive, ringRefuelLevels, ringRefuel, needsAttunement, holsterKnives, attuneProblem, coinCharges, flipCoin, boonProblem, chooseBoon, closeEmptyFlip, endBoon, activeBoons, boonLabel, weaponFlames, flamesOn, weaponBlade, bladeOn, bladeProblem, bladeLight, stepBladeLight } from "../../core/magic-items.js";
 import { pipChanged, pipsRefilled, flash } from "../../ui/fx.js";
 import { abilityScore } from "../../core/ability-scores.js";
 import { weaponDataOf } from "../../data/weapons.js";
@@ -1665,6 +1665,9 @@ function weaponRollButtons(c, item, dmgType){
   var gunStop = gun && (item.broken ? "Broken: mend it out of combat at a quarter of its cost" : item.misfired ? (gun.set==="gunslinger" ? "Misfired: clear it first" : "Misfired: repair it first")
     : gun.reload && (Number(item.shots)||0) >= gun.reload ? "Out of shots: reload first" : "");
   if(gunStop){ atkBtn.disabled = true; atkBtn.title = gunStop; }
+  // A Sun Blade with no blade out is only a hilt.
+  var hilt = bladeProblem(item);
+  if(hilt){ atkBtn.disabled = true; atkBtn.title = hilt; }
   atkBtn.addEventListener("click", function(){
     // (parsed and dmgBonus are worked out below, before any click.)
     rollAttack(c, atkBonus, atkRoll.mode, (item.name||"Weapon") + ": Attack",
@@ -1698,6 +1701,7 @@ function weaponRollButtons(c, item, dmgType){
     dmgBtn.disabled = true;
     dmgBtn.title = "Enter damage dice like \"1d8\" to roll";
   }
+  if(hilt){ dmgBtn.disabled = true; dmgBtn.title = hilt; }
   dmgBtn.classList.add("inv-main-btn");
   if(!off || off.stack) buttons.push(dmgBtn);
 
@@ -1875,6 +1879,61 @@ function weaponToggles(c, item, idx, parsed){
         performRoll(flames.die, flames.qty, 0, "none", (item.name||"Weapon") + ": " + item.magicItem + " (" + flames.type + ")");
       });
       out.push(fireBtn);
+    }
+  }
+
+  // Sun Blade: a bonus action makes the blade (or takes it away) while
+  // the hilt is in hand. While it's out: its undead dice, and its light,
+  // widened or narrowed by an action.
+  var blade = item.equipped && weaponBlade(item);
+  if(blade){
+    var drawn = bladeOn(item);
+    var bladeBtn = document.createElement("button");
+    bladeBtn.type = "button";
+    bladeBtn.className = "btn small inv-roll-btn sun-blade-btn" + (drawn ? " primary lit" : "");
+    bladeBtn.setAttribute("aria-pressed", drawn ? "true" : "false");
+    bladeBtn.textContent = drawn ? "Blade out" : "Make the blade";
+    var bladeTag = document.createElement("span");
+    bladeTag.className = "inv-action-tag"; bladeTag.textContent = "Bonus action";
+    bladeBtn.appendChild(bladeTag);
+    bladeBtn.title = drawn
+      ? "A blade of radiance: " + blade.type.toLowerCase() + " damage, finesse. Tap to make it disappear. It also goes if you let go of the hilt."
+      : "A blade of pure radiance springs from the hilt: you can attack with it (finesse, " + blade.type.toLowerCase() + " damage), and it sheds sunlight";
+    bladeBtn.addEventListener("click", function(){
+      if(drawn){ delete item.lit; delete item.bladeLight; } else item.lit = true;
+      redrawKeeping(idx);
+    });
+    out.push(bladeBtn);
+    if(drawn && blade.undead){
+      var undeadDice = blade.undead.qty + "d" + blade.undead.die;
+      var undeadBtn = document.createElement("button");
+      undeadBtn.type = "button"; undeadBtn.className = "btn small inv-roll-btn";
+      undeadBtn.innerHTML = makeDicesSvg() + "+" + undeadDice + " vs undead";
+      undeadBtn.title = item.magicItem + ": a hit on an undead deals an extra " + undeadDice + " " + blade.type.toLowerCase() + " damage";
+      undeadBtn.addEventListener("click", function(){
+        performRoll(blade.undead.die, blade.undead.qty, 0, "none", (item.name||"Weapon") + ": " + item.magicItem + " vs undead (" + blade.type + ")");
+      });
+      out.push(undeadBtn);
+    }
+    var light = drawn && bladeLight(item);
+    if(light){
+      var lightRow = document.createElement("span");
+      lightRow.className = "sun-blade-light";
+      lightRow.title = "Sunlight: bright " + light.bright + " ft, dim " + light.dim + " ft more. An action widens or narrows both by " + light.step + " ft (" + light.min + " to " + light.max + " ft).";
+      var less = document.createElement("button");
+      less.type = "button"; less.className = "sun-blade-step"; less.textContent = "−";
+      less.setAttribute("aria-label", "Narrow the light (an action)");
+      less.disabled = light.bright <= light.min;
+      less.addEventListener("click", function(){ if(stepBladeLight(item, -1)) redrawKeeping(idx); });
+      var more = document.createElement("button");
+      more.type = "button"; more.className = "sun-blade-step"; more.textContent = "+";
+      more.setAttribute("aria-label", "Widen the light (an action)");
+      more.disabled = light.bright >= light.max;
+      more.addEventListener("click", function(){ if(stepBladeLight(item, 1)) redrawKeeping(idx); });
+      var lightText = document.createElement("span");
+      lightText.textContent = "Sunlight " + light.bright + "/" + light.dim + " ft";
+      lightRow.appendChild(less); lightRow.appendChild(lightText); lightRow.appendChild(more);
+      out.push(lightRow);
     }
   }
 

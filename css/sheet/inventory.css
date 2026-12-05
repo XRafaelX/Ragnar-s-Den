@@ -482,3 +482,18 @@
 .enchant-tile{display:flex;flex-direction:column;gap:3px;text-align:left;padding:10px 12px;border-radius:10px;border:1px solid var(--rule);background:transparent;color:var(--text-on-parch);cursor:pointer;}
 .enchant-tile span{font-size:13px;color:var(--text-on-parch-dim);}
 .enchant-tile.selected{border-color:var(--brass);}
+
+/* Sun Blade: the blade switch glows while the blade is out, and the light
+   it sheds has a small − / + stepper (an action each). */
+.sun-blade-btn.lit{animation:sun-blade-glow 2.8s ease-in-out infinite;}
+@keyframes sun-blade-glow{
+  0%,100%{box-shadow:0 0 0 0 transparent;}
+  50%{box-shadow:0 0 14px 1px color-mix(in srgb, var(--brass) 40%, transparent);}
+}
+.sun-blade-light{display:inline-flex;align-items:center;gap:6px;padding:2px 4px;font-size:12px;color:var(--text-on-parch-dim);
+  border:1px solid var(--rule);border-radius:999px;white-space:nowrap;}
+.sun-blade-step{width:24px;height:24px;padding:0;border:none;border-radius:50%;background:transparent;cursor:pointer;
+  font:inherit;font-size:15px;line-height:1;color:var(--brass-bright);transition:background-color .15s ease;}
+@media (hover:hover){ .sun-blade-step:hover:not(:disabled){background:color-mix(in srgb, var(--brass) 15%, transparent);} }
+.sun-blade-step:disabled{opacity:.35;cursor:default;}
+@media (prefers-reduced-motion: reduce){ .sun-blade-btn.lit{animation:none;} }

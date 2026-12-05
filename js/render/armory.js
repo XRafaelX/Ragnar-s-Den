@@ -136,8 +136,11 @@ export function makeCatalogMagicItem(c, name, d, base){
     name: magicRowName(name, d.weaponAny ? wName : ""), type:"weapon", magicItem: name, magic: true, baseWeapon: wName,
     qty:1, equipped:false, notes: w.properties||"",
     damageDice: w.damageDice||"", damageType: w.damageType||"", ability: w.finesse ? "finesse" : (w.ranged ? "dex" : "str"),
-    proficient: isProficientWithWeapon(c, wName, w.category), magicBonus: d.bonus || 0
+    proficient: isProficientWithWeapon(c, wName, w.category) || (d.blade && d.blade.proficientWith || []).some(function(n){ return isProficientWithWeapon(c, n, (WEAPON_DATA[n] || {}).category); }),
+    magicBonus: d.bonus || 0
   };
+  // A Sun Blade deals its blade's damage type.
+  if(w && d.blade && d.blade.type) item.damageType = d.blade.type;
   if(a) item = {
     name: magicRowName(name, d.armorAny ? aName : ""), type:"armor", magicItem: name, magic: true, baseArmor: aName,
     qty:1, equipped:false, category: a.category, baseAC: a.baseAC, magicBonus: d.bonus || 0,

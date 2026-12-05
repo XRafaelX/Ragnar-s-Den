@@ -5,11 +5,14 @@
 import { revenantBladeApplies, martialArtsApplies, reaperDex, weaponDamageDice, shillelaghOn, shillelaghAbilities, pactWeaponCha, weaponAbility,
   elementalCleaver, loadedRound, isMagicWeapon, isKenseiWeapon, magicArrows, chosenWeaponFeature, rageDamageBonus, batteringRoots, duelingBonus,
   gwm2024Bonus, sidearmMasteryBonus, outlawGritBonus, marshalRange, enchantmentOf, arcaneInfusionBonus, classLevelOf, fmtMod } from "./helpers.js";
+import { weaponBlade, bladeOn } from "./magic-items.js";
 
 /* {damageType: the type it deals now (a loaded round's, Elemental
     Cleaver's), parts: the words, in order}. */
 export function weaponSummary(c, item){
-  var abilityLabel = item.ability==="finesse" || revenantBladeApplies(c, item) ? "Finesse" : (item.ability==="dex" ? "DEX" : "STR");
+  // A Sun Blade: finesse while its blade is out.
+  var blade = weaponBlade(item), lit = blade && bladeOn(item);
+  var abilityLabel = item.ability==="finesse" || revenantBladeApplies(c, item) || (lit && blade.finesse) ? "Finesse" : (item.ability==="dex" ? "DEX" : "STR");
   // Martial Arts: a monk weapon uses the better of STR and DEX, and the
   // Martial Arts die when it's bigger than the weapon's.
   if(martialArtsApplies(c, item)) abilityLabel = "Martial Arts (STR or DEX)";
@@ -28,7 +31,7 @@ export function weaponSummary(c, item){
   var cleave = elementalCleaver(c, item);
   // A Gunslinger class gun deals its loaded round's damage type.
   var round = loadedRound(c, item);
-  var dmgType = (round && round.damageType) || (cleave && cleave.type) || item.damageType;
+  var dmgType = (round && round.damageType) || (cleave && cleave.type) || (blade && blade.type) || item.damageType;
   if(item.damageDice) subtitleParts.push(((shil || reaper) && maDice ? maDice.qty + "d" + maDice.die : item.damageDice) + (dmgType ? " " + dmgType : ""));
   subtitleParts.push(abilityLabel);
   subtitleParts.push(item.proficient ? "Proficient" : "Not proficient");

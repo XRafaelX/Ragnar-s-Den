@@ -13,7 +13,7 @@ import { barbarianClassEntry, barbarianRageDamage } from "./character-resources.
 import { classFeatureList, classProficiencies, classLevelOf, classSpellAbility, classCasterType, usesVariant, isMonk2024, isPaladin2024, isRanger2024, isBarbarian2024, isRogue2024, classEntryOf } from "./class-features.js";
 import { songOfVictoryBonus, martialArtsDie } from "./effects.js";
 import { hasFeat } from "./vitals.js";
-import { holsterDamageBonus, coinAttackBonus, magicBonusOf, unarmedItemBonus } from "./magic-items.js";
+import { holsterDamageBonus, coinAttackBonus, magicBonusOf, unarmedItemBonus, weaponBlade, bladeOn } from "./magic-items.js";
 import { abilityScore, abilityScores } from "./ability-scores.js";
 import { conditionRolls } from "./conditions.js";
 import { effectRolls, effectOn, BEAST_FORMS, elementalCleaver, weaponAttackEffect, endRage } from "./effects.js";
@@ -333,6 +333,8 @@ export function weaponAbility(c, item){
   var ab = abilityScores(c);
   var allowed = item.ability==="dex" ? ["dex"] : item.ability==="finesse" ? ["str", "dex"] : ["str"];
   if(martialArtsApplies(c, item) || revenantBladeApplies(c, item)) allowed = ["str", "dex"];
+  // A Sun Blade's blade has the finesse property while it's out.
+  if(bladeOn(item) && weaponBlade(item).finesse) allowed = ["str", "dex"];
   // Reaper: Dexterity for a scythe, only when it's higher (it costs the d8).
   if(reaperScythe(c, item) && mod(ab.dex) > mod(ab.str) && allowed.indexOf("dex")===-1) allowed.push("dex");
   // Shillelagh: the spellcasting ability can stand in for Strength.

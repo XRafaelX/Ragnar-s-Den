@@ -26,7 +26,7 @@ test("magic item data: well formed, our DM's items first, then by rarity, one gr
   assert.deepEqual(Object.keys(MAGIC_ITEM_GROUPS), ["Panais Magic Items"].concat(RARITIES), "the DM's items, then each rarity");
   assert.deepEqual(MAGIC_ITEM_GROUPS["Panais Magic Items"], ["Duality", "Heavy Holster", "Trident of Returning"]);
   const FIELDS = ["kind", "rarity", "attunement", "attuneBy", "text", "holster", "weapon", "weaponAny", "armor", "armorAny", "bonus",
-    "ammunition", "acBonus", "acWhen", "saveBonus", "noPenalty", "setScore", "raiseScore", "heal", "charges", "returning", "coin", "ablaze",
+    "ammunition", "acBonus", "acWhen", "saveBonus", "noPenalty", "setScore", "raiseScore", "heal", "charges", "returning", "coin", "ablaze", "blade",
     "spellAttack", "initiativeAdv", "skillBonus", "skillAdv", "unarmed", "refuel"];
   for(const [group, names] of Object.entries(Object.assign({}, MAGIC_ITEM_GROUPS, {"Plan items": planOnly}))){
     if(group !== "Plan items") assert.deepEqual(names, names.slice().sort(), group + ": alphabetical");

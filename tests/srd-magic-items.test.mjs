@@ -169,3 +169,41 @@ test("Flame Tongue: a Scimitar lit while held and attuned, out when sheathed or 
   sword.attuned = false;
   assert.equal(MI.flamesOn(sword), false, "attunement ended");
 });
+
+test("Sun Blade: only a hilt until the blade is made, then finesse, radiant, +1d8 vs undead, and light from 10 to 30 ft", (t) => {
+  const c = char([{ name: "Paladin", level: 5 }]);
+  c.abilities.dex = 18;
+  const sword = add(t, c, "Sun Blade");
+  assert.deepEqual([sword.baseWeapon, sword.damageType, sword.magicBonus, sword.proficient], ["Longsword", "Radiant", 2, true]);
+  assert.match(MI.bladeProblem(sword), /attune/, "no blade without attunement");
+  sword.attuned = true;
+  sword.equipped = true;
+  assert.match(MI.bladeProblem(sword), /make the blade first/);
+  assert.deepEqual(H.weaponAbility(c, sword).keys, ["str"], "a hilt: Strength (the longsword's)");
+  sword.lit = true;
+  assert.equal(MI.bladeProblem(sword), "");
+  assert.deepEqual(H.weaponAbility(c, sword).keys, ["dex"], "finesse: Dexterity 18 beats Strength 16");
+  assert.deepEqual(MI.weaponBlade(sword).undead, { qty: 1, die: 8 });
+  assert.deepEqual([MI.bladeLight(sword).bright, MI.bladeLight(sword).dim], [15, 15]);
+  assert.ok(MI.stepBladeLight(sword, 1) && MI.stepBladeLight(sword, 1) && MI.stepBladeLight(sword, 1));
+  assert.equal(MI.bladeLight(sword).bright, 30);
+  assert.equal(MI.stepBladeLight(sword, 1), false, "30 ft at most");
+  for(let i = 0; i < 4; i++) MI.stepBladeLight(sword, -1);
+  assert.equal(MI.bladeLight(sword).bright, 10, "10 ft at least");
+  sword.equipped = false;
+  assert.equal(MI.bladeOn(sword), false, "let go of the hilt: the blade is gone");
+  assert.equal(sword.bladeLight, undefined, "and its light starts at 15 ft next time");
+  sword.equipped = true;
+  sword.lit = true;
+  sword.attuned = false;
+  assert.equal(MI.bladeOn(sword), false, "attunement ended");
+});
+
+test("Sun Blade: proficient through shortswords too", (t) => {
+  const monk = char([{ name: "Monk", level: 5 }]);
+  assert.ok(H.isProficientWithWeapon(monk, "Shortsword", "martial") && !H.isProficientWithWeapon(monk, "Longsword", "martial"), "a monk: shortswords, not longswords");
+  assert.equal(add(t, monk, "Sun Blade").proficient, true, "the shortswords are enough");
+  const rogue = char([{ name: "Rogue", level: 5 }]);
+  assert.equal(add(t, rogue, "Sun Blade").proficient, true, "a rogue knows shortswords and longswords");
+  assert.equal(add(t, char([{ name: "Sorcerer", level: 5 }]), "Sun Blade").proficient, false);
+});
