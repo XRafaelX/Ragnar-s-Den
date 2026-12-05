@@ -17,7 +17,9 @@
   padding-left:calc(20px + env(safe-area-inset-left, 0px));padding-right:calc(20px + env(safe-area-inset-right, 0px));
   display:flex;align-items:center;justify-content:space-between;gap:12px;flex:none;
 }
-#wizard-header h2{font-family:var(--serif);color:var(--brass-bright);font-size:18px;margin:0;font-weight:normal;}
+#wizard-header h2{font-family:var(--serif);color:var(--brass-bright);font-size:18px;margin:0;font-weight:normal;min-width:0;}
+/* A long title wraps, Cancel stays on its one line. */
+#wizard-header .btn{flex:none;white-space:nowrap;}
 #wizard-progress{display:flex;gap:6px;padding:0 max(20px, calc((100% - 720px) / 2)) 14px;flex:none;}
 .wiz-dot{flex:1;height:4px;border-radius:2px;background:rgba(255,255,255,.08);}
 .wiz-dot.done{background:var(--brass);}

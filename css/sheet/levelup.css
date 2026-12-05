@@ -96,6 +96,11 @@ button.class-chip:hover{border-color:var(--brass);}
   .levelup-btn{flex:1;min-height:42px;font-size:14px;display:flex;align-items:center;justify-content:center;}
   .undo-level-btn{flex:none;}
 }
+/* The smallest iPhones (Display Zoom): "Custom" inside its chip. */
+@media (max-width:350px){
+  .xp-chips{gap:4px;}
+  .xp-chip{font-size:11px;}
+}
 
 /* Level-up flow (inside the wizard overlay) */
 .lu-progress{gap:6px;}

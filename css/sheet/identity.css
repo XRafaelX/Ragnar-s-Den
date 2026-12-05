@@ -129,6 +129,14 @@
   .identity .sub-row{display:none;}
   .identity-compact{display:flex;flex-direction:column;gap:6px;margin-top:4px;}
 }
+/* Small iPhones (SE, mini, Display Zoom): a two-word name fits beside the
+   picture and stays clear of the ⋮ button. */
+@media (max-width:380px){
+  .identity input.charname{font-size:24px;min-width:0;}
+}
+@media (max-width:350px){
+  .identity input.charname{font-size:19px;}
+}
 
 /* Character title under the name (see js/ui/char-title.js): gleaming
    small caps between two ornaments. On a new title or a freshly opened
