@@ -7,6 +7,9 @@ import * as H from "../js/core/helpers.js";
 import { TOGGLE_EFFECTS } from "../js/data/effects.js";
 import { RACE_DATA } from "../js/data/race-data.js";
 import { CLASSES_INFO } from "../js/data/classes.js";
+import { CLERIC_2024 } from "../js/data/cleric-2024.js";
+import { DRUID_2024 } from "../js/data/druid-2024.js";
+import { ARTIFICER_2024 } from "../js/data/artificer-2024.js";
 import { revertFeatPicks } from "../js/core/feat-picks.js";
 import { newCharacter } from "../js/core/character.js";
 import { undoLastLevelUp } from "../js/levelup/levelup.js";
@@ -165,12 +168,18 @@ test("armor class: any equipped shield turns off Monk Unarmored Defense", () => 
 /* ================================================================
    Spellcasting: how many spells a new preparing caster prepares
    ================================================================
-   The 2024 Prepared Spells columns: a fixed count per level, whatever
-   the ability score (a cleric with WIS 8 still prepares 4 at level 1). */
-test("spellcasting: a new cleric, druid or artificer prepares the 2024 level-1 count", () => {
-  assert.equal(CLASSES_INFO["Cleric"].spellcasting.spells, 4);
-  assert.equal(CLASSES_INFO["Druid"].spellcasting.spells, 4);
-  assert.equal(CLASSES_INFO["Artificer"].spellcasting.spells, 2);
+   A 2014 class counts by its book: ability modifier + level (an
+   artificer's half level, rounded down), at least one. The 2024 classes
+   keep their Prepared Spells columns: 4 at level 1 whatever the score. */
+test("spellcasting: a new 2014 cleric, druid or artificer prepares by its score; a 2024 one by the table", () => {
+  const count = (cls, abilities) => CLASSES_INFO[cls].spellcasting.spells({ abilities });
+  assert.equal(count("Cleric", { wis: 16 }), 4, "WIS +3, + 1");
+  assert.equal(count("Cleric", { wis: 8 }), 1, "at least one");
+  assert.equal(count("Druid", { wis: 14 }), 3);
+  assert.equal(count("Artificer", { int: 16 }), 3, "INT +3, + half of 1 (0)");
+  assert.equal(CLERIC_2024.spellcasting.spells, 4);
+  assert.equal(DRUID_2024.spellcasting.spells, 4);
+  assert.equal(ARTIFICER_2024.spellcasting.spells, 2);
 });
 
 /* ================================================================

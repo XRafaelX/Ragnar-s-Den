@@ -1139,9 +1139,10 @@ export function finishWizard(){
     Object.keys(sc.slots).forEach(function(lvl){ c.spellcasting.slots[lvl] = {max:sc.slots[lvl], used:0}; });
     if(sc.pact) c.spellcasting.pact = {max:sc.pact.max, slotLevel:sc.pact.slotLevel, used:0};
     // Preparing casters get a starting prepared list (the class's level-1
-    // count: a wizard prepares 4 of their 6 spellbook spells); everyone
-    // else knows (and so has prepared) all of theirs.
-    var prepareCount = sc.prepares ? preparedAt(w.classId, 1, wizardEdition()) : Infinity;
+    // count: a 2024 wizard prepares 4 of their 6 spellbook spells, a 2014
+    // one INT modifier + 1); everyone else knows (and so has prepared) all
+    // of theirs.
+    var prepareCount = sc.prepares ? preparedAt(w.classId, 1, wizardEdition(), finalAbilities()) : Infinity;
     // Picked spells carry their class, so the Spells tab and later
     // level-ups can count them (see js/core/spells-known.js).
     w.spellChoices.cantrips.forEach(function(name){

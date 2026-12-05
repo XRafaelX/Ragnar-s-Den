@@ -1,5 +1,6 @@
 import { CLASS_LIST, SKILLS } from "./abilities-skills.js";
 import { favoredEnemyProfs, favoredTerrainProfs } from "./feature-picks.js";
+import { preparedAt } from "./spells-known.js";
 
 /* ---------------- Character Creation Wizard data ----------------
    Every class has a fully guided creation experience. The other classes appear
@@ -221,7 +222,7 @@ CLASSES_INFO["Wizard"].features = [
    be). `spellcasting` drives the wizard's Cantrips and Spells steps: how many cantrips
    and 1st-level spells to pick, which class list to pick from, and the
    level-1 slots. `prepares` casters choose from a spellbook and prepare
-   a subset (a set number per level, PREPARED_CASTERS in
+   a subset (INT modifier + wizard level, see preparedAt in
    spells-known.js) rather than knowing them all. */
 Object.assign(CLASSES_INFO["Wizard"], {
   available:true,
@@ -231,7 +232,7 @@ Object.assign(CLASSES_INFO["Wizard"], {
   spellcasting:{
     ability:"int", spellList:"Wizard", cantrips:3, spells:6, prepares:true, slots:{1:2},
     spellsLabel:"Spellbook spells",
-    spellsHelp:"Your spellbook starts with six 1st-level wizard spells. Each day you prepare 4 of them (more as you level). The rest stay in the book for later. You can change which after a long rest."
+    spellsHelp:"Your spellbook starts with six 1st-level wizard spells. Each day you prepare a number equal to your Intelligence modifier + your wizard level (at least one). The rest stay in the book for later. You can change which after a long rest."
   },
   equipment:{
     choiceGroups:[
@@ -277,7 +278,8 @@ CLASSES_INFO["Cleric"].features = [
    option), always-prepared domain spells and bonus cantrips (a domain's
    skills and languages come from its features' `profs`; see
    js/core/class-picks.js). Clerics prepare from the whole cleric list, so the
-   "spells" count is how many to prepare today (4 at level 1). */
+   "spells" count is how many to prepare today (WIS modifier + 1, at least
+   one; the 2024 cleric's table is in cleric-2024.js). */
 Object.assign(CLASSES_INFO["Cleric"], {
   available:true,
   primaryAbility:"wis",
@@ -306,9 +308,9 @@ Object.assign(CLASSES_INFO["Cleric"], {
   ],
   spellcasting:{
     ability:"wis", spellList:"Cleric", cantrips:3, prepares:true, slots:{1:2},
-    spells:4,
+    spells:function(w){ return preparedAt("Cleric", 1, "", w.abilities); },
     spellsLabel:"Prepared spells",
-    spellsHelp:"You know every cleric spell. Each day you prepare 4 of them (more as you level). Pick today's here and change them on the Spells tab after a long rest. Your domain spells are always prepared on top of these."
+    spellsHelp:"You know every cleric spell. Each day you prepare a number equal to your Wisdom modifier + your cleric level (at least one). Pick today's here and change them on the Spells tab after a long rest. Your domain spells are always prepared on top of these."
   },
   equipment:{
     choiceGroups:[
@@ -410,9 +412,9 @@ Object.assign(CLASSES_INFO["Druid"], {
   languages:["Druidic"],
   spellcasting:{
     ability:"wis", spellList:"Druid", cantrips:2, prepares:true, slots:{1:2},
-    spells:4,
+    spells:function(w){ return preparedAt("Druid", 1, "", w.abilities); },
     spellsLabel:"Prepared spells",
-    spellsHelp:"You know every druid spell. Each day you prepare 4 of them (more as you level). Pick today's here and change them on the Spells tab after a long rest."
+    spellsHelp:"You know every druid spell. Each day you prepare a number equal to your Wisdom modifier + your druid level (at least one). Pick today's here and change them on the Spells tab after a long rest."
   },
   equipment:{
     choiceGroups:[
@@ -675,8 +677,8 @@ Object.assign(CLASSES_INFO["Ranger"], {
   }
 });
 
-/* Artificer (Tasha's): prepares 2 spells at level 1 (the 2024 count,
-   see PREPARED_CASTERS) from the artificer list, and gets two 1st-level slots at
+/* Artificer (Tasha's): prepares INT modifier + half its level (rounded
+   down, at least one) from the artificer list, and gets two 1st-level slots at
    level 1. Infusions start at level 2. */
 Object.assign(CLASSES_INFO["Artificer"], {
   available:true,
@@ -685,9 +687,9 @@ Object.assign(CLASSES_INFO["Artificer"], {
   skillChoices:{count:2, options:["Arcana","History","Investigation","Medicine","Nature","Perception","Sleight of Hand"]},
   spellcasting:{
     ability:"int", spellList:"Artificer", cantrips:2, prepares:true, slots:{1:2},
-    spells:2,
+    spells:function(w){ return preparedAt("Artificer", 1, "", w.abilities); },
     spellsLabel:"Prepared spells",
-    spellsHelp:"You know every artificer spell. Each day you prepare 2 of them (more as you level). Pick today's here and change them on the Spells tab after a long rest."
+    spellsHelp:"You know every artificer spell. Each day you prepare a number equal to your Intelligence modifier + half your artificer level, rounded down (at least one). Pick today's here and change them on the Spells tab after a long rest."
   },
   equipment:{
     choiceGroups:[

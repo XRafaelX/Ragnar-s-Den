@@ -747,8 +747,8 @@ test("spell picks: Reaper, Acolyte of Nature, Circle of the Land, Arcane Archer 
   pick(land, bonus, [["Produce Flame"]]);
   assert.equal(SK.classKnownSpells(land, "Druid").cantrips.length, 2);
   const at4 = SK.learnPlan(land, { name: "Druid", subclass: "Circle of the Land", level: 4 }, false);
-  // (No spells prepared yet: druid 4 prepares 7 a day, so the level-up asks for all 7.)
-  assert.deepEqual(at4.sections.map((s) => [s.id, s.count]), [["cantrips", 1], ["prepare", 7]]);
+  // (No spells prepared yet: a 2014 druid 4 with WIS 10 prepares 0 + 4 a day, so the level-up asks for all 4.)
+  assert.deepEqual(at4.sections.map((s) => [s.id, s.count]), [["cantrips", 1], ["prepare", 4]]);
   assert.ok(!at4.sections[0].names.includes("Produce Flame") && at4.sections[0].names.includes("Thorn Whip"));
 
   // Arcane Archer: a skill, and Prestidigitation or Druidcraft. A fighter gets a Spells tab for it.
@@ -784,7 +784,7 @@ test("spell picks: a wizard's Spell Mastery and Signature Spells come from the s
   assert.deepEqual(CP.fillSlots(mastery.def, [], ctxOf(w, mastery)), [[], ["Misty Step"]], "the only 2nd-level spell in the book is filled in");
   assert.match(CP.classPicksProblem(sig, [["Fireball"]], ctxOf(w, sig)), /Choose 2 different spells for Signature Spells/);
   const before = SK.preparedState(w, "Wizard");
-  assert.deepEqual(before, { have: 3, max: 25 });
+  assert.deepEqual(before, { have: 3, max: 20 }, "a 2014 wizard 20 with INT 10: 0 + 20");
   pick(w, mastery, [["Shield"], ["Misty Step"]]);
   pick(w, sig, [["Fireball", "Counterspell"]]);
   // Mastered spells are still ordinary spellbook spells: counted, and prepared as usual.
@@ -793,7 +793,7 @@ test("spell picks: a wizard's Spell Mastery and Signature Spells come from the s
   assert.ok(SK.spellNeedsPreparing(w, shield) && !SK.alwaysPrepared(w, shield));
   // Signature spells are always prepared and stop counting against the daily limit.
   assert.ok(!SK.spellNeedsPreparing(w, fireball) && SK.alwaysPrepared(w, counter).feature === "Signature Spells");
-  assert.deepEqual(SK.preparedState(w, "Wizard"), { have: 2, max: 25 }, "Fireball no longer counts; Shield and Misty Step still do");
+  assert.deepEqual(SK.preparedState(w, "Wizard"), { have: 2, max: 20 }, "Fireball no longer counts; Shield and Misty Step still do");
   assert.equal(SK.classKnownSpells(w, "Wizard").spells.length, 4);
   // A spell taken out of the spellbook is no longer a signature spell.
   w.spells = w.spells.filter((sp) => sp.name !== "Counterspell");

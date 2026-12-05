@@ -32,7 +32,8 @@ function makeChar(classes, spells = [], abilities = {}){
 /* The plan for levelling the character's class `name` by one. */
 function planFor(c, name, extra = {}){
   const cl = c.classes.find((x) => x.name === name);
-  const entry = { name, subclass: (cl && cl.subclass) || extra.subclass || "", level: cl ? cl.level + 1 : 1, spellChoices: cl && cl.spellChoices };
+  const entry = { name, subclass: (cl && cl.subclass) || extra.subclass || "", level: cl ? cl.level + 1 : 1, spellChoices: cl && cl.spellChoices,
+    edition: (cl && cl.edition) || extra.edition };
   return SK.learnPlan(c, entry, !cl);
 }
 const section = (plan, id) => plan.sections.find((s) => s.id === id);
@@ -129,8 +130,8 @@ test("spells added by hand past the table never use up a level's new spells", ()
 
 test("a preparing class's level-up fills its new daily count: Spells to prepare", () => {
   const prep = (c, names) => names.forEach((n) => { const sp = spellFromCatalog(n, SPELL_DATA[n]); sp.prepared = true; sp.learnedBy = c.classes[0].name; c.spells.push(sp); });
-  // Cleric 1 with its 4 prepared: cleric 2 prepares 5, so one more.
-  const cleric = makeChar([{ name: "Cleric", subclass: "Knowledge Domain", level: 1 }], [["Guidance", "Cleric"], ["Light", "Cleric"], ["Thaumaturgy", "Cleric"]]);
+  // A 2024 cleric 1 with its 4 prepared: cleric 2 prepares 5, so one more.
+  const cleric = makeChar([{ name: "Cleric", subclass: "Knowledge Domain", level: 1, edition: "2024" }], [["Guidance", "Cleric"], ["Light", "Cleric"], ["Thaumaturgy", "Cleric"]]);
   prep(cleric, ["Bless", "Cure Wounds", "Guiding Bolt", "Healing Word"]);
   let plan = planFor(cleric, "Cleric");
   let s = section(plan, "prepare");
@@ -158,30 +159,31 @@ test("a preparing class's level-up fills its new daily count: Spells to prepare"
   assert.ok(cleric.spells.find((x) => x.name === "Command").prepared);
 
   // Already at the new count (a full sheet): nothing to pick.
-  const full = makeChar([{ name: "Druid", subclass: "Circle of the Moon", level: 1 }], [["Druidcraft", "Druid"], ["Guidance", "Druid"]]);
+  const full = makeChar([{ name: "Druid", subclass: "Circle of the Moon", level: 1, edition: "2024" }], [["Druidcraft", "Druid"], ["Guidance", "Druid"]]);
   prep(full, ["Entangle", "Faerie Fire", "Goodberry", "Thunderwave", "Healing Word"]);
   assert.equal(section(planFor(full, "Druid"), "prepare"), undefined, "5 prepared at druid 2's 5");
-  // A paladin 1 prepares none; at 2 it prepares 3, all asked for.
+  // A 2014 paladin 1 prepares none; at 2 it prepares CHA +3 + 1 = 4, all asked for.
   const pal = makeChar([{ name: "Paladin", subclass: "", level: 1 }]);
   s = section(planFor(pal, "Paladin"), "prepare");
-  assert.equal(s.count, 3);
+  assert.equal(s.count, 4);
   assert.ok(s.names.includes("Bless") && s.names.every((n) => levelOf(n) === 1));
   // A 2024 ranger (prepares) 1 to 2 with its 2: one more. A 2014 ranger learns instead.
   const ranger = makeChar([{ name: "Ranger", subclass: "", level: 1, edition: "2024" }]);
   prep(ranger, ["Ensnaring Strike", "Cure Wounds"]);
   assert.equal(SK.learnPlan(ranger, { name: "Ranger", subclass: "", level: 2, edition: "2024" }, false).sections.find((x) => x.id === "prepare").count, 1);
   assert.equal(section(planFor(makeChar([{ name: "Ranger", subclass: "", level: 1 }]), "Ranger"), "prepare"), undefined);
-  // An artificer 2 with 2 prepared: 4 at artificer 3 (2, 3, 4 by the table), so two more.
-  const art = makeChar([{ name: "Artificer", subclass: "", level: 2 }], [["Mending", "Artificer"], ["Guidance", "Artificer"]]);
+  // A 2024 artificer 2 with 2 prepared: 4 at artificer 3 (2, 3, 4 by the table), so two more.
+  const art = makeChar([{ name: "Artificer", subclass: "", level: 2, edition: "2024" }], [["Mending", "Artificer"], ["Guidance", "Artificer"]]);
   prep(art,["Cure Wounds", "Faerie Fire"]);
   assert.equal(section(planFor(art, "Artificer"), "prepare").count, 2);
-  // Multiclassing into a cleric: its 4.
+  // Multiclassing into a 2014 cleric: WIS +2 + 1 = 3; a 2024 one: its 4.
   const multi = makeChar([{ name: "Fighter", subclass: "Champion", level: 5 }], [], { wis: 14 });
-  assert.equal(SK.learnPlan(multi, { name: "Cleric", subclass: "Life Domain", level: 1 }, true).sections.find((x) => x.id === "prepare").count, 4);
+  assert.equal(SK.learnPlan(multi, { name: "Cleric", subclass: "Life Domain", level: 1 }, true).sections.find((x) => x.id === "prepare").count, 3);
+  assert.equal(SK.learnPlan(multi, { name: "Cleric", subclass: "Life Domain", level: 1, edition: "2024" }, true).sections.find((x) => x.id === "prepare").count, 4);
   // A wizard learns spellbook spells, never a "Spells to prepare" list.
   const wiz = makeChar([{ name: "Wizard", subclass: "", level: 1 }]);
   assert.equal(section(planFor(wiz, "Wizard"), "prepare"), undefined);
-  assert.equal(planFor(wiz, "Wizard").prepareRoom, 5, "but its new spellbook spells fill the 5 free places");
+  assert.equal(planFor(wiz, "Wizard").prepareRoom, 2, "but its new spellbook spells fill the free places (INT 10: 0 + 2)");
 });
 
 test("a player behind the table catches up; two casting classes fall back to the level's gain", () => {
@@ -276,7 +278,7 @@ test("Spells tab: counts per class, Prepared only for preparing classes", () => 
   const lock = makeChar([{ name: "Warlock", subclass: "The Fiend", level: 5 }], ["Eldritch Blast", "Hex", "Armor of Agathys"]);
   assert.deepEqual(SK.spellCounts(lock), [{ className: "Warlock", spells: { have: 2, max: 6 }, cantrips: { have: 1, max: 3 }, prepared: null }]);
   assert.equal(SK.spellNeedsPreparing(lock, lock.spells[1]), false, "warlock spells are always ready");
-  const cleric = makeChar([{ name: "Cleric", subclass: "Life Domain", level: 5 }], ["Sacred Flame", "Guiding Bolt", "Hold Person"], { wis: 16 });
+  const cleric = makeChar([{ name: "Cleric", subclass: "Life Domain", level: 5, edition: "2024" }], ["Sacred Flame", "Guiding Bolt", "Hold Person"], { wis: 16 });
   cleric.spells[1].prepared = true;
   assert.equal(SK.preparedMax(cleric, cleric.classes[0]), 9, "2024: a 5th-level cleric prepares 9, whatever its WIS");
   assert.deepEqual(SK.spellCounts(cleric)[0].prepared, { have: 1, max: 9 });
@@ -285,8 +287,10 @@ test("Spells tab: counts per class, Prepared only for preparing classes", () => 
   const pal = makeChar([{ name: "Paladin", subclass: "", level: 1 }], [], { cha: 16 });
   assert.equal(SK.preparedMax(pal, pal.classes[0]), 0, "paladins cast from level 2");
   pal.classes[0].level = 5;
+  assert.equal(SK.preparedMax(pal, pal.classes[0]), 5, "2014: CHA +3 + half of 5");
+  pal.classes[0].edition = "2024";
   assert.equal(SK.preparedMax(pal, pal.classes[0]), 6, "2024 half-caster table");
-  const wiz = makeChar([{ name: "Wizard", subclass: "", level: 16 }], [], { int: 8 });
+  const wiz = makeChar([{ name: "Wizard", subclass: "", level: 16, edition: "2024" }], [], { int: 8 });
   assert.equal(SK.preparedMax(wiz, wiz.classes[0]), 21, "the wizard's own table, not the cleric's");
   // A warlock/wizard: a warlock-learned spell has no switch, a wizard one does.
   const mixed = makeChar([{ name: "Warlock", subclass: "The Fiend", level: 2 }, { name: "Wizard", subclass: "", level: 1 }], [["Hex", "Warlock"], ["Sleep", "Wizard"]]);
@@ -295,7 +299,7 @@ test("Spells tab: counts per class, Prepared only for preparing classes", () => 
 });
 
 test("prepared limit (2024 table): a cleric 1 prepares 4, even with WIS 8; unticking is always fine", () => {
-  const c = makeChar([{ name: "Cleric", subclass: "Life Domain", level: 1 }],
+  const c = makeChar([{ name: "Cleric", subclass: "Life Domain", level: 1, edition: "2024" }],
     ["Sacred Flame", "Bane", "Command", "Guiding Bolt", "Healing Word", "Sanctuary"], { wis: 8 });
   assert.equal(SK.preparingClassFor(c, c.spells[1]), "Cleric");
   assert.equal(SK.preparingClassFor(c, c.spells[0]), "", "cantrips need no preparing");
@@ -309,6 +313,51 @@ test("prepared limit (2024 table): a cleric 1 prepares 4, even with WIS 8; untic
   const lock = makeChar([{ name: "Warlock", subclass: "The Fiend", level: 1 }], ["Hex"]);
   assert.equal(SK.prepareProblem(lock, lock.spells[0]), null);
   assert.equal(SK.preparedState(lock, "Warlock"), null);
+});
+
+test("prepared limit (2014 rules): ability modifier + level, by the class's edition", () => {
+  // A 2014 paladin prepares CHA modifier + half its level (rounded down), at least one.
+  const pal = makeChar([{ name: "Paladin", subclass: "Oath of the Watchers", level: 5 }], [], { cha: 20 });
+  assert.equal(SK.preparedMax(pal, pal.classes[0]), 7, "CHA +5 + 2");
+  pal.abilities.cha = 18;
+  assert.equal(SK.preparedMax(pal, pal.classes[0]), 6, "CHA +4 + 2");
+  pal.abilities.cha = 8;
+  pal.classes[0].level = 2;
+  assert.equal(SK.preparedMax(pal, pal.classes[0]), 1, "CHA -1 + 1 is 0: at least one");
+  // A Tasha's artificer: INT modifier + half its level, rounded down.
+  const art = makeChar([{ name: "Artificer", subclass: "", level: 3 }], [], { int: 16 });
+  assert.equal(SK.preparedMax(art, art.classes[0]), 4, "INT +3 + 1");
+  // The scores in effect count: a Headband of Intellect sets INT 19 while attuned.
+  const wiz = makeChar([{ name: "Wizard", subclass: "", level: 5 }], [], { int: 10 });
+  assert.equal(SK.preparedMax(wiz, wiz.classes[0]), 5);
+  wiz.inventory.push({ name: "Headband of Intellect", magicItem: "Headband of Intellect", attuned: true });
+  assert.equal(SK.preparedMax(wiz, wiz.classes[0]), 9, "INT 19: +4 + 5");
+  wiz.inventory[wiz.inventory.length - 1].attuned = false;
+  assert.equal(SK.preparedMax(wiz, wiz.classes[0]), 5, "not attuned: INT 10 again");
+  // A multiclass counts each class by its own level and ability.
+  const multi = makeChar([{ name: "Paladin", subclass: "", level: 5 }, { name: "Cleric", subclass: "Life Domain", level: 3 }], [], { cha: 20, wis: 14 });
+  assert.deepEqual(multi.classes.map((cl) => SK.preparedMax(multi, cl)), [7, 5]);
+  // The 2024 character rules don't change a 2014 class's count, and a 2024 class keeps its table.
+  multi.rules2024 = true;
+  assert.deepEqual(multi.classes.map((cl) => SK.preparedMax(multi, cl)), [7, 5]);
+  multi.classes[1].edition = "2024";
+  assert.deepEqual(multi.classes.map((cl) => SK.preparedMax(multi, cl)), [7, 6]);
+  // A level-up asks for the new count: paladin 3 to 4 with CHA 20 and 6 prepared, one more
+  // (4 to 5 adds none: half of 5 is still 2).
+  const lvl = makeChar([{ name: "Paladin", subclass: "Oath of the Watchers", level: 3 }], [], { cha: 20 });
+  ["Bless", "Command", "Heroism", "Shield of Faith", "Wrathful Smite", "Compelled Duel"].forEach((n) => {
+    const sp = spellFromCatalog(n, SPELL_DATA[n]); sp.prepared = true; sp.learnedBy = "Paladin"; lvl.spells.push(sp);
+  });
+  assert.deepEqual(SK.preparedState(lvl, "Paladin"), { have: 6, max: 6 });
+  assert.equal(section(planFor(lvl, "Paladin"), "prepare").count, 1);
+  lvl.classes[0].level = 4;
+  assert.equal(section(planFor(lvl, "Paladin"), "prepare").count, 1, "still one free place at 4, none gained at 5");
+  // A score that drops leaves the spells prepared: over the limit, the player unticks one.
+  const cleric = makeChar([{ name: "Cleric", subclass: "Life Domain", level: 2 }], ["Bane", "Command", "Guiding Bolt", "Healing Word", "Sanctuary"], { wis: 16 });
+  cleric.spells.forEach((sp) => { sp.learnedBy = "Cleric"; sp.prepared = true; });
+  cleric.abilities.wis = 14;
+  assert.deepEqual(SK.preparedState(cleric, "Cleric"), { have: 5, max: 4 });
+  assert.equal(SK.prepareProblem(cleric, cleric.spells[0]), null, "unticking is fine");
 });
 
 test("loading drops the wizard's copies of domain spells, keeps edited ones and other spells", () => {

@@ -22,8 +22,7 @@ import { openInfoModal } from "../ui/info-modal.js";
 import { playAdd, playDelete } from "../ui/sound.js";
 import { showActionToast } from "../ui/toast.js";
 import { featDef, featHasPicks, applyFeatPicks, revertFeatPicks, featSpellEntries, campaignFeatCopy } from "../core/feat-picks.js";
-import { applyLearn, undoLearn } from "../core/spells-known.js";
-import { preparedAt } from "../data/spells-known.js";
+import { applyLearn, undoLearn, preparedMax } from "../core/spells-known.js";
 import { lu, luEdition, learnActive, abilityName, progFor, target, stepApplicable, optionPlans, optChoice, profPicksToApply, variantsToApply, invChoice, chosenSubclass, dueSpellChoices, currentLearnPlan, learnSections, close, featureAbilityBonus, hpGain } from "./session.js";
 
 /* ---------------- Apply & undo ---------------- */
@@ -74,7 +73,9 @@ export function finish(){
   var gain = hpGain();
   var featureBonus = featureAbilityBonus();
   var before = {total: totalLevel(c), pb: profBonus(c), slots: slotSnapshot(c), pact: c.spellcasting.pact ? JSON.parse(JSON.stringify(c.spellcasting.pact)) : null,
-    hpMax: fullMaxHp(c), speed: computeSpeed(c).value, companions: characterCompanions(c).map(function(x){ return x.def.id; })};
+    hpMax: fullMaxHp(c), speed: computeSpeed(c).value, companions: characterCompanions(c).map(function(x){ return x.def.id; }),
+    // The class's daily prepared count before this level and its ability increase.
+    prepared: t.existing ? preparedMax(c, t.existing) : 0};
   var record = {
     className: lu.className, isNewClass: !t.existing, prevSubclass: t.existing ? (t.existing.subclass||"") : "",
     hpGain: gain, speedGain: 0, asi: null, featId: null, unlockIds: [],
@@ -240,7 +241,7 @@ export function finish(){
     className: entry.name, isNewClass: record.isNewClass, newClassLevel: t.newLevel, subclass: subName, currentSubclass: entry.subclass,
     totalBefore: before.total, pbBefore: before.pb, hpGain: maxGain, speedGain: computeSpeed(c).value - before.speed,
     features: gained, feat: feat, bonusFeat: bonusFeat, asi: withFeatAbility(withFeatAbility(record.asi, feat), bonusFeat),
-    slotsBefore: before.slots, pactBefore: before.pact, profGained: profGained,
+    slotsBefore: before.slots, pactBefore: before.pact, preparedBefore: before.prepared, profGained: profGained,
     // A preparing class's "Spells to prepare" are told apart from spells learned.
     learned: record.learn ? record.learn.added.filter(function(n){ return (record.learn.toPrepare||[]).indexOf(n)===-1; }) : [],
     prepared: record.learn ? record.learn.toPrepare || [] : [],
@@ -381,9 +382,10 @@ function showUnlocked(c, s){
     if(slotChanges.length) stat("Spell slots", slotChanges.join(", "));
     var pact = c.spellcasting.pact, pb = s.pactBefore;
     if(pact && (!pb || pb.max!==pact.max || pb.slotLevel!==pact.slotLevel)) stat("Pact slots", pact.max+" × "+ordinal(pact.slotLevel)+"-level");
-    // A preparing class's daily count grows on set levels (2024 tables).
-    var prepEd = (classEntryOf(c, s.className) || {}).edition;
-    var prepNow = preparedAt(s.className, s.newClassLevel, prepEd), prepWas = s.isNewClass ? 0 : preparedAt(s.className, s.newClassLevel - 1, prepEd);
+    // A preparing class's daily count: a 2024 class's grows on set levels,
+    // a 2014 class's with its level and its spellcasting ability.
+    var prepCl = classEntryOf(c, s.className), prepEd = (prepCl || {}).edition;
+    var prepNow = prepCl ? preparedMax(c, prepCl) : 0, prepWas = s.preparedBefore || 0;
     if(prepNow > prepWas) stat("Prepared spells", prepNow+" a day"+(prepWas ? " (was "+prepWas+")" : ""));
     body.appendChild(stats);
 

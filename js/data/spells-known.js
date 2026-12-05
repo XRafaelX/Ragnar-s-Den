@@ -100,10 +100,11 @@ export var MYSTIC_ARCANUM = {11: 6, 13: 7, 15: 8, 17: 9};
 
 /* Preparing casters: how many spells they prepare each day, by class
    level (index = level). The 2024 Player's Handbook's Prepared Spells
-   columns (and Eberron: Forge of the Artificer's), which replace the 2014
-   "ability modifier + level" formula: the count no longer depends on the
-   ability score. A paladin casts from level 2 here (the app's spell
-   slots follow the 2014 half-caster table), so its count starts there. */
+   columns (and Eberron: Forge of the Artificer's): the count doesn't
+   depend on the ability score. A 2014 class counts by its own book
+   instead (PREPARED_2014). A paladin casts from level 2 here (the app's
+   spell slots follow the 2014 half-caster table), so its count starts
+   there. */
 var FULL_PREPARED = [0, 4, 5, 6, 7, 9, 10, 11, 12, 14, 15, 16, 16, 17, 17, 18, 18, 19, 20, 21, 22];
 var HALF_PREPARED = [0, 2, 3, 4, 5, 6, 6, 7, 7, 9, 9, 10, 10, 11, 11, 12, 12, 14, 14, 15, 15];
 export var PREPARED_CASTERS = {
@@ -113,6 +114,17 @@ export var PREPARED_CASTERS = {
   "Paladin": {table: HALF_PREPARED, from: 2},
   "Artificer": {table: HALF_PREPARED}
 };
+/* The 2014 classes' Spellcasting features: ability modifier + class level
+   (a paladin's or a Tasha's artificer's: half its level, rounded down),
+   at least one. The class's edition decides, not the 2024 character
+   rules: those cover species, backgrounds and feats. */
+export var PREPARED_2014 = {
+  "Cleric": {ability: "wis"},
+  "Druid": {ability: "wis"},
+  "Wizard": {ability: "int"},
+  "Paladin": {ability: "cha", half: true},
+  "Artificer": {ability: "int", half: true}
+};
 /* Classes that prepare spells only in another edition (the 2024 ranger knew
    a set in 2014). */
 export var EDITION_PREPARED = {"Ranger": {table: HALF_PREPARED}};
@@ -121,8 +133,16 @@ export function preparingDef(className, edition){
   return (edition==="2024" && EDITION_PREPARED[className]) || PREPARED_CASTERS[className] || null;
 }
 /* How many spells `className` prepares at class level `lv` (0 if none).
-   `edition`: a 2024 class casts from level 1. */
-export function preparedAt(className, lv, edition){
+   `edition`: a 2024 class casts from level 1 and uses the table.
+   `abilities`: the scores in effect ({wis: 16, ...}), which a 2014 class
+   counts by. */
+export function preparedAt(className, lv, edition, abilities){
   var p = preparingDef(className, edition);
-  return p && lv >= (edition==="2024" ? 1 : p.from || 1) ? p.table[Math.min(20, lv)] || 0 : 0;
+  if(!p || lv < (edition==="2024" ? 1 : p.from || 1)) return 0;
+  var f = edition!=="2024" && PREPARED_2014[className];
+  if(f){
+    var mod = Math.floor(((Number(abilities && abilities[f.ability]) || 10) - 10) / 2);
+    return Math.max(1, mod + (f.half ? Math.floor(Math.min(20, lv) / 2) : Math.min(20, lv)));
+  }
+  return p.table[Math.min(20, lv)] || 0;
 }

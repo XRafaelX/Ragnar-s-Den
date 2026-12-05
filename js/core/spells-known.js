@@ -25,6 +25,7 @@ import { featureSpells, classFeatureList, classExtraSpellLists, classCasterType,
 import { spellFromCatalog } from "./spell-edition.js";
 import { CLASS_PROGRESSION } from "../data/progression.js";
 import { originListSpells } from "./spell-grants.js";
+import { abilityScores } from "./ability-scores.js";
 
 /* The casting rules for a class (or its casting subclass, or its edition), or null. */
 export function casterDef(className, subclass, edition){
@@ -283,8 +284,9 @@ export function learnPlan(c, entry, isNewClass){
   var prepareRoom = 0;
   var prepDef = preparingDef(entry.name, entry.edition);
   if(prepDef && !def.spells && maxLevel){
-    var prepNow = preparedAt(entry.name, lv, entry.edition);
-    var prepGain = Math.max(0, prepNow - (isNewClass ? 0 : preparedAt(entry.name, lv - 1, entry.edition)));
+    var scores = abilityScores(c);
+    var prepNow = preparedAt(entry.name, lv, entry.edition, scores);
+    var prepGain = Math.max(0, prepNow - (isNewClass ? 0 : preparedAt(entry.name, lv - 1, entry.edition, scores)));
     var prepHave = known.spells.filter(function(sp){ return sp.prepared; }).length;
     prepareRoom = known.certain ? Math.max(0, prepNow - prepHave) : prepGain;
   }
@@ -339,7 +341,7 @@ export function learnPlan(c, entry, isNewClass){
     if(more) tashaNote = "Tasha's Cauldron adds " + more + " more " + cls + " spell" + (more===1 ? "" : "s") + " to choose from if your character uses Tasha's optional class features (Information tab).";
   }
   return {sections: sections, auto: auto, maxLevel: maxLevel, def: def, known: known, note: note, tashaNote: tashaNote, prepareRoom: prepareRoom,
-    granted: granted.map(function(g){ return {name: g.name, source: g.source}; }), freed: freed, summary: summaryText(entry, def, known, lv, prepDef && !def.spells && !isNewClass ? preparedAt(entry.name, lv, entry.edition) : 0)};
+    granted: granted.map(function(g){ return {name: g.name, source: g.source}; }), freed: freed, summary: summaryText(entry, def, known, lv, prepDef && !def.spells && !isNewClass ? preparedAt(entry.name, lv, entry.edition, abilityScores(c)) : 0)};
 }
 function firstCastingLevel(def){
   for(var i = 1; i <= 20; i++) if(def.cantrips[i] || (def.spells && def.spells[i]) || (def.spellbook && i===1)) return i;
@@ -506,10 +508,11 @@ export function spellCounts(c){
   });
   return out;
 }
-/* How many spells a preparing class prepares each day (the 2024
-   tables, see PREPARED_CASTERS), or 0. */
+/* How many spells a preparing class prepares each day, or 0: a 2024
+   class by its table, a 2014 one by the scores in effect (a Headband of
+   Intellect counts while attuned). See preparedAt. */
 export function preparedMax(c, cl){
-  return preparedAt(cl.name, Number(cl.level)||1, cl.edition);
+  return preparedAt(cl.name, Number(cl.level)||1, cl.edition, abilityScores(c));
 }
 /* True when a sheet spell is always ready: a cantrip, or a spell a
    known caster learned (bards, sorcerers, warlocks and rangers don't
