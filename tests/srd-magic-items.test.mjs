@@ -23,9 +23,9 @@ function char(classes = [{ name: "Fighter", level: 5 }]){
 }
 const add = (t, c, name, base) => { let item; withFakeDom(t, () => { item = addCatalogMagicItem(c, name, MAGIC_ITEM_DATA[name], base); }); return item; };
 
-test("the SRD's items: 340 by rarity after our DM's three, as printed", () => {
+test("the SRD's items: 340 by rarity after our DM's three, as printed (plus the Dragon Wing Bow among the rare)", () => {
   const counts = Object.fromEntries(Object.entries(MAGIC_ITEM_GROUPS).map(([g, l]) => [g, l.length]));
-  assert.deepEqual(counts, { "Panais Magic Items": 3, Common: 3, Uncommon: 91, Rare: 117, "Very rare": 86, Legendary: 42, Artifact: 1 });
+  assert.deepEqual(counts, { "Panais Magic Items": 3, Common: 3, Uncommon: 91, Rare: 118, "Very rare": 86, Legendary: 42, Artifact: 1 });
   const d = (n) => MAGIC_ITEM_DATA[n];
   assert.deepEqual([d("Holy Avenger").rarity, d("Holy Avenger").attuneBy, d("Holy Avenger").weaponAny, d("Holy Avenger").bonus], ["Legendary", "a paladin", "sword", 3]);
   assert.deepEqual([d("Weapon, +2").rarity, d("Weapon, +2").bonus, d("Armor, +3").rarity, d("Armor, +3").bonus], ["Rare", 2, "Legendary", 3]);

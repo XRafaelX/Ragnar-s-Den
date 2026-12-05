@@ -1,10 +1,11 @@
 /* ---------------- Magic items ----------------
    The Armory's "Magic items" list (see js/render/armory.js): the items
    our DM made, in their own "Panais Magic Items" group, then the SRD's
-   (./magic-items-srd.js) by rarity. Adding one puts it in Other Equipment
-   (a magic weapon under Weapons, magic armor under Armor), where one that
-   needs attunement gets Attune in its ⋯ menu: its magic works only while
-   attuned (see js/core/magic-items.js).
+   (./magic-items-srd.js) by rarity, with a few from other books among
+   them. Adding one puts it in Other Equipment (a magic weapon under
+   Weapons, magic armor under Armor), where one that needs attunement gets
+   Attune in its ⋯ menu: its magic works only while attuned (see
+   js/core/magic-items.js).
      kind        the item line ("Wondrous item (knife holster)")
      rarity      "Common" to "Artifact"
      attunement  requires attunement; attuneBy who can ("a paladin")
@@ -13,7 +14,8 @@
      weapon      a magic weapon: the weapon it is (js/data/weapons.js),
                  added under Weapons with that weapon's numbers
      weaponAny   a magic weapon of any weapon of a kind, picked when it's
-                 added: "any", "sword", "slashingSword", "axe", "axeOrSword"
+                 added: "any", "sword", "slashingSword", "axe", "axeOrSword",
+                 "bow" (a shortbow or longbow: crossbows aren't bows)
      armor       magic armor: the armor it is (js/data/armor.js)
      armorAny    magic armor of a kind, picked when it's added: "any",
                  "mediumHeavy", "mediumHeavyNotHide"
@@ -44,6 +46,11 @@
                  (feet, and how far an action changes both), proficientWith
                  (being proficient with any of these weapons is enough)}.
                  With no blade it can't attack
+     breath      a bow tied to a dragon's damage type (Dragon Wing Bow):
+                 {qty, die, types}, the type picked from `types` when it's
+                 added; a hit deals those dice of it, and with no ammunition
+                 loaded it makes its own, dealing that type in place of
+                 piercing
      coin        a coin flipped for a boon: charges (all back at a long
                  rest) and its sides, each {name, boons}. A boon is {id,
                  text} plus what it does: minutes (lasts that long, else
@@ -89,7 +96,21 @@ var PANAIS_ITEMS = {
     }}
   }
 };
+/* Items from other books (not in the SRD), listed with the SRD's under
+   their rarity. Their text is a summary of what they do, in our words. */
+var BOOK_ITEMS = {
+  "Dragon Wing Bow": {
+    kind: "Weapon (any bow)", rarity: "Rare", attunement: true,
+    text: "From Fizban's Treasury of Dragons. A bow made from the wing bones of a dragon and steeped in its breath. Each bow is tied to one damage type: acid, cold, fire, force, lightning, necrotic, poison, psychic, radiant or thunder.\n\nWhen you hit with an attack using this magic bow, the target takes an extra 1d6 damage of the bow's type.\n\nIf you load no ammunition, the bow makes its own: a piece of magic ammunition appears as you draw the string. It deals the bow's type of damage instead of piercing, and it vanishes right after it hits or misses.",
+    weaponAny: "bow",
+    breath: {qty: 1, die: 6, types: ["Acid", "Cold", "Fire", "Force", "Lightning", "Necrotic", "Poison", "Psychic", "Radiant", "Thunder"]}
+  }
+};
+Object.keys(BOOK_ITEMS).forEach(function(name){
+  var r = BOOK_ITEMS[name].rarity;
+  MAGIC_ITEM_GROUPS[r] = MAGIC_ITEM_GROUPS[r].concat([name]).sort();
+});
 // (The 2024 artificer's plan items join the data, not the Armory's list.)
-export var MAGIC_ITEM_DATA = Object.assign({}, PANAIS_ITEMS, SRD_MAGIC_ITEM_DATA, ARTIFICER_ITEM_DATA);
+export var MAGIC_ITEM_DATA = Object.assign({}, PANAIS_ITEMS, SRD_MAGIC_ITEM_DATA, BOOK_ITEMS, ARTIFICER_ITEM_DATA);
 // What the generated SRD entries do on the sheet beyond their text.
 [1, 2, 3].forEach(function(n){ MAGIC_ITEM_DATA["Wand of the War Mage, +" + n] = Object.assign({}, MAGIC_ITEM_DATA["Wand of the War Mage, +" + n], {spellAttack: n}); });

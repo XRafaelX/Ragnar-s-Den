@@ -90,7 +90,9 @@ export function magicItemBases(d){
       slashingSword: SWORDS.filter(function(n){ return WEAPON_DATA[n].damageType==="Slashing"; }),
       // (The 2024 artificer's Repeating Shot and Returning Weapon.)
       ammo: all.filter(function(n){ return /ammunition/.test(props(n)); }),
-      thrown: all.filter(function(n){ return /thrown/.test(props(n)); })}[d.weaponAny] || [];
+      thrown: all.filter(function(n){ return /thrown/.test(props(n)); }),
+      // (Any bow: a shortbow or a longbow. A crossbow isn't a bow.)
+      bow: all.filter(function(n){ return /bow$/i.test(n) && !/crossbow/i.test(n); })}[d.weaponAny] || [];
     return pick.filter(function(n){ return WEAPON_DATA[n]; }).sort();
   }
   if(d.armorAny){
@@ -117,9 +119,10 @@ function magicRowName(name, base){
    if a hand is free) and its bonus, magic armor under Armor; for one of
    a kind ("any sword") `base` says which. Their properties in the notes
    and `baseWeapon` / `baseArmor` make the rules see the weapon or armor
-   it is. Magic ammunition is gear, like arrows. */
-export function addCatalogMagicItem(c, name, d, base){
-  var item = makeCatalogMagicItem(c, name, d, base);
+   it is. Magic ammunition is gear, like arrows. A Dragon Wing Bow's
+   dragon type, picked with its bow, is `breath`. */
+export function addCatalogMagicItem(c, name, d, base, breath){
+  var item = makeCatalogMagicItem(c, name, d, base, breath);
   c.inventory.push(item);
   if(item.type==="weapon") tryEquip(c, item);
   save();
@@ -128,7 +131,7 @@ export function addCatalogMagicItem(c, name, d, base){
 }
 /* The inventory row for a magic item, not yet added (the 2024
    artificer's Replicate Magic Item makes its items with it too). */
-export function makeCatalogMagicItem(c, name, d, base){
+export function makeCatalogMagicItem(c, name, d, base, breath){
   var item = {name: name, type:"gear", magicItem: name, qty:1, equipped:false, notes: d.ammunition ? "ammunition" : ""};
   var wName = d.weapon || (d.weaponAny && base), w = wName && WEAPON_DATA[wName];
   var aName = d.armor || (d.armorAny && base), a = aName && ARMOR_DATA[aName];
@@ -149,6 +152,7 @@ export function makeCatalogMagicItem(c, name, d, base){
   };
   if(d.attunement) item.attuned = false;
   if(d.holster) item.knives = d.holster.capacity;
+  if(w && d.breath && d.breath.types.indexOf(breath)!==-1) item.breathType = breath;
   return item;
 }
 
@@ -181,6 +185,32 @@ function chooseMagicBase(name, d, onPick){
   });
 }
 
+/* A Dragon Wing Bow's dragon: its damage types in a bottom sheet, then
+   onPick(type). (Also asked on the sheet by a bow that has none.) */
+export function chooseBreathType(name, types, onPick){
+  openBottomSheet(function(body, refresh, close){
+    var head = document.createElement("div");
+    head.className = "bs-header";
+    head.innerHTML = "<div class='bs-title'>" + escapeHtml(name) + "</div>";
+    body.appendChild(head);
+    var p = document.createElement("p");
+    p.className = "armory-base-help";
+    p.textContent = "Which dragon's breath is in it? Its hits deal that type of damage too.";
+    body.appendChild(p);
+    var list = document.createElement("div");
+    list.className = "armory-base-list";
+    types.forEach(function(t){
+      var row = document.createElement("button");
+      row.type = "button";
+      row.className = "armory-base-row";
+      row.innerHTML = "<span class='armory-base-name'>" + escapeHtml(t) + "</span>";
+      row.addEventListener("click", function(){ close(); onPick(t); });
+      list.appendChild(row);
+    });
+    body.appendChild(list);
+  });
+}
+
 var ADD = {weapon:addCatalogWeapon, armor:addCatalogArmor, gear:addCatalogGear, magic:addCatalogMagicItem};
 
 /* Tap on a row: straight onto the sheet's character, or ask which one. */
@@ -189,13 +219,18 @@ function onAddFor(kind){
     // A magic item of a kind ("any sword") asks which one first.
     if(kind==="magic" && (d.weaponAny || d.armorAny) && (target || state.characters.length)){
       chooseMagicBase(name, d, function(base){
-        var add = function(c){
-          var item = addCatalogMagicItem(c, name, d, base);
-          renderAll();
-          showActionToast('Added "' + item.name + '" to ' + (c.name||"Unnamed") + "’s inventory.");
+        var added = function(breath){
+          var add = function(c){
+            var item = addCatalogMagicItem(c, name, d, base, breath);
+            renderAll();
+            showActionToast('Added "' + item.name + '" to ' + (c.name||"Unnamed") + "’s inventory.");
+          };
+          if(target) add(target);
+          else if(state.characters.length) chooseCharacter(add, null, {always: true});
         };
-        if(target) add(target);
-        else if(state.characters.length) chooseCharacter(add, null, {always: true});
+        // A Dragon Wing Bow: then which dragon it's tied to.
+        if(d.breath) chooseBreathType(name + " (" + base + ")", d.breath.types, added);
+        else added();
       });
       return false;
     }

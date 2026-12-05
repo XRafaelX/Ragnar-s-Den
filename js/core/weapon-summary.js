@@ -5,7 +5,7 @@
 import { revenantBladeApplies, martialArtsApplies, reaperDex, weaponDamageDice, shillelaghOn, shillelaghAbilities, pactWeaponCha, weaponAbility,
   elementalCleaver, loadedRound, isMagicWeapon, isKenseiWeapon, magicArrows, chosenWeaponFeature, rageDamageBonus, batteringRoots, duelingBonus,
   gwm2024Bonus, sidearmMasteryBonus, outlawGritBonus, marshalRange, enchantmentOf, arcaneInfusionBonus, classLevelOf, fmtMod } from "./helpers.js";
-import { weaponBlade, bladeOn } from "./magic-items.js";
+import { weaponBlade, bladeOn, bowBreath, breathArrowsOn } from "./magic-items.js";
 
 /* {damageType: the type it deals now (a loaded round's, Elemental
     Cleaver's), parts: the words, in order}. */
@@ -31,7 +31,9 @@ export function weaponSummary(c, item){
   var cleave = elementalCleaver(c, item);
   // A Gunslinger class gun deals its loaded round's damage type.
   var round = loadedRound(c, item);
-  var dmgType = (round && round.damageType) || (cleave && cleave.type) || (blade && blade.type) || item.damageType;
+  // A Dragon Wing Bow's own arrows deal its dragon's type instead of piercing.
+  var breathArrows = breathArrowsOn(item), breath = bowBreath(item);
+  var dmgType = (round && round.damageType) || (cleave && cleave.type) || (blade && blade.type) || (breathArrows && breath.type) || item.damageType;
   if(item.damageDice) subtitleParts.push(((shil || reaper) && maDice ? maDice.qty + "d" + maDice.die : item.damageDice) + (dmgType ? " " + dmgType : ""));
   subtitleParts.push(abilityLabel);
   subtitleParts.push(item.proficient ? "Proficient" : "Not proficient");
@@ -39,6 +41,7 @@ export function weaponSummary(c, item){
   else if(isMagicWeapon(c, item) || (classLevelOf(c, "Monk", "Way of the Kensei") >= 6 && isKenseiWeapon(c, item))) subtitleParts.push("Magic");
   // Magic Arrow (Arcane Archer 7): arrows from a shortbow or longbow count as magical.
   else if(magicArrows(c, item)) subtitleParts.push("magic arrows");
+  if(breath) subtitleParts.push("+" + breath.qty + "d" + breath.die + " " + breath.type.toLowerCase() + " on a hit");
   if(item.bonded && classLevelOf(c, "Fighter", "Eldritch Knight") >= 3) subtitleParts.push("bonded");
   var chosenFeat = item.chosenWeapon && chosenWeaponFeature(c);
   if(chosenFeat) subtitleParts.push(chosenFeat.name);

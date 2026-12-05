@@ -18,7 +18,7 @@ import { cunningStrike, resourceLeft as resLeft, surprisingStrikes, isRogue2024,
 import { ARMOR_DATA, armorDataOf, armorAcText } from "../../data/armor.js";
 import { renderArmorModelCard, renderElixirCard } from "./artificer.js";
 import { showActionToast } from "../../ui/toast.js";
-import { openWeaponPicker, openArmorPicker, openGearPicker } from "../armory.js";
+import { openWeaponPicker, openArmorPicker, openGearPicker, chooseBreathType } from "../armory.js";
 import { gunRoundRow, bulletsmithCard, pressureButton, openEnchantSheet } from "./gunslinger.js";
 import { openBottomSheet } from "../../ui/bottom-sheet.js";
 import { themedPicker } from "../../ui/themed-picker.js";
@@ -29,7 +29,7 @@ import { renderBackgroundKitCard } from "./background-kit.js";
 import { propulsionGauntlets, infusionWornProblem } from "../../core/infusion-effects.js";
 import { infusionOn, infusionWorks, activeInfusionData, infusionCharges, useInfusionCharge, refuelLevels, refuelSlot, endInfusion, syncInfusions } from "../../core/artificer.js";
 import { itemCharges, spendCharges, potionHealing, drinkPotion } from "../../core/magic-items.js";
-import { magicItemDef, magicItemActive, ringRefuelLevels, ringRefuel, needsAttunement, holsterKnives, attuneProblem, coinCharges, flipCoin, boonProblem, chooseBoon, closeEmptyFlip, endBoon, activeBoons, boonLabel, weaponFlames, flamesOn, weaponBlade, bladeOn, bladeProblem, bladeLight, stepBladeLight } from "../../core/magic-items.js";
+import { magicItemDef, magicItemActive, ringRefuelLevels, ringRefuel, needsAttunement, holsterKnives, attuneProblem, coinCharges, flipCoin, boonProblem, chooseBoon, closeEmptyFlip, endBoon, activeBoons, boonLabel, weaponFlames, flamesOn, weaponBlade, bladeOn, bladeProblem, bladeLight, stepBladeLight, bowBreath, breathTypesFor, breathArrowsOn } from "../../core/magic-items.js";
 import { pipChanged, pipsRefilled, flash } from "../../ui/fx.js";
 import { abilityScore } from "../../core/ability-scores.js";
 import { weaponDataOf } from "../../data/weapons.js";
@@ -1935,6 +1935,46 @@ function weaponToggles(c, item, idx, parsed){
       lightRow.appendChild(less); lightRow.appendChild(lightText); lightRow.appendChild(more);
       out.push(lightRow);
     }
+  }
+
+  // Dragon Wing Bow: its dragon's dice on every hit, and, with no arrow
+  // loaded, an arrow of its own that deals that type instead of piercing.
+  // (One with no dragon picked yet asks for it.)
+  if(def && def.breath && active && !item.breathType){
+    var pickBtn = document.createElement("button");
+    pickBtn.type = "button"; pickBtn.className = "btn small inv-roll-btn";
+    pickBtn.textContent = "Choose its dragon";
+    pickBtn.title = "Which damage type this bow is tied to";
+    pickBtn.addEventListener("click", function(){
+      chooseBreathType(item.name || item.magicItem, breathTypesFor(item), function(t){ item.breathType = t; redrawKeeping(idx); });
+    });
+    out.push(pickBtn);
+  }
+  var breath = parsed && bowBreath(item);
+  if(breath){
+    var breathDice = breath.qty + "d" + breath.die + " " + breath.type.toLowerCase();
+    var breathBtn = document.createElement("button");
+    breathBtn.type = "button"; breathBtn.className = "btn small inv-roll-btn";
+    breathBtn.innerHTML = makeDicesSvg() + "+" + escapeHtml(breathDice);
+    breathBtn.title = item.magicItem + ": a hit deals an extra " + breathDice + " damage";
+    breathBtn.addEventListener("click", function(){
+      performRoll(breath.die, breath.qty, 0, "none", (item.name||"Weapon") + ": " + item.magicItem + " (" + breath.type + ")");
+    });
+    out.push(breathBtn);
+    var own = breathArrowsOn(item);
+    var arrowsBtn = document.createElement("button");
+    arrowsBtn.type = "button";
+    arrowsBtn.className = "btn small inv-roll-btn" + (own ? " primary" : "");
+    arrowsBtn.setAttribute("aria-pressed", own ? "true" : "false");
+    arrowsBtn.textContent = own ? "Its own arrows" : "No arrows";
+    arrowsBtn.title = own
+      ? "No ammunition loaded: the bow makes a magic arrow as you draw, dealing " + breath.type.toLowerCase() + " damage instead of piercing. It vanishes after it hits or misses. Tap to shoot your own arrows again."
+      : "Load no ammunition: the bow makes a magic arrow as you draw, dealing " + breath.type.toLowerCase() + " damage instead of piercing";
+    arrowsBtn.addEventListener("click", function(){
+      if(own) delete item.breathArrows; else item.breathArrows = true;
+      redrawKeeping(idx);
+    });
+    out.push(arrowsBtn);
   }
 
   // Great Weapon Master / Sharpshooter: -5 to hit, +10 damage while on.

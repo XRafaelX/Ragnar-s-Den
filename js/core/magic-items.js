@@ -423,3 +423,24 @@ export function stepBladeLight(item, dir){
   item.bladeLight = r;
   return true;
 }
+
+/* ---- Dragon Wing Bow ----
+   Each bow is tied to one dragon's damage type (`breathType` on the row,
+   picked when it's added). While its magic works, a hit deals the extra
+   dice of that type. With no ammunition loaded it makes its own arrow,
+   which deals that type instead of piercing (`breathArrows` on the row,
+   cleared the next time it's looked at once the magic stops). */
+export function bowBreath(item){
+  var d = magicItemDef(item);
+  if(!d || !d.breath || !magicItemActive(item) || d.breath.types.indexOf(item.breathType)===-1) return null;
+  return {qty: d.breath.qty, die: d.breath.die, type: item.breathType};
+}
+/* The types it can be (a bow with none picked yet asks for one), or []. */
+export function breathTypesFor(item){
+  var d = magicItemDef(item);
+  return d && d.breath ? d.breath.types.slice() : [];
+}
+export function breathArrowsOn(item){
+  if(item.breathArrows && !bowBreath(item)) delete item.breathArrows;
+  return !!item.breathArrows;
+}

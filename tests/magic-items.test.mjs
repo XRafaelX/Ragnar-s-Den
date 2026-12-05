@@ -10,7 +10,8 @@ import { GEAR_DATA } from "../js/data/gear.js";
 import { ARTIFICER_ITEM_DATA } from "../js/data/magic-items-artificer.js";
 import { WEAPON_DATA } from "../js/data/weapons.js";
 import { ARMOR_DATA } from "../js/data/armor.js";
-import { addCatalogMagicItem } from "../js/render/armory.js";
+import { addCatalogMagicItem, magicItemBases } from "../js/render/armory.js";
+import { weaponSummary } from "../js/core/weapon-summary.js";
 import { newCharacter } from "../js/core/character.js";
 import { withFakeDom } from "./fake-dom.mjs";
 
@@ -26,7 +27,7 @@ test("magic item data: well formed, our DM's items first, then by rarity, one gr
   assert.deepEqual(Object.keys(MAGIC_ITEM_GROUPS), ["Panais Magic Items"].concat(RARITIES), "the DM's items, then each rarity");
   assert.deepEqual(MAGIC_ITEM_GROUPS["Panais Magic Items"], ["Duality", "Heavy Holster", "Trident of Returning"]);
   const FIELDS = ["kind", "rarity", "attunement", "attuneBy", "text", "holster", "weapon", "weaponAny", "armor", "armorAny", "bonus",
-    "ammunition", "acBonus", "acWhen", "saveBonus", "noPenalty", "setScore", "raiseScore", "heal", "charges", "returning", "coin", "ablaze", "blade",
+    "ammunition", "acBonus", "acWhen", "saveBonus", "noPenalty", "setScore", "raiseScore", "heal", "charges", "returning", "coin", "ablaze", "blade", "breath",
     "spellAttack", "initiativeAdv", "skillBonus", "skillAdv", "unarmed", "refuel"];
   for(const [group, names] of Object.entries(Object.assign({}, MAGIC_ITEM_GROUPS, {"Plan items": planOnly}))){
     if(group !== "Plan items") assert.deepEqual(names, names.slice().sort(), group + ": alphabetical");
@@ -37,7 +38,7 @@ test("magic item data: well formed, our DM's items first, then by rarity, one gr
       assert.ok(d.kind && d.text, name + ": kind and text");
       for(const k of Object.keys(d)) assert.ok(FIELDS.includes(k), name + ": unknown field " + k);
       if(d.armor) assert.ok(ARMOR_DATA[d.armor], name + ": a real armor");
-      if(d.weaponAny) assert.ok(["any", "sword", "slashingSword", "axe", "axeOrSword", "ammo", "thrown"].includes(d.weaponAny), name + ": weaponAny");
+      if(d.weaponAny) assert.ok(["any", "sword", "slashingSword", "axe", "axeOrSword", "ammo", "thrown", "bow"].includes(d.weaponAny), name + ": weaponAny");
       if(d.armorAny) assert.ok(["any", "mediumHeavy", "mediumHeavyNotHide"].includes(d.armorAny), name + ": armorAny");
       assert.ok(!/[–—]/.test(name + d.kind + d.text), name + ": long dash");
       assert.ok(!GEAR_DATA[name] && !WEAPON_DATA[name] && !ARMOR_DATA[name], name + ": already other gear");
@@ -224,4 +225,44 @@ test("Duality: the boons on the sheet (AC, attack rolls, next ability check, ext
   assert.equal(MI.chooseBoon(c, coin, "demon_damage", "Necrotic"), true);
   assert.deepEqual(MI.nextAttackDamage(c).map((n) => n.type), ["Necrotic"]);
   assert.deepEqual(MI.activeBoons(c).map((b) => MI.boonLabel(b)), ["resistance to fire", "next attack +2d8 necrotic"]);
+});
+
+test("Dragon Wing Bow: a rare bow from another book, listed with the SRD's rare items", () => {
+  const d = MAGIC_ITEM_DATA["Dragon Wing Bow"];
+  assert.ok(MAGIC_ITEM_GROUPS.Rare.includes("Dragon Wing Bow"));
+  assert.deepEqual([d.rarity, d.attunement, d.bonus], ["Rare", true, undefined], "no +1 of its own");
+  assert.deepEqual(magicItemBases(d), ["Longbow", "Shortbow"], "any bow, not a crossbow");
+  assert.deepEqual(d.breath.types, ["Acid", "Cold", "Fire", "Force", "Lightning", "Necrotic", "Poison", "Psychic", "Radiant", "Thunder"]);
+});
+
+test("Dragon Wing Bow: +1d6 of its dragon's type on a hit, and its own arrows deal that type, only while attuned", (t) => {
+  const c = newCharacter("Archer");
+  c.classes = [{ name: "Ranger", level: 5 }];
+  let bow;
+  withFakeDom(t, () => { bow = addCatalogMagicItem(c, "Dragon Wing Bow", MAGIC_ITEM_DATA["Dragon Wing Bow"], "Longbow", "Fire"); });
+  assert.deepEqual([bow.name, bow.type, bow.baseWeapon, bow.damageType, bow.magicBonus, bow.breathType, bow.attuned], ["Dragon Wing Bow (Longbow)", "weapon", "Longbow", "Piercing", 0, "Fire", false]);
+  assert.ok(H.isMagicWeapon(c, bow) && H.isRangedWeapon(bow));
+  assert.equal(MI.bowBreath(bow), null, "not attuned: nothing");
+  bow.breathArrows = true;
+  assert.equal(MI.breathArrowsOn(bow), false, "no arrows of its own either");
+  bow.attuned = true;
+  assert.deepEqual(MI.bowBreath(bow), { qty: 1, die: 6, type: "Fire" });
+  let s = weaponSummary(c, bow);
+  assert.equal(s.damageType, "Piercing", "your own arrows: piercing");
+  assert.ok(s.parts.includes("+1d6 fire on a hit"));
+  bow.breathArrows = true;
+  assert.equal(weaponSummary(c, bow).damageType, "Fire", "its own arrows: fire instead of piercing");
+  bow.attuned = false;
+  assert.equal(weaponSummary(c, bow).damageType, "Piercing");
+  assert.equal(bow.breathArrows, undefined, "the arrows go with the magic");
+});
+
+test("Dragon Wing Bow: a type it can't be isn't kept, and the sheet asks for one", (t) => {
+  const c = newCharacter("Archer");
+  let bow;
+  withFakeDom(t, () => { bow = addCatalogMagicItem(c, "Dragon Wing Bow", MAGIC_ITEM_DATA["Dragon Wing Bow"], "Shortbow", "Slashing"); });
+  bow.attuned = true;
+  assert.equal(bow.breathType, undefined);
+  assert.equal(MI.bowBreath(bow), null);
+  assert.equal(MI.breathTypesFor(bow).length, 10);
 });
