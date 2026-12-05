@@ -51,6 +51,7 @@ An offline-first, browser-based D&D 5e character creator and interactive charact
   - **Firearms and new weapons**: The DMG's pistol and musket in their own category (proficiency from the Gunner feat), the double-bladed scimitar and Revenant Blade, and Plane Shift: Amonkhet's khopesh and two-handed khopesh (treated as a longsword and a greatsword, so proficiency with one covers the other).
   - **Conditions**: The fourteen conditions and six levels of exhaustion, behind a button on the Hit points card. What they do is applied by itself: disadvantage on attacks or checks, automatic STR and DEX save failures, speed 0, lower passive scores, and a long rest that takes off a level of exhaustion.
   - **Active Effects**: Toggle on/off effects like Bladesong, the Astral Self, and Symbiotic Entity, each paid with the right class resource.
+  - **Smites card**: The Spells tab lists the smite spells the character has ready (Searing, Thunderous, Wrathful, Branding or Shining, Blinding, Staggering, Banishing), each as a spell card in its damage type's colour with its dice, when it's cast, Concentration, what it does and a Cast button. The cast sheet shows the dice each slot gives. A 2014 smite is cast before the attack: the weapon cards then show a "Searing Smite ready" button that rolls it on the next hit (a critical hit offers it doubled), and Divine Smite can still go on the same hit. A 2024 one is cast right after the hit and rolls at once. A smite whose effect lasts (Searing's burn, Branding's glow, a frightened or blinded target) stays on the card and the weapon cards until it's ended or a rest. Divine Smite keeps its own button on melee weapons.
   - **Channel Divinity card**: Clerics and paladins get their own Vitals card with every Channel Divinity option as a short tile with a Use button. A tap opens the full text.
   - **Remember card**: A card on the Vitals tab for the features new players forget mid-fight, grouped as Bonus actions, Reactions and Always on: Cunning Action, Uncanny Dodge, a paladin's auras, Sentinel, Polearm Master, a halfling's Lucky and many more from every class, subclass, fighting style, invocation, feat and race. Only what the sheet doesn't already apply or show is listed, a tap opens the full text, and experienced players can fold the card away per character.
   - **Class features at work**: Every class's and subclass's features were checked against the books and put to work on the sheet wherever there's something to work out: buttons on weapon and spell cards, uses on the Vitals tab, Active effects, rerolls and follow-ups in the dice tray. That includes all 15 of Tasha's optional class features (Primal Awareness, Nature's Veil, Steady Aim, Focused Aim, Quickened Healing, Dedicated Weapon, Harness Divine Power, Blessed Strikes, Wild Companion, Magical Guidance and more).
@@ -247,6 +248,7 @@ Run `npm test` (Node 22 or newer; no install needed). The suite lives in `tests/
 - `class-gaps.test.mjs`: small rules gaps closed after the class reviews (pact slots for the 2024 patrons, Lifedrinker's healing, Vex, the 2024 druid's Known Forms).
 - `dungeons.test.mjs`: the DM's dungeon maps: painting, walls, resizing, undo, fog and the Player view, the party's sight, doors, stairs, notes, styles and the random generator.
 - `tasha-additions.test.mjs`: Tasha's optional class features: when each is offered, swaps and additions, and what each does on the sheet.
+- `smites.test.mjs`: the smite spells against the books in both editions, which ones a character has ready, their dice per slot and on a critical hit, a 2014 smite cast before the attack and landed on the hit, a 2024 one cast after it, lasting effects and how they end.
 - `reminders.test.mjs`: the Remember card: which features carry a reminder, groups and order, picks that change a line, lines that fit the card, and nothing the sheet already applies.
 - `hp-drag.test.mjs`: changing hit points by dragging the HP bar or holding an arrow (the whole bar is the maximum, it stops at 0 and at full, temporary HP and the Arcane Ward soak damage first, a Wild Shape form's own bar).
 - `race-automation.test.mjs`, `race-spells.test.mjs`, `race-texts.test.mjs`: race traits the sheet applies (effects, resistances, speeds, senses), the innate spells traits give, and the trait texts against the books.
@@ -339,6 +341,7 @@ Run `npm test` (Node 22 or newer; no install needed). The suite lives in `tests/
 │   │   ├── spell-edition.js           # Which edition's spells a character reads (2014 or 2024)
 │   │   ├── spell-scaling.js           # What a spell does at the character's level
 │   │   ├── spells-known.js            # Spells a class learns on a level-up, prepared limits
+│   │   ├── smites.js                  # Smite spells: which are ready, their dice, armed and lasting smites
 │   │   ├── weapon-edition.js          # The 2024 versions of the weapons the 2024 book changed
 │   │   ├── weapon-mastery.js          # Which weapon mastery properties a character can use
 │   │   └── state.js                   # Application state and localStorage persistence
@@ -370,6 +373,7 @@ Run `npm test` (Node 22 or newer; no install needed). The suite lives in `tests/
 │   │   ├── wild-shapes.js             # Wild Shape forms (the SRD's beasts and the elementals)
 │   │   ├── wild-surge.js              # The Wild Magic Surge table
 │   │   ├── spells-known.js            # Spells-known tables per class
+│   │   ├── smites.js                  # The smite spells' dice, damage and effects (2014 and 2024)
 │   │   ├── trinkets.js                # Trinket tables
 │   │   ├── backgrounds.js             # All 118 backgrounds: skill proficiencies, tools, languages, and blurbs
 │   │   ├── classes.js                 # Class information, spellcaster classification, and proficiencies
@@ -405,6 +409,7 @@ Run `npm test` (Node 22 or newer; no install needed). The suite lives in `tests/
 │   │   │   ├── fighter.js
 │   │   │   ├── monk.js
 │   │   │   ├── paladin.js
+│   │   │   ├── smite-spells.js
 │   │   │   ├── ranger.js
 │   │   │   ├── rogue.js
 │   │   │   ├── sorcerer.js

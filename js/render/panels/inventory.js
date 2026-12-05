@@ -11,6 +11,7 @@ import { performRoll, logRoll } from "../../dice/dice.js";
 import { rollAttack, rollSneak } from "./sheet-rolls.js";
 import { openCunningSheet } from "./rogue.js";
 import { smiteButtons, sheetTop, lead as sheetLead, sheetButton } from "./paladin.js";
+import { smiteSpellChips } from "./smite-spells.js";
 import { hitDicePools, spendHitDie } from "../../core/character-resources.js";
 import { totalLevel } from "../../core/basics.js";
 import { cunningStrike, resourceLeft as resLeft, surprisingStrikes, isRogue2024, brutalStrike, frenzyDice, weaponAbility, fmtMod, escapeHtml, mod, profBonus, maxHp, weaponAttackBonus, weaponDamageBonus, weaponDamageDice, unarmedStrike, divineFury, parseDiceNotation, tryEquip, handsInUse, itemHands, equipProblems, chosenWeaponFeature, isMagicWeapon, isProficientWithArmor, armorStrengthShortfall, powerAttackFeat, powerAttackOn, canShillelagh, shillelaghOn, shillelaghAbilities, setShillelagh, effectOn, isRangedWeapon, attackRollMode, thrownAttack, offHandAttack, dualWieldHands, swapHands, otherBladeAttack, revenantBladeApplies, reaperDex, insideWound, canHoldStackInBothHands, stackInBothHands, setBothHands, draconicBreath, breathDcFormula, breathUsesText, characterResources, armorPenalty, hasFeat, combineRolls, conditionRolls, effectRolls, hasDedicatedWeapon, dedicateProblem, hasBlessedStrikes, critRange, firearmStats, firearmRepair, loadedRound, gunslingerHitDice, roundRigged, calibratedSights, canEnchant, enchantmentOf, giantsMightDie, psionicStrike, classLevelOf, sneakAttack, sneakAttackWeapon, psychicBlades, soulknifeDie, elementalCleaver, barbarianNaturalWeapons, BEAST_FORMS, setDedicatedWeapon, isMonkWeapon, unwaveringMark, ferociousChargerDc, sunBolts, isKenseiWeapon, sharpenBonus, kiLeft, spendKi, martialArtsDie, rangerHitDice, clericHitDice, druidHitDice, warlockHitDice, hasPactOfTheBlade, spendSpellSlot, bardHitDice, bladeFlourish, spendResource, isMonk2024, kiSaveDc, kiAction, kiWord, kiActionProblem, payKiAction, flurryStrikes, canStunWith, grappleShoveDc, isMonkWeaponFor, martialArtsDieAt } from "../../core/helpers.js";
@@ -715,6 +716,7 @@ function renderUnarmedCard(c, u){
   if(u.beast) beastButtons(c, u).forEach(function(b){ actions.appendChild(b); });
   fighterWeaponButtons(c, u.name).forEach(function(b){ actions.appendChild(b); });
   if(!u.ranged && /unarmed strike/i.test(u.name)) smiteButtons(c, u.name, false).forEach(function(b){ actions.appendChild(b); });
+  if(!u.ranged && /unarmed strike/i.test(u.name)) smiteSpellChips(c, u.name, false).forEach(function(b){ actions.appendChild(b); });
   if(/unarmed strike/i.test(u.name)) rangerButtons(c, u.name, true).forEach(function(b){ actions.appendChild(b); });
   // The monk's strikes first (on a phone the first three stay in view): Flurry of Blows, Stunning Strike, Grapple / Shove.
   if(/unarmed strike/i.test(u.name)){
@@ -1790,6 +1792,7 @@ function weaponExtraButtons(c, item, idx, rolls){
   var wStun = stunButton(c, item);
   if(wStun) out.push(wStun);
   if(!isRangedWeapon(item)) smiteButtons(c, item.name || "Weapon", true).forEach(function(b){ out.push(b); });
+  smiteSpellChips(c, item.name || "Weapon", isRangedWeapon(item)).forEach(function(b){ out.push(b); });
   rangerButtons(c, item.name || "Weapon", false).forEach(function(b){ out.push(b); });
   gunslingerHitDice(c, item).forEach(function(d){ out.push(hitDieButton(item.name || "Weapon", d)); });
   var pressure = pressureButton(c, item);

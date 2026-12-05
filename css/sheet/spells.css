@@ -191,3 +191,73 @@
 .spell-star:active{transform:scale(.88);}
 .spell-star:focus-visible{outline:2px solid var(--brass);outline-offset:1px;}
 .spell-fav-chip{font-size:13px;}
+
+/* The Smites card (js/render/panels/smite-spells.js): short spell cards
+   (name, one line of numbers, what it does) in the theme's accent. The
+   damage glows when a card is hovered, the smite waiting for a hit
+   breathes (the banner here and its chip on the weapon cards), and the
+   banner flares when one is cast (.lit) or lands (.struck). */
+.smite-card-empty .smite-meta, .smite-card-empty .smite-after{opacity:.55;}
+.smite-details{margin-top:12px;}
+.smite-sheet-tags{margin:-6px 0 10px;}
+.smite-cast{flex:none;}
+.smite-card .inv-card-header-actions{display:flex;align-items:center;gap:8px;}
+/* The damage: the one number that matters, in the accent, no bigger than
+   the text around it. */
+.smite-dmg{color:var(--brass-bright);font-weight:600;white-space:nowrap;transition:text-shadow .2s ease;}
+@media (hover:hover){ .smite-card:not(.smite-card-empty):hover .smite-dmg{text-shadow:0 0 10px color-mix(in srgb, var(--brass) 70%, transparent);} }
+.smite-meta{margin-top:-4px;}
+.smite-after{margin:0;}
+
+/* The dice in the cast sheet's slot rows. */
+.smite-dice{display:flex;flex-direction:column;align-items:flex-end;flex:none;line-height:1.15;}
+.smite-dice b{font-weight:600;font-size:15px;color:var(--brass-bright);}
+.smite-dice small{font-size:11px;color:var(--text-on-parch-dim);}
+
+/* The smite waiting for a hit (it breathes) or on the target (still). */
+.smite-active{display:flex;flex-direction:column;gap:4px;margin:4px 0 10px;padding:10px 12px;
+  border:1px dashed color-mix(in srgb, var(--brass) 70%, transparent);border-radius:10px;
+  background:color-mix(in srgb, var(--brass) 8%, transparent);}
+.smite-active:not(.on){animation:smite-breathe 2.6s ease-in-out infinite;}
+.smite-active.on{border-style:solid;border-color:var(--rule);}
+.smite-active:not(.on) .smite-dmg{animation:smite-ember 2.6s ease-in-out infinite;}
+.smite-active.lit{animation:smite-lit .8s cubic-bezier(.2,.9,.3,1.2), smite-breathe 2.6s ease-in-out .8s infinite;}
+.smite-active.struck{animation:smite-struck .7s ease-out;}
+.smite-active-label{font-size:10.5px;text-transform:uppercase;letter-spacing:.06em;color:var(--brass-bright);}
+.smite-active-head{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 10px;font-size:14px;}
+.smite-active-head b{font-weight:600;color:var(--text-on-parch);}
+.smite-active .smite-after{font-size:12px;line-height:1.45;color:var(--text-on-parch-dim);
+  display:-webkit-box;-webkit-line-clamp:2;line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;}
+.smite-active-buttons{display:flex;flex-wrap:wrap;gap:6px;margin-top:4px;}
+
+.smite-slot-list{display:flex;flex-direction:column;gap:8px;}
+.smite-slot-btn{position:relative;overflow:hidden;display:flex;align-items:center;justify-content:space-between;gap:12px;width:100%;
+  padding:8px 10px 8px 14px;cursor:pointer;font:inherit;text-align:left;color:var(--text-on-parch);
+  border:1px solid var(--rule);border-radius:8px;background:rgba(255,255,255,.04);
+  transition:border-color .15s ease, background-color .15s ease, transform .12s ease;}
+@media (hover:hover){
+  .smite-slot-btn:hover{border-color:var(--brass);background:color-mix(in srgb, var(--brass) 8%, transparent);}
+}
+.smite-slot-btn:active{transform:scale(.98);}
+.smite-slot-btn:focus-visible{outline:2px solid var(--brass-bright);outline-offset:2px;}
+.smite-slot-name{display:flex;flex-direction:column;line-height:1.2;}
+.smite-slot-name b{font-weight:600;font-size:14px;}
+.smite-slot-name small{font-size:12px;color:var(--text-on-parch-dim);}
+
+@keyframes smite-breathe{
+  0%,100%{box-shadow:0 0 0 0 transparent;}
+  50%{box-shadow:0 0 16px 1px color-mix(in srgb, var(--brass) 30%, transparent);}
+}
+@keyframes smite-ember{0%,100%{text-shadow:none;}50%{text-shadow:0 0 10px color-mix(in srgb, var(--brass) 75%, transparent);}}
+@keyframes smite-lit{
+  0%{transform:scale(.94);opacity:0;box-shadow:0 0 0 0 color-mix(in srgb, var(--brass) 70%, transparent);}
+  60%{transform:scale(1.02);opacity:1;box-shadow:0 0 24px 4px color-mix(in srgb, var(--brass) 45%, transparent);}
+  100%{transform:none;box-shadow:0 0 0 0 transparent;}
+}
+@keyframes smite-struck{
+  0%{background:color-mix(in srgb, var(--brass) 40%, transparent);}
+  100%{background:color-mix(in srgb, var(--brass) 8%, transparent);}
+}
+@media (prefers-reduced-motion: reduce){
+  .smite-active, .smite-active .smite-dmg, .smite-chip{animation:none !important;}
+}

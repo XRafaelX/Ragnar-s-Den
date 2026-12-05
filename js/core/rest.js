@@ -41,6 +41,7 @@ export function shortRest(c){
   if(rageOnShortRest(c)) out.restored.push("one use of Rage");
   talesOnRest(c);
   delete c.relentlessUses; // Relentless Rage's DC is back to 10
+  delete c.smite; // a smite spell lasts a minute at most
   out.ended = endAllEffects(c, "short").concat(endTimedBoons(c));
   var surges = powerSurges(c);
   if(surges) surgesOnRest(c, "short", surges.max);
@@ -76,6 +77,7 @@ export function longRest(c, opts){
   // exhaustion is taken first, then the rest's level comes off).
   endAllEffects(c); // also ends Rage
   delete c.relentlessUses;
+  delete c.smite;
   delete c.extraTurn;
   // Death's Friend (Phantom 17): a soul trinket appears if you have none.
   if(classLevelOf(c, "Rogue", "Phantom") >= 17 && !(Number(c.soulTrinkets)||0)) c.soulTrinkets = 1;

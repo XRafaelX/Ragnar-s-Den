@@ -553,6 +553,10 @@
 .pal-sheet-list{display:flex;flex-direction:column;gap:8px;}
 .pal-sheet-head{font-weight:600;font-size:13px;margin:12px 0 4px;}
 .pal-sheet-head:empty{display:none;}
+/* A smite spell on the weapon cards: waiting for the hit (it breathes, like
+   the Smites card's banner), or on the target (.on, still). */
+.smite-chip{border-style:dashed;border-color:var(--brass);animation:smite-breathe 2.6s ease-in-out infinite;}
+.smite-chip.on{border-style:solid;border-color:var(--rule);animation:none;}
 .spell-shape-note{margin:0 0 12px;}
 .pal-sheet-btn{justify-content:center;width:100%;min-height:42px;}
 /* A chosen effect in a sheet that picks (Cunning Strike). */

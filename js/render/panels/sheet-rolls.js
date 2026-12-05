@@ -14,6 +14,8 @@ import { flashOfGenius, artificerHitDice } from "../../core/artificer.js";
 import { openFlourishSheet } from "./bard.js";
 import { abilityScore } from "../../core/ability-scores.js";
 import { openSmiteSheet } from "./paladin.js";
+import { landArmedSmite } from "./smite-spells.js";
+import { armedSmite, smiteFits, smiteSpellDice } from "../../core/smites.js";
 import { useNextCheck } from "../../core/magic-items.js";
 import { renderAll } from "../sheet.js";
 import { performRoll, logRoll } from "../../dice/dice.js";
@@ -779,6 +781,10 @@ function criticalHit(c, hit, roll){
   });
   if(hit.item && bladeFlourish(c)) extra.push({label: "Blade Flourish", title: "On a critical hit, its die is doubled too", later: true,
     use: function(done){ openFlourishSheet(c, hit.label, true, done); return {silent: true}; }});
+  // A smite spell cast before the attack (2014) lands on this hit, doubled.
+  var armed = (hit.item || hit.melee) && armedSmite(c);
+  if(armed && smiteFits(armed.def, !hit.melee)) extra.push({label: armed.def.name + " " + smiteSpellDice(armed.def, armed.level, true) + "d" + armed.def.dice[1], title: "On a critical hit, its dice are doubled too",
+    use: function(){ landArmedSmite(c, hit.label, true); return {silent: true}; }});
   if(hit.melee && smiteReady(c)) extra.push({label: "Divine Smite", title: "The dice are doubled on a critical hit", later: true,
     use: function(done){ openSmiteSheet(c, hit.label, true, done); return {silent: true}; }});
   return {lead: roll && roll.natural===20 ? "" : "Critical hit!", hint: "Critical hit! Tap for the damage.",

@@ -17,6 +17,8 @@ import { spellCounts, spellNeedsPreparing, classKnownSpells, casterDef, preparin
 import { classPrepares } from "../../core/spells-known.js";
 import { spellScalingLine, spellRangeText, healingNote, circleSpellNote } from "../../core/spell-scaling.js";
 import { spellcastingStats } from "../../core/sheet-numbers.js";
+import { renderSmitesCard } from "./smite-spells.js";
+import { characterSmiteSpells } from "../../core/smites.js";
 
 
 var SCHOOLS = ["Abjuration","Conjuration","Divination","Enchantment","Evocation","Illusion","Necromancy","Transmutation"];
@@ -170,15 +172,32 @@ function fillSpellCard(card, c, name, d, src, isPatron, lines, note){
   return header.querySelector(".inv-card-header-actions");
 }
 
-function renderSpellCard(c, sp, idx, patron, granted){
-  var card = document.createElement("div");
-  card.className = "ff-item-card inv-item-card" + (granted ? " feature-spell-card" : "");
+/* The at-your-level lines of a sheet spell's card and details. */
+function spellCardLines(c, sp){
   var owner = spellOwner(c, sp);
-  var lines = [
+  return [
     spellScalingLine(c, sp.name, sp.level||0, {pact: owner==="Warlock", owner: owner, fixed: !!sp.arcanum}),
     healingNote(c, sp.name),
     circleSpellNote(c, sp.name)
   ].filter(Boolean);
+}
+/* The same for a spell a feature grants. At will and as a ritual it's
+   cast at its own level, like an invocation's free cast; other warlock
+   spells use the pact slots. A race's once-a-day spell is cast at its own
+   level (or the one it names), never with a slot. */
+function featureSpellLines(c, fs){
+  var fixed = fs.kind==="atwill" || fs.kind==="ritual" || (fs.kind==="free" && fs.className==="Warlock") || !!fs.limited;
+  return [
+    spellScalingLine(c, fs.name, fs.level, {pact: fs.className==="Warlock" && !fixed, owner: fs.className, fixed: fixed, castAt: fs.castAt}),
+    healingNote(c, fs.name),
+    circleSpellNote(c, fs.name)
+  ].filter(Boolean);
+}
+
+function renderSpellCard(c, sp, idx, patron, granted){
+  var card = document.createElement("div");
+  card.className = "ff-item-card inv-item-card" + (granted ? " feature-spell-card" : "");
+  var lines = spellCardLines(c, sp);
   // A spell a feature also grants (a domain spell, Fey Touched's Hex on
   // a warlock) says so, and a domain spell's Always prepared needs no
   // Prepared switch.
@@ -610,15 +629,7 @@ function renderFeatureSpellCard(c, fs, canLearn){
   var d = fs.data || {};
   var card = document.createElement("div");
   card.className = "ff-item-card inv-item-card feature-spell-card";
-  // At will and as a ritual it's cast at its own level, like an
-  // invocation's free cast; other warlock spells use the pact slots.
-  // A race's once-a-day spell is cast at its own level (or the one it names), never with a slot.
-  var fixed = fs.kind==="atwill" || fs.kind==="ritual" || (fs.kind==="free" && fs.className==="Warlock") || !!fs.limited;
-  var lines = [
-    spellScalingLine(c, fs.name, fs.level, {pact: fs.className==="Warlock" && !fixed, owner: fs.className, fixed: fixed, castAt: fs.castAt}),
-    healingNote(c, fs.name),
-    circleSpellNote(c, fs.name)
-  ].filter(Boolean);
+  var lines = featureSpellLines(c, fs);
   // The Patron spells card already says where these come from, so a
   // patron spell has no source line, only its Learn button.
   var patron = fs.kind==="expanded";
@@ -1038,6 +1049,27 @@ export function renderSpellsPanel(c){
   var expanded = all.filter(function(fs){ return fs.kind==="expanded"; });
   if(expanded.length) panel.appendChild(renderPatronSpellsCard(c, expanded));
 
+  // The smite spells ready to cast have their own card, with their
+  // Prepared switch and details, so they aren't listed again below.
+  var smiteNames = characterSmiteSpells(c).map(function(d){ return d.name; });
+  var smites = renderSmitesCard(c, {
+    controls: function(def){
+      var sp = (c.spells||[]).find(function(x){ return x.name===def.name; });
+      return sp && !featureSpellFor(granted, sp) && spellNeedsPreparing(c, sp) ? preparedSwitch(c, sp) : null;
+    },
+    details: function(def){
+      var sp = (c.spells||[]).find(function(x){ return x.name===def.name; });
+      if(sp){
+        var g = featureSpellFor(granted, sp), pat = featureSpellFor(expanded, sp);
+        openSpellDetails(c, {sp: sp, fs: g, patron: !g && pat, lines: spellCardLines(c, sp)});
+        return;
+      }
+      var fs = granted.find(function(x){ return x.name===def.name; });
+      if(fs) openSpellDetails(c, {fs: fs, lines: featureSpellLines(c, fs)});
+    }
+  });
+  if(smites) panel.appendChild(smites);
+
   var spells = c.spells || [];
   // Granted spells not on the sheet join the lists as read-only cards.
   // idx stays the position in c.spells so removal hits the right entry.
@@ -1049,6 +1081,7 @@ export function renderSpellsPanel(c){
     // A feature's spell can be cast whatever the Prepared switch says.
     e.granted = !e.sp || !!featureSpellFor(granted, e.sp);
   });
+  entries = entries.filter(function(e){ return smiteNames.indexOf(e.name) < 0 || (e.sp && isUnprepared(c, e)); });
   entries.sort(function(a, b){ return a.level - b.level || (b.fav - a.fav) || a.name.localeCompare(b.name); });
   function card(entry){
     return entry.fs ? renderFeatureSpellCard(c, entry.fs)
@@ -1097,7 +1130,7 @@ export function renderSpellsPanel(c){
   if(levelCounts) spellCard.appendChild(levelCounts);
   if(!leveled.length){
     var empty = ce("p", "spell-list-empty");
-    empty.textContent = "No spells yet.";
+    empty.textContent = smiteNames.length ? "Only your smites so far: they're on the Smites card." : "No spells yet.";
     spellCard.appendChild(empty);
   } else {
     var levels = [];
