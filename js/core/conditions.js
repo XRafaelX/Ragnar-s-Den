@@ -8,6 +8,7 @@
 import { CONDITIONS } from "../data/conditions.js";
 import { endWildShape } from "./druid.js";
 import { classEntryOf } from "./class-features.js";
+import { hpMaxLocked } from "./wizard.js";
 
 export function conditionDef(id){
   return CONDITIONS.find(function(d){ return d.id===id; });
@@ -98,7 +99,8 @@ export function conditionSpeed(c){
   if(ex >= 2) return {half: "Exhaustion (level " + ex + ")"};
   return null;
 }
-export function hpMaxHalved(c){ return exhaustionLevel(c) >= 4; }
+/* Exhaustion 4 halves it (not a necromancer's: Inured to Undeath). */
+export function hpMaxHalved(c){ return exhaustionLevel(c) >= 4 && !hpMaxLocked(c); }
 export function resistsAllDamage(c){
   var x = activeConditions(c).find(function(x){ return x.def.resistAll; });
   return x ? x.def.name : "";

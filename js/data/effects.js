@@ -25,6 +25,8 @@
    choose: {placeholder, options}, started by picking one, which is kept
      as the effect's value (Starry Form's constellation, Spirit Totem's spirit).
    keeps: startEffect's value is kept as the effect's value (Revelation in Flesh's list).
+   concentration: it needs your concentration as a spell does: starting it
+     ends what you were concentrating on, and losing concentration ends it.
    staysUp: dropping to 0 HP doesn't end it (the wildfire spirit).
    staysRest: a short rest doesn't end it (Bastion of Law).
    pointsCost: sorcery points can pay instead once the uses are gone.
@@ -65,12 +67,15 @@ export var TOGGLE_EFFECTS = [
     hint:"Bonus action. It ends when you start a short or long rest."},
   {id:"arcane_deflection", name:"Arcane Deflection", className:"Wizard", subclass:"War Magic", level:2, duration:"Until the end of your next turn", startLabel:"Deflect",
     hint:"Reaction when you are hit by an attack. A failed save offers +4 in the dice tray."},
-  {id:"durable_magic", name:"Durable Magic", className:"Wizard", subclass:"War Magic", level:10, duration:"While you concentrate", startLabel:"Concentrating", endLabel:"Not concentrating",
-    hint:"The sheet doesn't track concentration, so switch this on while you keep a spell going."},
-  {id:"adjust_density", name:"Adjust Density", className:"Wizard", subclass:"Graviturgy Magic", level:2, duration:"1 minute",
+  // Order of Scribes (Tasha's Cauldron): the book's mind, until dismissed.
+  {id:"manifest_mind", name:"Manifest Mind", className:"Wizard", subclass:"Order of Scribes", level:6,
+    cost:{resource:"manifest_mind", amount:1}, slotCost:1, slotAtLeast:true, duration:"Until dismissed", staysUp:true, staysRest:true,
+    startLabel:"Manifest", endLabel:"Dismiss",
+    hint:"Bonus action. It ends if it's more than 300 ft from you or someone casts Dispel Magic on it. Any spell slot pays once the use is gone."},
+  {id:"adjust_density", name:"Adjust Density", className:"Wizard", subclass:"Graviturgy Magic", level:2, concentration:true, duration:"1 minute",
     choose:{placeholder:"Halve or double...", options:["Halved", "Doubled"]},
     hint:"Action, on a creature or object you can see within 30 ft, with your concentration as if on a spell."},
-  {id:"event_horizon", name:"Event Horizon", className:"Wizard", subclass:"Graviturgy Magic", level:14,
+  {id:"event_horizon", name:"Event Horizon", className:"Wizard", subclass:"Graviturgy Magic", level:14, concentration:true,
     cost:{resource:"event_horizon", amount:1}, slotCost:3, slotAtLeast:true, duration:"1 minute",
     hint:"Action, with your concentration as if on a spell. A 3rd-level or higher slot pays once the use is gone."},
   // Warlock: Player's Handbook (pp. 108-109), Xanathar's Guide (p. 55),
@@ -96,7 +101,7 @@ export var TOGGLE_EFFECTS = [
   {id:"form_of_dread", name:"Form of Dread", className:"Warlock", subclass:"The Undead", level:1,
     cost:{resource:"form_of_dread", amount:1}, duration:"1 minute",
     hint:"Bonus action: 1d10 + your warlock level temporary hit points as you transform."},
-  {id:"spirit_projection", name:"Spirit Projection", className:"Warlock", subclass:"The Undead", level:14,
+  {id:"spirit_projection", name:"Spirit Projection", className:"Warlock", subclass:"The Undead", level:14, concentration:true,
     cost:{resource:"spirit_projection", amount:1}, duration:"1 hour",
     hint:"Action, with your concentration as if on a spell. When it ends, your spirit returns to your body, or your body teleports to your spirit."},
   // Sorcerer: Player's Handbook (pp. 102-103), Xanathar's Guide (pp. 50-51),
@@ -112,7 +117,7 @@ export var TOGGLE_EFFECTS = [
     hint:"When you cast a spell that deals your ancestry's damage type."},
   {id:"dragon_wings", name:"Dragon Wings", className:"Sorcerer", subclass:"Draconic Bloodline", level:14, duration:"Until you dismiss them",
     hint:"Bonus action. Dismiss them as a bonus action."},
-  {id:"draconic_presence", name:"Draconic Presence", className:"Sorcerer", subclass:"Draconic Bloodline", level:18,
+  {id:"draconic_presence", name:"Draconic Presence", className:"Sorcerer", subclass:"Draconic Bloodline", level:18, concentration:true,
     cost:{resource:"sorcery_points", amount:5}, duration:"1 minute",
     choose:{placeholder:"Awe or fear...", options:["Awe", "Fear"]},
     hint:"Action, with your concentration as if on a spell."},
@@ -141,7 +146,7 @@ export var TOGGLE_EFFECTS = [
   // Player's Handbook (p. 54) and Xanathar's Guide (pp. 14-16), checked on
   // 5etools' data 2026-10-30.
   // The 2024 college of Glamour (p. 65), under the same ids.
-  {id:"mantle_of_majesty", name:"Mantle of Majesty", className:"Bard", subclass:"College of Glamour (2024)", level:6,
+  {id:"mantle_of_majesty", name:"Mantle of Majesty", className:"Bard", subclass:"College of Glamour (2024)", level:6, concentration:true,
     cost:{resource:"mantle_of_majesty", amount:1}, slotCost:3, slotAtLeast:true, duration:"1 minute",
     hint:"Bonus action, with your concentration as if on a spell. It ends if your concentration does."},
   {id:"unbreakable_majesty", name:"Unbreakable Majesty", className:"Bard", subclass:"College of Glamour (2024)", level:14,
@@ -151,7 +156,7 @@ export var TOGGLE_EFFECTS = [
     hint:"Action: a performance. It ends early if you are incapacitated or silenced, or if you stop it. Friends within 30 ft have to hear you."},
   {id:"defensive_flourish", name:"Defensive Flourish", className:"Bard", subclass:"College of Swords", level:3, channel:true, duration:"Until the start of your next turn",
     hint:"From a Blade Flourish."},
-  {id:"mantle_of_majesty", name:"Mantle of Majesty", className:"Bard", subclass:"College of Glamour", level:6,
+  {id:"mantle_of_majesty", name:"Mantle of Majesty", className:"Bard", subclass:"College of Glamour", level:6, concentration:true,
     cost:{resource:"mantle_of_majesty", amount:1}, duration:"1 minute",
     hint:"Bonus action, with your concentration as if on a spell. It ends if your concentration does."},
   {id:"unbreakable_majesty", name:"Unbreakable Majesty", className:"Bard", subclass:"College of Glamour", level:14,
@@ -208,7 +213,7 @@ export var TOGGLE_EFFECTS = [
     hint:"Bonus action on your turn."},
   // Ranger (Player's Handbook pp. 91 to 93, Xanathar's Guide pp. 41 to 43,
   // Tasha's Cauldron pp. 56 to 60), checked on 5etools' data 2026-10-30.
-  {id:"favored_foe", name:"Favored Foe", className:"Ranger", level:1, variant:"Favored Foe", cost:{resource:"favored_foe", amount:1}, duration:"1 minute",
+  {id:"favored_foe", name:"Favored Foe", className:"Ranger", level:1, concentration:true, variant:"Favored Foe", cost:{resource:"favored_foe", amount:1}, duration:"1 minute",
     startLabel:"Mark", hint:"Needs your concentration, as a spell does."},
   {id:"primeval_awareness", name:"Primeval Awareness", className:"Ranger", edition:"2014", level:3, replacedBy:"Primal Awareness", slotPick:true, duration:"1 minute per slot level",
     startLabel:"Sense", hint:"An action. It doesn't reveal where they are or how many."},
@@ -216,7 +221,7 @@ export var TOGGLE_EFFECTS = [
     startLabel:"Camouflage", endLabel:"Move", hint:"1 minute to make, against a solid surface at least as tall and wide as you."},
   // The 2024 ranger (Player's Handbook 2024, pp. 119 to 126). Hunter's Mark: a
   // free cast first, then the lowest spell slot left.
-  {id:"hunters_mark", name:"Hunter's Mark", className:"Ranger", edition:"2024", level:1, cost:{resource:"favored_enemy", amount:1}, slotCost:1, slotAtLeast:true, duration:"1 hour",
+  {id:"hunters_mark", name:"Hunter's Mark", className:"Ranger", edition:"2024", level:1, concentration:true, cost:{resource:"favored_enemy", amount:1}, slotCost:1, slotAtLeast:true, duration:"1 hour",
     startLabel:"Mark", hint:"A bonus action, on a creature within 90 feet. Needs your concentration. If it drops to 0 hit points, a bonus action moves the mark."},
   {id:"natures_veil", name:"Nature's Veil", className:"Ranger", edition:"2024", level:14, cost:{resource:"natures_veil", amount:1}, duration:"Until the end of your next turn",
     startLabel:"Turn invisible", hint:"A bonus action."},
@@ -241,7 +246,7 @@ export var TOGGLE_EFFECTS = [
     startLabel:"Bless", hint:"A Magic action, on you or a willing creature within 30 feet. Switch it on when that's you."},
   {id:"corona_of_light", name:"Corona of Light", className:"Cleric", subclass:"Light Domain (2024)", level:17, cost:{resource:"corona_of_light", amount:1}, duration:"1 minute",
     hint:"A Magic action. You can dismiss it at any time."},
-  {id:"invoke_duplicity", name:"Invoke Duplicity", className:"Cleric", subclass:"Trickery Domain", level:2, channel:true, cost:{resource:"channel_divinity", amount:1}, duration:"1 minute",
+  {id:"invoke_duplicity", name:"Invoke Duplicity", className:"Cleric", subclass:"Trickery Domain", level:2, concentration:true, channel:true, cost:{resource:"channel_divinity", amount:1}, duration:"1 minute",
     hint:"Needs your concentration, as a spell does."},
   {id:"trickery_cloak", name:"Cloak of Shadows", className:"Cleric", subclass:"Trickery Domain", level:6, channel:true, cost:{resource:"channel_divinity", amount:1}, duration:"Until the end of your next turn",
     hint:"Ends if you attack or cast a spell."},
@@ -259,7 +264,7 @@ export var TOGGLE_EFFECTS = [
   // and 3), checked against the PDF 2026-10-30.
   {id:"ties_that_bind", name:"Ties That Bind", className:"Cleric", subclass:"Fate Domain", level:1, cost:{resource:"ties_that_bind", amount:1}, duration:"1 hour", staysUp:true,
     startLabel:"Bind", hint:"An action, touching a creature or object. To bind something else, end this and bind again."},
-  {id:"strands_of_fate", name:"Strands of Fate", className:"Cleric", subclass:"Fate Domain", level:2, channel:true, cost:{resource:"channel_divinity", amount:1}, duration:"1 minute",
+  {id:"strands_of_fate", name:"Strands of Fate", className:"Cleric", subclass:"Fate Domain", level:2, concentration:true, channel:true, cost:{resource:"channel_divinity", amount:1}, duration:"1 minute",
     hint:"Needs your concentration, as a spell does."},
   {id:"insightful_striking", name:"Insightful Striking", className:"Cleric", subclass:"Fate Domain", level:6, cost:{resource:"insightful_striking", amount:1}, duration:"Until the end of your next turn",
     choose:{placeholder:"Choose one...", options:["Your next attack roll", "Its next saving throw"]},

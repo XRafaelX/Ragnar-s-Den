@@ -119,6 +119,9 @@ export function startEffect(c, id, slotLevel){
     if(!c.resourcesUsed) c.resourcesUsed = {};
     c.resourcesUsed[e.resource.key] = e.resource.used + e.def.cost.amount;
   }
+  // One that needs your concentration (Event Horizon) ends the spell or
+  // effect you were concentrating on.
+  if(e.def.concentration) startConcentration(c, e.def.name, {effect: id});
   if(!c.effects) c.effects = {};
   c.effects[id] = e.def.slotPick || e.def.choose || e.def.keeps ? slotLevel : true;
   // Symbiotic Entity lasts until you use Wild Shape again.
@@ -148,6 +151,7 @@ export function startEffect(c, id, slotLevel){
 }
 /* Switch an effect off, and anything that needs it. */
 export function endEffect(c, id){
+  if(c.concentration && c.concentration.effect===id) delete c.concentration;
   if(!c.effects) return;
   delete c.effects[id];
   TOGGLE_EFFECTS.forEach(function(d){ if((d.requires||[]).indexOf(id)!==-1) endEffect(c, d.id); });
@@ -157,8 +161,11 @@ export function endEffect(c, id){
    rest (why: "short") leaves what lasts until a long rest (`staysRest`).
    Returns the names that were on. */
 export function endAllEffects(c, why){
+  // (Unconscious at 0 HP, asleep on a long rest: concentration ends.)
+  var held = why==="short" ? null : endConcentration(c);
   var going = TOGGLE_EFFECTS.filter(function(d){ return c.effects && c.effects[d.id] && !(why===true && d.staysUp) && !(why==="short" && d.staysRest); });
   var ended = going.map(function(d){ return d.name; });
+  if(held) ended.unshift(concentrationLabel(held.concentration));
   going.forEach(function(d){ delete c.effects[d.id]; });
   if(!why) c.effects = {};
   if(c.rage && c.rage.active){ ended.push("Rage"); ended = ended.concat(endRage(c)); }
@@ -182,9 +189,60 @@ export function useTides(c){
 /* A condition that incapacitates ends the effects tagged
    `endsIncapacitated` (Twilight Sanctuary, Bladesong). Returns their names. */
 export function endIncapacitatedEffects(c){
+  var held = endConcentration(c);
   var ended = TOGGLE_EFFECTS.filter(function(d){ return d.endsIncapacitated && c.effects && c.effects[d.id]; });
   ended.forEach(function(d){ endEffect(c, d.id); });
-  return ended.map(function(d){ return d.name; });
+  return (held ? [concentrationLabel(held.concentration)] : []).concat(ended.map(function(d){ return d.name; }));
+}
+
+/* ---- Concentration ----
+   c.concentration = {name, effect: the Active effect that needs it (Event
+   Horizon, a 2024 Hunter's Mark), smite: true (the smite spell in
+   c.smite) or shape: true (Shapechanger's Polymorph, in c.wildShape)}, or
+   nothing. One at a time: starting another ends it, and so
+   do dropping to 0 HP, being incapacitated, a long rest and a rage. The
+   save when you take damage: js/core/concentration.js. */
+export function concentratingOn(c){
+  var k = c && c.concentration;
+  return k && typeof k.name==="string" && k.name ? k : null;
+}
+/* For messages: "Concentration on Bless", or an effect's own name. */
+export function concentrationLabel(k){
+  return k.effect ? k.name : "Concentration on " + k.name;
+}
+/* Concentrate on something new. What ended (its label), or "". */
+export function startConcentration(c, name, link){
+  var held = endConcentration(c);
+  c.concentration = Object.assign({name: name}, link || {});
+  return held ? concentrationLabel(held.concentration) : "";
+}
+/* Stop concentrating: the effect or smite spell that needed it ends too.
+   What it took, for restoreConcentration, or null when there was nothing. */
+export function endConcentration(c){
+  var k = concentratingOn(c);
+  if(!c) return null;
+  delete c.concentration;
+  if(!k) return null;
+  var held = {concentration: k};
+  if(k.effect && c.effects && c.effects[k.effect]!==undefined){ held.effect = c.effects[k.effect]; endEffect(c, k.effect); }
+  if(k.smite && c.smite){ held.smite = c.smite; delete c.smite; }
+  // Polymorph (Shapechanger): back to your own shape and hit points.
+  if(k.shape && c.wildShape && c.wildShape.polymorph){
+    held.shape = c.wildShape; held.formHp = c.hp.current;
+    c.hp.current = c.wildShape.normal;
+    delete c.wildShape;
+  }
+  return held;
+}
+/* A save that failed, then made it after all (Lucky, a bonus): it's back
+   as it was, with its effect or smite. */
+export function restoreConcentration(c, held){
+  if(!held || concentratingOn(c)) return false;
+  c.concentration = held.concentration;
+  if(held.effect!==undefined){ if(!c.effects) c.effects = {}; c.effects[held.concentration.effect] = held.effect; }
+  if(held.smite) c.smite = held.smite;
+  if(held.shape){ c.wildShape = held.shape; c.hp.current = held.formHp; }
+  return true;
 }
 /* Drop flags that can't come back on their own: the feature is gone
    (level undone) or Symbiotic Entity's temporary HP ran out. True if any went. */
@@ -367,6 +425,9 @@ export function startRage(c, roll){
   RAGE_STATE.forEach(function(k){ delete c.rage[k]; });
   c.rage.active = true;
   var notes = barbLevel(c, "Path of Wild Magic") >= 3 ? [rollWildSurge(c, roll)] : [];
+  // You can't concentrate while raging.
+  var held = endConcentration(c);
+  if(held) notes.push(concentrationLabel(held.concentration) + " ends: you can't concentrate while raging");
   // Vitality Surge (2024 World Tree): temporary hit points, keeping the higher.
   var surge = vitalitySurge(c);
   if(surge){

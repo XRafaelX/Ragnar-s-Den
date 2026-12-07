@@ -19,7 +19,7 @@
    Kept out of helpers.js (it reads spells-known.js, which reads helpers). */
 import { SMITE_SPELLS } from "../data/smites.js";
 import { characterSpellEdition } from "./spell-edition.js";
-import { spellSlotsLeft, spendSpellSlot } from "./effects.js";
+import { spellSlotsLeft, spendSpellSlot, startConcentration } from "./effects.js";
 import { featureSpells } from "./spell-grants.js";
 import { spellNeedsPreparing } from "./spells-known.js";
 
@@ -69,11 +69,24 @@ export function smiteBurnDice(def, slotLevel){
 export function smiteSpellSlots(c, def){
   return spellSlotsLeft(c).filter(function(s){ return s.level >= def.level; });
 }
+/* A new smite in c.smite. One that needs concentration takes it over
+   (what you held ends: its label, or ""). One that doesn't leaves your
+   concentration alone, but a smite you were concentrating on is no longer
+   the one in c.smite. */
+function placeSmite(c, def, smite){
+  var ended = "";
+  if(def.conc) ended = startConcentration(c, def.name, {smite: true});
+  else if(c.concentration && c.concentration.smite) delete c.concentration.smite;
+  if(smite) c.smite = smite;
+  else delete c.smite;
+  return ended;
+}
 /* Cast before the attack (2014): the slot is spent, and the next hit
-   rolls it. A smite already waiting or lasting ends (concentration). */
+   rolls it. A smite already waiting or lasting ends (concentration).
+   What your concentration was on before, if it ended, or "". */
 export function armSmite(c, def, slot){
   spendSpellSlot(c, slot);
-  c.smite = {name: def.name, level: slot.level, edition: def.edition, hit: false};
+  return placeSmite(c, def, {name: def.name, level: slot.level, edition: def.edition, hit: false});
 }
 /* The smite waiting for a hit or still lasting: {def, level, hit}, or null. */
 export function activeSmite(c){
@@ -95,17 +108,21 @@ export function landSmite(c, crit){
   var a = armedSmite(c);
   if(!a) return null;
   if(a.def.lasts) c.smite.hit = true;
-  else delete c.smite;
+  else endSmite(c);
   return {qty: smiteSpellDice(a.def, a.level, crit), die: a.def.dice[1], type: a.def.type, def: a.def, level: a.level};
 }
-/* Cast right after a hit (2024): the slot is spent; what to roll. */
+/* Cast right after a hit (2024): the slot is spent; what to roll (and
+   ended: what your concentration was on, if Shining or Banishing Smite
+   ended it). */
 export function castSmiteNow(c, def, slot, crit){
   spendSpellSlot(c, slot);
-  if(def.lasts) c.smite = {name: def.name, level: slot.level, edition: def.edition, hit: true};
-  return {qty: smiteSpellDice(def, slot.level, crit), die: def.dice[1], type: def.type, def: def, level: slot.level};
+  var ended = def.lasts ? placeSmite(c, def, {name: def.name, level: slot.level, edition: def.edition, hit: true}) : "";
+  return {qty: smiteSpellDice(def, slot.level, crit), die: def.dice[1], type: def.type, def: def, level: slot.level, ended: ended};
 }
-/* The spell ends (concentration broken, the target saved, a minute). */
+/* The spell ends (concentration broken, the target saved, a minute), and
+   your concentration on it with it. */
 export function endSmite(c){
+  if(c.smite && c.concentration && c.concentration.smite) delete c.concentration;
   delete c.smite;
 }
 /* "Fire" for "fire": the roll label's damage type. */

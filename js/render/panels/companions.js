@@ -1,6 +1,6 @@
 import { save } from "../../core/state.js";
 import { fmtMod, mod, ce, parseDiceNotation } from "../../core/helpers.js";
-import { characterCompanions, setCompanionHp, setCompanionChoice, toggleCompanionPick, companionPicks, setCompanionBeast, setCompanionLook, COMPANION_NAME_MAX, COMPANION_TITLE_MAX } from "../../core/companions.js";
+import { characterCompanions, setCompanionHp, setCompanionChoice, toggleCompanionPick, companionPicks, setCompanionBeast, setCompanionLook, changeCompanionCount, COMPANION_NAME_MAX, COMPANION_TITLE_MAX } from "../../core/companions.js";
 import { BEAST_PRESETS } from "../../data/companions.js";
 import { themedPicker } from "../../ui/themed-picker.js";
 import { openInfoModal } from "../../ui/info-modal.js";
@@ -233,6 +233,32 @@ function choiceRow(c, comp){
     seg.appendChild(b);
   });
   box.appendChild(seg);
+  return box;
+}
+
+/* How many there are (a necromancer's skeletons): minus, the number,
+   plus. A new one starts at full HP, one fewer drops a destroyed one first. */
+function countRow(c, comp){
+  var n = comp.stats.count, noun = comp.def.counted.noun;
+  var box = ce("div", "comp-choice comp-count");
+  var label = ce("span", "comp-choice-label");
+  label.textContent = "Under your control";
+  box.appendChild(label);
+  function step(text, aria, delta, off){
+    var b = document.createElement("button");
+    b.type = "button"; b.className = "btn small comp-count-btn";
+    b.textContent = text;
+    b.setAttribute("aria-label", aria);
+    b.disabled = off;
+    b.addEventListener("click", function(){ changeCompanionCount(c, comp.def.id, delta, comp.countMax); save(); renderAll(); });
+    return b;
+  }
+  box.appendChild(step("−", "One fewer " + noun, -1, n <= 0));
+  var value = ce("span", "comp-count-value");
+  value.textContent = n;
+  value.setAttribute("aria-live", "polite");
+  box.appendChild(value);
+  box.appendChild(step("+", "One more " + noun, 1, n >= comp.countMax));
   return box;
 }
 
@@ -564,6 +590,16 @@ function renderCompanion(c, comp){
   companionHead(c, comp, card);
   // Once made, the choice moves to the ⋮ menu (Change ...).
   if(comp.def.choice && (comp.def.choice.multi ? comp.choiceMax > 0 : !comp.choice)) card.appendChild(choiceRow(c, comp));
+  if(comp.countMax){
+    card.appendChild(countRow(c, comp));
+    // None now: only the count, the stat block comes with the first one.
+    if(!s.count){
+      var none = ce("p", "art-intro comp-count-none");
+      none.textContent = "None yet. Animate Dead raises two with Undead Thralls, and two more for each slot level above 3rd.";
+      card.appendChild(none);
+      return card;
+    }
+  }
 
   renderStatBlock(card, s, name, {rolls: true, hpTile: function(){
     var tile = ce("div", "comp-tile comp-tile-hp");

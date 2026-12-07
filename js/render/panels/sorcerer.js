@@ -61,10 +61,11 @@ function surgeRow(c){
   var row = buttonRow();
   var surgeOn = surgeCheckNumber(c);
   row.appendChild(rollBtn(makeDiceSvg(), "Surge check d20", surgeOn===20 ? "Once per turn, right after a sorcerer spell with a spell slot: a 20 means a surge" : "After a sorcerer spell of 1st level or higher, when your DM asks: a 1 means a surge", function(){
-    performRoll(20, 1, 0, "none", "Wild Magic Surge check", function(r){
+    // (Not a d20 test: a Portent die set aside doesn't replace it.)
+    performRoll(20, 1, 0, "none", "Wild Magic Surge check", {fate: false, followUp: function(r){
       if(!r || r.total!==surgeOn) return null;
       return {lead: "A surge!", options: [{label: "Roll on the table", title: "Roll a d100 on the Wild Magic Surge table", use: function(){ rollSurge(c); return {silent: true}; }}]};
-    });
+    }});
   }));
   row.appendChild(rollBtn(makeDicesSvg(), "Surge table d100", "Roll on the Wild Magic Surge table. It gives Tides of Chaos back.", function(){ rollSurge(c); }));
   return row;

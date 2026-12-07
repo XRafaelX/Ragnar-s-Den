@@ -15,6 +15,9 @@
                   it as ctx.beast, and return null until it's entered
      stats(ctx)   the stat block right now; ctx = {lv (class level), pb,
                   mods {str..cha}, spellAttack, spellDC, choice, beast}
+     counted      optional {noun, max}: the player sets how many there are
+                  (a necromancer's skeletons), from none up to max; the
+                  card then has a count and one HP tracker for each
    The block:
      type, ac, hp, speed, count (how many at once, default 1)
      abilities {str..cha} (omit for objects), saves, skills, senses,
@@ -131,6 +134,34 @@ var HOMEBREW_MOUNTS = {
       {name:"Sure-Footed", text:"Sand and other loose ground aren't difficult terrain for it, and it has advantage on Strength and Dexterity saves against effects that would knock it prone."},
       {name:"Desert Endurance", text:"It can go a week without water, and it has advantage on Constitution saves against extreme heat and forced marches."}]}
 };
+
+/* Animate Dead's undead with Undead Thralls: the Monster Manual's skeleton
+   (p. 272) and zombie (p. 316), plus the wizard level on the hit point
+   maximum and the proficiency bonus on weapon damage. */
+var THRALLS = {
+  Skeleton: {ac:13, hp:13, speed:"30 ft", abilities:{str:10, dex:14, con:15, int:6, wis:8, cha:5},
+    senses:"darkvision 60 ft, passive Perception 9", vulnerabilities:"bludgeoning damage", immunities:"poison damage · exhaustion, poisoned",
+    attacks:[{name:"Shortsword", toHit:4, dice:"1d6", bonus:2, damageType:"piercing", text:"Melee, reach 5 ft, one target."},
+      {name:"Shortbow", toHit:4, dice:"1d6", bonus:2, damageType:"piercing", text:"Ranged, 80/320 ft, one target."}],
+    traits:[]},
+  Zombie: {ac:8, hp:22, speed:"20 ft", abilities:{str:13, dex:6, con:16, int:3, wis:6, cha:5}, saves:"WIS +0",
+    senses:"darkvision 60 ft, passive Perception 8", immunities:"poison damage · poisoned",
+    attacks:[{name:"Slam", toHit:3, dice:"1d6", bonus:1, damageType:"bludgeoning", text:"Melee, reach 5 ft, one target."}],
+    traits:[{name:"Undead Fortitude", text:"If damage reduces it to 0 hit points, it makes a CON save with DC 5 + the damage taken, unless the damage is radiant or from a critical hit. On a success it drops to 1 hit point instead."}]}
+};
+function undeadThrall(kind, x){
+  var b = THRALLS[kind];
+  return {
+    type:"Medium undead", ac: b.ac, hp: b.hp + x.lv, speed: b.speed, abilities: b.abilities, saves: b.saves || "",
+    senses: b.senses, languages:"understands the languages it knew in life but can't speak",
+    vulnerabilities: b.vulnerabilities || "", immunities: b.immunities,
+    attacks: b.attacks.map(function(a){ return Object.assign({}, a, {bonus: a.bonus + x.pb}); }),
+    traits: b.traits.concat([
+      {name:"Your commands", text:"As a bonus action on your turn, you command any of them within 60 ft, all with the same order. An order holds until the task is done. With none, it only defends itself."},
+      {name:"24 hours", text:"It obeys you for 24 hours. Cast Animate Dead on it again before then to keep it another day: one casting keeps up to four, and two more for each slot level above 3rd."},
+      {name:"Undead Thralls", text:"Its hit points include your wizard level (+" + x.lv + "), and its weapon damage your proficiency bonus (+" + x.pb + ")."}])
+  };
+}
 
 /* "Perception +3, Stealth +4" with `add` added to each bonus. */
 function addToSkills(text, add){
@@ -396,6 +427,16 @@ export var COMPANIONS = [
         ]
       };
     }},
+  // Undead Thralls (PHB p. 119): Animate Dead's skeletons and zombies (PHB
+  // p. 212, the Monster Manual's stat blocks) with the wizard level on their
+  // hit points and the proficiency bonus on their weapon damage. The player
+  // sets how many are under their control now.
+  {id:"thrall_skeleton", name:"Skeleton", cls:"Wizard", subclass:"School of Necromancy", level:6,
+    counted:{noun:"skeleton", max:20},
+    stats:function(x){ return undeadThrall("Skeleton", x); }},
+  {id:"thrall_zombie", name:"Zombie", cls:"Wizard", subclass:"School of Necromancy", level:6,
+    counted:{noun:"zombie", max:20},
+    stats:function(x){ return undeadThrall("Zombie", x); }},
   // The 2024 Beast Master's Primal Companion (Player's Handbook 2024, p. 123).
   {id:"primal_companion", name:"Primal Companion", cls:"Ranger", subclass:"Beast Master (2024)", level:3,
     choice:{label:"Beast", options:Object.keys(PRIMAL_BEASTS_2024), intro:"Choose your beast's stat block and what animal it looks like. After a long rest you can summon a different one."},

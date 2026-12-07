@@ -7,6 +7,7 @@ import { eldritchBlastSummary } from "./invocations.js";
 import { potentSpellcasting2024 } from "./cleric.js";
 import { classFeatureList } from "./class-features.js";
 import { abilityScore } from "./ability-scores.js";
+import { classKnownSpells } from "./spells-known.js";
 import { dragonType, heartOfTheStorm } from "./sorcerer.js";
 import { druidDc, starryConstellation, starryDice, totemSpirit, hasEnhancedBond, druidPotentSpellcasting } from "./druid.js";
 
@@ -135,6 +136,60 @@ export function healingNote(c, name){
    Augury is used, until a long rest. */
 var OMENS_SPELLS = ["Augury", "Commune", "Divination"];
 var SUMMON_SPELLS = ["Conjure Animals", "Conjure Woodland Beings", "Conjure Fey", "Summon Beast", "Summon Fey", "Find Familiar", "Find Steed", "Find Greater Steed"];
+/* The damage types a spell's words name, in its sentences about damage
+   (Fireball: fire; Protection from Energy: acid, cold, fire, lightning,
+   thunder), in a fixed order. */
+var DAMAGE_TYPES = ["acid", "bludgeoning", "cold", "fire", "force", "lightning", "necrotic", "piercing", "poison", "psychic", "radiant", "slashing", "thunder"];
+export function spellDamageTypes(summary){
+  var sentences = String(summary||"").split(/\.\s+/).filter(function(x){ return /\bdamage\b/i.test(x); });
+  return DAMAGE_TYPES.filter(function(t){ return sentences.some(function(x){ return new RegExp("\\b" + t + "\\b", "i").test(x); }); });
+}
+/* The leveled spells in a wizard's spellbook (catalog names): the ones it
+   learned, and the ones a feature writes in (Shapechanger's Polymorph). */
+export function wizardSpellbook(c){
+  var out = [];
+  classKnownSpells(c, "Wizard").spells.map(function(sp){ return catalogSpellName(sp.name); })
+    .concat(featureSpells(c).filter(function(fs){ return fs.kind==="spellbook"; }).map(function(fs){ return catalogSpellName(fs.name); }))
+    .forEach(function(n){ if(out.indexOf(n)===-1) out.push(n); });
+  return out;
+}
+/* Master Scrivener (Order of Scribes 10): the spells it can copy onto a
+   scroll after a long rest, 1st or 2nd level with a casting time of an
+   action, from the spellbook. [{name, level}] by level, then name. */
+export function scrivenerSpells(c){
+  return wizardSpellbook(c).map(function(n){ return {name: n, d: SPELL_DATA[n]}; })
+    .filter(function(x){ return x.d && (x.d.level===1 || x.d.level===2) && /^(1 )?action$/i.test(String(x.d.castingTime).trim()); })
+    .map(function(x){ return {name: x.name, level: x.d.level}; })
+    .sort(function(a, b){ return a.level - b.level || a.name.localeCompare(b.name); });
+}
+/* Awakened Spellbook (Order of Scribes 2): a wizard spell that deals
+   damage, cast with a spell slot, can deal a type named in another spell
+   of the slot's level in your spellbook instead. For each slot level it
+   can be cast with (its own up to your highest), the types it gains:
+   [{level, types}], the levels with none left out. */
+export function awakenedSpellbookTypes(c, name){
+  if(classLevelOf(c, "Wizard", "Order of Scribes") < 2) return [];
+  var spell = catalogSpellName((name||"").trim()), d = SPELL_DATA[spell];
+  if(!d || !(d.level >= 1) || (d.classes||[]).indexOf("Wizard")===-1) return [];
+  var own = spellDamageTypes(d.summary);
+  if(!own.length) return [];
+  var book = wizardSpellbook(c);
+  var slots = (c.spellcasting && c.spellcasting.slots) || {}, out = [];
+  for(var l = d.level; l <= 9; l++){
+    if(!slots[l] || !(Number(slots[l].max) > 0)) continue;
+    var types = [];
+    book.forEach(function(n){
+      var other = SPELL_DATA[n];
+      if(n===spell || !other || other.level!==l) return;
+      spellDamageTypes(other.summary).forEach(function(t){ if(own.indexOf(t)===-1 && types.indexOf(t)===-1) types.push(t); });
+    });
+    if(types.length) out.push({level: l, types: DAMAGE_TYPES.filter(function(t){ return types.indexOf(t)!==-1; })});
+  }
+  return out;
+}
+function orList(list){
+  return list.length < 2 ? list.join("") : list.slice(0, -1).join(", ") + " or " + list[list.length - 1];
+}
 export function circleSpellNote(c, name){
   var spell = catalogSpellName((name||"").trim()), d = SPELL_DATA[spell], notes = [];
   if(!d) return "";
@@ -175,6 +230,10 @@ export function circleSpellNote(c, name){
   if(school("School of Necromancy") >= 6 && ["Animate Dead", "Create Undead", "Finger of Death"].indexOf(spell)!==-1) notes.push("Undead Thralls: undead it makes get +" + school("School of Necromancy") + " hit points and +" + profBonus(c) + " to weapon damage." + (spell==="Animate Dead" ? " You can target one more corpse or pile of bones." : ""));
   if(school("School of Conjuration") >= 14 && d.school==="Conjuration" && SUMMON_SPELLS.concat(["Conjure Minor Elementals", "Conjure Elemental", "Conjure Celestial", "Summon Elemental", "Summon Construct"]).indexOf(spell)!==-1) notes.push("Durable Summons: what it brings has 30 temporary hit points.");
   if(school("School of Enchantment") >= 10 && d.school==="Enchantment" && d.level >= 1) notes.push("Split Enchantment: if it targets only one creature, it can target a second.");
+  // Awakened Spellbook: another damage type from the book, by slot level.
+  var swaps = awakenedSpellbookTypes(c, spell);
+  if(swaps.length) notes.push("Awakened Spellbook: with your book in hand, it can deal " +
+    swaps.map(function(x){ return orList(x.types) + " damage instead with a " + ordinal(x.level) + "-level slot"; }).join(", or ") + ".");
   // Artificer: what the focus adds to an artificer spell.
   if(d.classes.indexOf("Artificer")!==-1){
     // (The 2024 Alchemist's Savant leaves necrotic out, and its Chemical

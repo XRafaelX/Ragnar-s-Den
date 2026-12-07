@@ -9,7 +9,7 @@ import { openCunningSheet } from "./rogue.js";
 import { batteringRoots, fanaticalBonus } from "../../core/barbarian-2024.js";
 import { MASTERY_PROPERTIES } from "../../data/weapon-mastery.js";
 import { WEAPON_DATA, baseWeaponName } from "../../data/weapons.js";
-import { useVex, readyVex, loadedRound, heavyRoundBonus, spendRound, gunslingerHitDice, roundRigged, calibratedSights, pinpointDc, hasIntuition, INTUITION_SKILLS, enchantmentOf, spellcastingAbilities, skillCheck, useSteadyAim, insightfulAttack, hasFocusedAim, kiLeft, spendKi, hasMagicalGuidance, resourceLeft, spendResource, criticalDamage, indomitableMight, fanaticalFocusReady, firearmStats, viciousIntent, hemorrhagingCritical, regainGrit, classLevelOf, magicArrows, reliableTalent, raceCheckD4, effectOn, endEffect, soulknifeDie, sneakAttack, wailsFromTheGrave, attackEndsEffects, isMonkWeaponFor, guidedStrikePool, spendChannel, smiteSlots, hasImprovedSmite, livingLegendOn, mod, fmtMod, foeSlayer, hasStalkersFlurry, hasSupernaturalDefense, rangerHitDice, clericHitDice, druidHitDice, starryDragon, bardHitDice, bardicDie, spendBardic, bladeFlourish, hasPeerlessSkill, silverTongue, tranceOn, useTides, favoredByTheGods, warlockHitDice, spendSpellSlot, chronalShiftLeft, hasArcaneDeflection, deflectingShroud, isMonk2024, kiWord, openHandTechniques, elementalPushDc } from "../../core/helpers.js";
+import { useVex, readyVex, loadedRound, heavyRoundBonus, spendRound, gunslingerHitDice, roundRigged, calibratedSights, pinpointDc, hasIntuition, INTUITION_SKILLS, enchantmentOf, spellcastingAbilities, skillCheck, useSteadyAim, insightfulAttack, hasFocusedAim, kiLeft, spendKi, hasMagicalGuidance, resourceLeft, spendResource, criticalDamage, indomitableMight, fanaticalFocusReady, firearmStats, viciousIntent, hemorrhagingCritical, regainGrit, classLevelOf, magicArrows, reliableTalent, raceCheckD4, effectOn, endEffect, soulknifeDie, sneakAttack, wailsFromTheGrave, attackEndsEffects, isMonkWeaponFor, guidedStrikePool, spendChannel, smiteSlots, hasImprovedSmite, livingLegendOn, mod, fmtMod, foeSlayer, hasStalkersFlurry, hasSupernaturalDefense, rangerHitDice, clericHitDice, druidHitDice, starryDragon, bardHitDice, bardicDie, spendBardic, bladeFlourish, hasPeerlessSkill, silverTongue, tranceOn, useTides, favoredByTheGods, warlockHitDice, spendSpellSlot, chronalShiftLeft, hasArcaneDeflection, deflectingShroud, isMonk2024, kiWord, openHandTechniques, elementalPushDc, hasConvergentFuture, convergeFuture, concentratingOn, endConcentration, restoreConcentration, concentrationLabel, concentrationSaveRoll } from "../../core/helpers.js";
 import { flashOfGenius, artificerHitDice } from "../../core/artificer.js";
 import { openFlourishSheet } from "./bard.js";
 import { abilityScore } from "../../core/ability-scores.js";
@@ -159,6 +159,7 @@ function checkFollowUp(c, r, opts){
     }});
   if(resourceLeft(c, "Warlock:dark_ones_own_luck") > 0) out.push(ownLuckOption(c));
   if(chronalShiftLeft(c) > 0) out.push(chronalOption(c));
+  if(hasConvergentFuture(c)) out.push(convergentOption(c));
   if(flashOfGenius(c)) out.push(flashOption(c));
   // Peerless Skill (College of Lore 14): a Bardic Inspiration die on your own check.
   if(hasPeerlessSkill(c)){
@@ -218,13 +219,15 @@ function checkFollowUp(c, r, opts){
   return {lead: onlyGuidance ? "Failed? Magical Guidance:" : lead, hint: onlyGuidance ? "Failed? Tap to reroll with Magical Guidance." : "Tap for more options.", options: out};
 }
 /* ability: the save's ability (Bulwark only helps with INT, WIS and CHA). */
-export function rollSave(c, bonus, mode, label, ability){
+/* onTotal(total): told the total, and again when a follow-up changes it
+   (rollConcentrationSave). */
+export function rollSave(c, bonus, mode, label, ability, onTotal){
   var strokeSave = isRogue2024(c) && resourceLeft(c, "Rogue:stroke_of_luck") > 0;
   var fanatic = fanaticalFocusReady(c) || strokeSave, indom = resourceLeft(c, "Fighter:indomitable") > 0, diamond = hasDiamondSoul(c), will = resourceLeft(c, "Gunslinger:willpower") > 0;
   var oath = livingLegendOn(c) || hasSupernaturalDefense(c) || effectOn(c, "emboldening_bond") || (ability!=="str" && ability!=="dex" && ability!=="con" && classLevelOf(c, "Paladin", "Oath of the Watchers") >= 15);
   // Indomitable Might (2024): Strength saving throws too.
   var might = ability==="str" && isBarbarian2024(c) ? indomitableMight(c) : 0;
-  var dragon = ability==="con" && starryDragon(c), favored = favoredByTheGods(c) || resourceLeft(c, "Warlock:dark_ones_own_luck") > 0 || chronalShiftLeft(c) > 0 || hasArcaneDeflection(c) || !!flashOfGenius(c), trance = tranceOn(c);
+  var dragon = ability==="con" && starryDragon(c), favored = favoredByTheGods(c) || resourceLeft(c, "Warlock:dark_ones_own_luck") > 0 || chronalShiftLeft(c) > 0 || hasConvergentFuture(c) || hasArcaneDeflection(c) || !!flashOfGenius(c), trance = tranceOn(c);
   performRoll(20, 1, bonus, mode, label, {
     followUp: fanatic || indom || diamond || oath || will || dragon || favored || luckyChoice(c, mode) ? function(r){ return withLucky(c, mode, bonus, r, fanatic || indom || diamond || oath || will || dragon || favored ? saveFollowUp(c, ability, r) : null); } : null,
     adjust: trance || might ? function(r){
@@ -232,9 +235,36 @@ export function rollSave(c, bonus, mode, label, ability){
       if(trance && r.natural!=null && r.natural < 10){ total += 10 - r.natural; notes.push("Trance of Order"); }
       if(might && total < might){ total = might; notes.push("Indomitable Might"); }
       return notes.length ? {total: total, note: notes.join(", ")} : null;
-    } : null
+    } : null,
+    onTotal: onTotal || null
   });
   if(useTides(c)){ save(); renderAll(); }
+}
+/* A concentration save after taking damage: the CON save with what only
+   counts for concentration (js/core/concentration.js). A failure ends it,
+   with the effect or smite spell that needed it. A follow-up that makes
+   it after all (Lucky, Indomitable, a bonus) puts it back. */
+export function rollConcentrationSave(c, dc){
+  var held = concentratingOn(c);
+  if(!held) return;
+  var roll = concentrationSaveRoll(c), lost = null;
+  rollSave(c, roll.bonus, roll.mode, "Concentration save (DC " + dc + ")", "con", function(total){
+    if(total >= dc){
+      if(lost && restoreConcentration(c, lost)){
+        lost = null;
+        logRoll(concentrationLabel(held), "Kept after all: " + total + " against DC " + dc + ".");
+        showActionToast("You keep concentrating on " + held.name + ".");
+        save(); renderAll();
+      }
+      return;
+    }
+    var now = concentratingOn(c);
+    if(lost || !now || now.name!==held.name) return;
+    lost = endConcentration(c);
+    logRoll(concentrationLabel(held), "Ended: " + total + " against DC " + dc + ".");
+    showActionToast(concentrationLabel(held) + " ends: the save failed.", true);
+    save(); renderAll();
+  });
 }
 /* After a save: Fanatical Focus (once per rage) and Indomitable (a use;
    a Banneret's Bulwark lets an ally who failed the same INT, WIS or CHA
@@ -297,6 +327,7 @@ function saveFollowUp(c, ability, r){
   if(favoredByTheGods(c)) opts.push(favoredOption(c));
   if(resourceLeft(c, "Warlock:dark_ones_own_luck") > 0) opts.push(ownLuckOption(c));
   if(chronalShiftLeft(c) > 0) opts.push(chronalOption(c));
+  if(hasConvergentFuture(c)) opts.push(convergentOption(c));
   if(flashOfGenius(c)) opts.push(flashOption(c));
   // Arcane Deflection (War Magic 2): +4 to the save, and cantrips only for a while.
   if(hasArcaneDeflection(c)){
@@ -340,6 +371,18 @@ function chronalOption(c){
       if(!spendResource(c, "Wizard:chronal_shift", 1)) return null;
       save(); renderAll();
       return {reroll: true, log: "Chronal Shift"};
+    }};
+}
+/* Convergent Future (Chronurgy 14): the roll becomes the lowest number
+   that succeeds, for a level of exhaustion. */
+function convergentOption(c){
+  return {label: "Make it succeed (Convergent Future)", title: "Your reaction: the roll becomes the lowest number that succeeds. You gain 1 level of exhaustion, and only a long rest removes it.",
+    use: function(){
+      var level = convergeFuture(c);
+      logRoll("Convergent Future", "The roll just succeeds. Exhaustion is now level " + level + ".");
+      showActionToast("Convergent Future: it just succeeds. You gain 1 level of exhaustion.");
+      save(); renderAll();
+      return {silent: true};
     }};
 }
 /* Lucky (the 2014 feat or the 2024 one): after a d20 roll, a point for
@@ -444,6 +487,7 @@ function attackFollowUp(c, r, aim, hit, seen){
   }
   if(favoredByTheGods(c)) opts.push(favoredOption(c));
   if(chronalShiftLeft(c) > 0) opts.push(chronalOption(c));
+  if(hasConvergentFuture(c)) opts.push(convergentOption(c));
   // Hurl Through Hell (Fiend 14): on a hit, once per long rest.
   if(hit && resourceLeft(c, "Warlock:hurl_through_hell") > 0) opts.push({label: "Hit? Hurl Through Hell", title: "The target vanishes until the end of your next turn, then takes 10d10 psychic damage unless it's a fiend",
     use: function(){

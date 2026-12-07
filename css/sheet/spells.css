@@ -101,6 +101,10 @@
   background:color-mix(in srgb, var(--brass) 8%, transparent);
 }
 .spell-explain p{margin:0;font-size:12.5px;line-height:1.45;color:var(--text-on-parch);}
+/* Concentrate on it / Stop concentrating, under Concentration's line. */
+.spell-conc{display:flex;align-items:center;flex-wrap:wrap;gap:8px;}
+.spell-conc span{font-size:12.5px;color:var(--brass-bright);}
+.spell-conc .spell-conc-ends{color:var(--text-on-parch-dim);}
 .spell-detail-text{margin:0 0 8px;font-size:14px;line-height:1.55;color:var(--text-on-parch);}
 #bottom-sheet .spell-scaling{font-size:13px;margin:6px 0 0;}
 .spell-detail-note{margin:6px 0 0;font-size:12.5px;line-height:1.45;color:var(--text-on-parch-dim);}

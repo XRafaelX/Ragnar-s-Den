@@ -855,7 +855,7 @@ export var SUBCLASS_RESOURCES = {
     "School of Divination": [
       {id:"portent", name:"Portent Dice", level:2,
         max:function(lv){ return lv>=14 ? 3 : 2; }, reset:always("long"),
-        hint:"Roll these d20s after a long rest and write them down. Replace a roll by you or a creature you can see (before it's rolled), once per turn."},
+        hint:"Rolled after each long rest. Before a roll, use one in place of an attack roll, save or check by you or a creature you can see. Once per turn."},
       {id:"expert_divination", name:"Expert Divination", level:6, max:always(Infinity), reset:always("long"),
         hint:"When you cast a divination spell of 2nd level or higher with a slot: get back a spent slot of a lower level, 5th at most."},
       {id:"third_eye", name:"The Third Eye", level:10, max:always(1), reset:always("short"),
@@ -877,7 +877,7 @@ export var SUBCLASS_RESOURCES = {
     "Diviner": [
       {id:"portent", name:"Portent Dice", level:3,
         max:function(lv){ return lv>=14 ? 3 : 2; }, reset:always("long"),
-        hint:"Roll these d20s after a long rest and write them down. Replace a d20 test by you or a creature you can see (before it's rolled), once per turn."},
+        hint:"Rolled after each long rest. Before a roll, use one in place of a d20 test by you or a creature you can see. Once per turn."},
       {id:"expert_divination", name:"Expert Divination", level:6, max:always(Infinity), reset:always("long"),
         hint:"When you cast a divination spell with a level 2+ slot: get back a spent slot of a lower level, level 5 at most."},
       {id:"third_eye", name:"The Third Eye", level:10, max:always(1), reset:always("short"),
@@ -907,13 +907,14 @@ export var SUBCLASS_RESOURCES = {
     "Order of Scribes": [
       {id:"fast_ritual", name:"Awakened Spellbook (Fast Ritual)", level:2, max:always(1), reset:always("long"),
         hint:"Cast a wizard ritual in its normal casting time instead of adding 10 minutes."},
-      {id:"manifest_mind", name:"Manifest Mind", level:6, max:always(1), reset:always("long"), slotMin:1,
-        hint:"Bonus action: manifest your spellbook's mind within 60 ft. More uses cost a spell slot."},
+      {id:"manifest_mind", name:"Manifest Mind", level:6, max:always(1), reset:always("long"),
+        hint:"Bonus action: manifest your spellbook's mind within 60 ft. Start it on Active effects. More uses cost a spell slot."},
       {id:"manifest_mind_casting", name:"Manifest Mind (Cast from It)", level:6, max:function(lv, m){ return m.pb; }, reset:always("long"),
         hint:"Cast a wizard spell on your turn as if you were in the mind's space."},
       {id:"one_with_the_word", name:"One with the Word", level:14, max:always(1), reset:always("long"),
-        roll:{qty:3, die:6, button:"Prevent it", label:"One with the Word: spell levels your book loses"},
-        hint:"Reaction while the mind is manifested: dismiss it to prevent all damage you take. Your book loses 3d6 levels of spells for 1d6 long rests."}
+        hint:"Reaction while the mind is manifested: dismiss it to prevent all damage you take. Your book loses 3d6 levels of spells for 1d6 long rests. Offered when you take damage."},
+      {id:"master_scrivener", name:"Master Scrivener", level:10, max:always(1), reset:always("long"),
+        hint:"After a long rest, copy a 1st- or 2nd-level spell (cast as an action) from your spellbook onto a scroll. It counts one level higher, and vanishes when cast or at your next long rest."}
     ],
     "School of Conjuration": [
       {id:"benign_transposition", name:"Benign Transposition", level:6, max:always(1), reset:always("long"),
@@ -932,7 +933,7 @@ export var SUBCLASS_RESOURCES = {
         hint:"Reaction: force a creature within 30 ft to reroll an attack roll, ability check or save after seeing the result."},
       {id:"momentary_stasis", name:"Momentary Stasis", level:6,
         max:function(lv, m){ return atLeastOne(m.int); }, reset:always("long"),
-        hint:"Action: a Large or smaller creature within 60 ft makes a CON save or is incapacitated with speed 0 until the end of your next turn."},
+        hint:"Action: a Large or smaller creature within 60 ft makes a CON save or is incapacitated with speed 0 until the end of your next turn or until it takes damage."},
       {id:"arcane_abeyance", name:"Arcane Abeyance", level:10, max:always(1), reset:always("short"),
         hint:"Freeze a spell of 4th level or lower in a bead for 1 hour. Whoever holds it can release the spell as an action."},
       {id:"convergent_future", name:"Convergent Future", level:14, max:always(Infinity), reset:always("long"),

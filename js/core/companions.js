@@ -29,10 +29,13 @@ export function characterCompanions(c){
     var stats = def.stats({lv: lvl, pb: pb, mods: mods, spellAttack: pb + castMod, spellDC: 8 + pb + castMod,
       choice: saved.choice || "", beast: saved.beast || null, chain: !!(req && req.chain), wild: (req && req.wild) || 0, wildOnly: !!(req && req.wildOnly),
       invocations: req && req.chain ? warlockInvocationNames(c) : []});
+    // (How many the player has: a necromancer's skeletons, none at first.)
+    if(stats && def.counted) stats = Object.assign({}, stats, {count: companionCount(c, def)});
     out.push({def: def, stats: stats, choice: saved.choice || "", hasBeast: !!saved.beast, hp: stats ? companionHp(c, def.id, stats) : [],
       source: req ? req.source : "", options: companionOptions(def, req, c, lvl),
       // A choice of several (a reanimated companion's modifications): how many now.
       choiceMax: def.choice && def.choice.multi ? def.choice.multi(lvl) : 0,
+      countMax: def.counted ? def.counted.max : 0,
       name: saved.name || "", title: saved.title || "", image: saved.image || ""});
   });
   return out;
@@ -94,7 +97,7 @@ function companionState(c, id){
 /* Current HP per copy, filled in at full and kept within 0..max. */
 function companionHp(c, id, stats){
   var st = companionState(c, id);
-  var count = stats.count || 1;
+  var count = stats.count==null ? 1 : stats.count;
   for(var i = 0; i < count; i++) st.hp[i] = st.hp[i]==null ? stats.hp : clamp(st.hp[i], 0, stats.hp);
   st.hp.length = count;
   return st.hp;
@@ -102,6 +105,22 @@ function companionHp(c, id, stats){
 export function setCompanionHp(c, id, index, value, max){
   var st = c.companions && c.companions[id];
   if(st) st.hp[index] = clamp(value, 0, max);
+}
+/* How many of a counted companion there are (see `counted` in
+   js/data/companions.js), 0 to its max. */
+function companionCount(c, def){
+  return clamp(Math.floor(Number(companionState(c, def.id).count)||0), 0, def.counted.max);
+}
+/* One more (at full HP) or one fewer: a destroyed one goes first, else
+   the last. */
+export function changeCompanionCount(c, id, delta, max){
+  var st = companionState(c, id);
+  var n = clamp(Math.floor(Number(st.count)||0), 0, max);
+  if(delta < 0 && n > 0){
+    var down = st.hp.indexOf(0);
+    st.hp.splice(down!==-1 && down < n ? down : n - 1, 1);
+  }
+  st.count = clamp(n + (delta < 0 ? -1 : 1), 0, max);
 }
 /* A different kind or essence is a new creature: it starts at full HP. */
 export function setCompanionChoice(c, id, value){

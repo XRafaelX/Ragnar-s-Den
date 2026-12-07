@@ -7,8 +7,9 @@ var closeCurrent = null;
    buildFn(body, refresh, close) fills in the content: call refresh() after
    a field changes to redraw the sheet's own content in place (e.g. a
    stepper's value) without re-triggering the open animation, and close()
-   to dismiss programmatically (e.g. after deleting the item). */
-export function openBottomSheet(buildFn){
+   to dismiss programmatically (e.g. after deleting the item).
+   onClose (optional) is told whenever the sheet goes, however it's closed. */
+export function openBottomSheet(buildFn, onClose){
   if(closeCurrent) closeCurrent();
 
   var scrim = document.getElementById("bottom-sheet-scrim");
@@ -37,6 +38,7 @@ export function openBottomSheet(buildFn){
     scrim.removeEventListener("click", onScrimClick);
     document.removeEventListener("keydown", onKey);
     closeCurrent = null;
+    if(onClose){ var told = onClose; onClose = null; told(); }
   }
   closeCurrent = close;
   return close;

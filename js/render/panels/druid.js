@@ -61,7 +61,9 @@ function wildShapePicker(c, r){
 /* Shown while transformed: the form's attacks, what it can do, and the way back. */
 export function renderWildShapeCard(c){
   var form = wildForm(c);
-  var card = makeCard("Wild Shape");
+  // (A transmuter's Shapechanger: the Polymorph spell, on this same card.)
+  var poly = !!c.wildShape.polymorph;
+  var card = makeCard(poly ? "Polymorph" : "Wild Shape");
   var list = document.createElement("div");
   list.className = "res-list";
   var row = document.createElement("div");
@@ -71,7 +73,8 @@ export function renderWildShapeCard(c){
   var name = document.createElement("div");
   name.className = "res-name";
   name.textContent = form.name;
-  [["CR " + form.cr], ["Up to " + wildShapeLimit(c).hours + (wildShapeLimit(c).hours===1 ? " hour" : " hours")]].forEach(function(t){
+  var hours = poly ? 1 : wildShapeLimit(c).hours;
+  [["CR " + form.cr], ["Up to " + hours + (hours===1 ? " hour" : " hours")]].forEach(function(t){
     var tag = document.createElement("span");
     tag.className = "res-reset";
     tag.textContent = t[0];
@@ -81,7 +84,7 @@ export function renderWildShapeCard(c){
   var now = document.createElement("div");
   now.className = "fx-now";
   now.textContent = c.wildShape.own ? "You keep your own hit points" + (Number(c.hp.temp) ? ", with " + c.hp.temp + " temporary" : "") + (moonConBonus(c) ? ". Improved Circle Forms: +" + moonConBonus(c) + " to CON saves, and radiant damage if you like" : "")
-    : "Your own hit points: " + c.wildShape.normal + (hasPrimalStrike(c) ? " · Your attacks count as magical" : "");
+    : "Your own hit points: " + c.wildShape.normal + (poly ? " · You can't speak or cast spells, and your gear does nothing" : hasPrimalStrike(c) ? " · Your attacks count as magical" : "");
   info.appendChild(now);
   attackRows(c, form).forEach(function(r){ info.appendChild(r); });
   if(hasCombatWildShape(c)){
@@ -98,11 +101,11 @@ export function renderWildShapeCard(c){
   var back = document.createElement("button");
   back.type = "button"; back.className = "btn small";
   back.textContent = "Turn back";
-  back.title = "Bonus action on your turn";
-  back.setAttribute("aria-label", "Turn back from Wild Shape");
+  back.title = poly ? "End the spell (no action needed)" : "Bonus action on your turn";
+  back.setAttribute("aria-label", "Turn back from " + (poly ? "Polymorph" : "Wild Shape"));
   back.addEventListener("click", function(){
     endWildShape(c);
-    logRoll("Wild Shape", "Back to your own shape.");
+    logRoll(poly ? "Polymorph" : "Wild Shape", "Back to your own shape.");
     save(); renderAll();
   });
   ctrl.appendChild(back);

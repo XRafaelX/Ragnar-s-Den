@@ -115,6 +115,10 @@ button.comp-ability:active{transform:scale(.96);}
 .comp-seg-btn:hover{color:var(--text-on-parch);background:color-mix(in srgb, var(--brass) 14%, transparent);}
 .comp-seg-btn.active{background:var(--brass);color:#fff;font-weight:600;}
 .comp-choice.pending .comp-seg{border-color:var(--brass);box-shadow:0 0 0 3px color-mix(in srgb, var(--brass) 18%, transparent);}
+/* How many (a necromancer's skeletons): minus, the number, plus. */
+.comp-count-value{min-width:2ch;text-align:center;font-family:var(--serif);font-size:18px;font-weight:700;color:var(--text-on-parch);}
+.comp-count-btn{min-width:34px;}
+.comp-count-none{margin:0;}
 /* Too narrow for one strip: separate chips that wrap cleanly. */
 @media (max-width:560px){
   .comp-seg,.comp-choice.pending .comp-seg{border:0;background:none;box-shadow:none;overflow:visible;gap:6px;}

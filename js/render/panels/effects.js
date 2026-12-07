@@ -1,5 +1,5 @@
 import { save } from "../../core/state.js";
-import { isSorcerer2024, wrathDice, landWard, isCleric2024, isRanger2024, isPaladin2024, surprisingStrikes, rovingAim, isBarbarian2024, wizardDc, deflectingShroud, spendSpellSlot, tentacleDice, warlockDc, warlockSpellAttack, hexCurseHealing, dragonType, sorcererDc, bastionDice, bardDc, druidDc, druidSpellAttack, starryDice, canChangeConstellation, hasEnhancedBond, defileGround, fmtMod, characterEffects, startEffect, endEffect, pruneEffects, bladesongBonus, symbioticTempHp, haloOfSporesDie, astralArmsAttack, plainAttackRollMode, draconicBreath, classLevelOf, fightingSpiritTempHp, effectOn, mod, profBonus, maxHp, ordinal, paladinDc, favoredFoeDie, spellSlotsLeft, sanctuaryBonus, insightfulAttack, clericDc, computeSpeed, hasCondition, removeCondition, kiSaveDc } from "../../core/helpers.js";
+import { isSorcerer2024, wrathDice, landWard, isCleric2024, isRanger2024, isPaladin2024, surprisingStrikes, rovingAim, isBarbarian2024, wizardDc, deflectingShroud, spendSpellSlot, tentacleDice, warlockDc, warlockSpellAttack, hexCurseHealing, dragonType, sorcererDc, bastionDice, bardDc, druidDc, druidSpellAttack, starryDice, canChangeConstellation, hasEnhancedBond, defileGround, fmtMod, characterEffects, startEffect, endEffect, pruneEffects, bladesongBonus, symbioticTempHp, haloOfSporesDie, astralArmsAttack, plainAttackRollMode, draconicBreath, classLevelOf, fightingSpiritTempHp, effectOn, mod, profBonus, maxHp, ordinal, paladinDc, favoredFoeDie, spellSlotsLeft, sanctuaryBonus, insightfulAttack, clericDc, computeSpeed, hasCondition, removeCondition, kiSaveDc, concentratingOn, endConcentration, concentrationLabel, durableMagicOn } from "../../core/helpers.js";
 import { themedPicker } from "../../ui/themed-picker.js";
 import { openBottomSheet } from "../../ui/bottom-sheet.js";
 import { abilityScore } from "../../core/ability-scores.js";
@@ -11,7 +11,8 @@ import { showActionToast } from "../../ui/toast.js";
 import { openRevelationSheet, bastionPicker } from "./sorcerer.js";
 
 /* ---------------- Active effects ----------------
-   On the Vitals tab, only for characters with a feature they switch on
+   On the Vitals tab, for a spell you're concentrating on (its own row
+   first) and for characters with a feature they switch on
    for a while (js/data/effects.js): Bladesong, the Astral Self, Symbiotic
    Entity, Steady Aim, Nature's Veil, and race traits (a tortle's Shell Defense, a drow in sunlight). Start pays the cost from Class resources; the bonuses then show
    where they apply (AC, speed, skills, saves, senses, weapon damage), so
@@ -20,16 +21,69 @@ export function renderEffectsCard(c){
   // (One started from the Channel Divinity list only shows while it's on.)
   var shown = function(){ return characterEffects(c).filter(function(e){ return e.on || !e.def.channel; }); };
   var effects = shown();
-  if(!effects.length) return null;
+  // A spell you're concentrating on shows here too (an effect that needs
+  // concentration is its own row).
+  var held = concentratingOn(c);
+  // (Polymorph has its own card.)
+  if(held && (held.effect || held.shape)) held = null;
+  if(!effects.length && !held) return null;
   // Symbiotic Entity ends with its temporary HP; an undone level takes the feature away.
   if(pruneEffects(c)){ save(); effects = shown(); }
 
   var card = makeCard("Active effects");
   var list = document.createElement("div");
   list.className = "res-list";
+  if(held) list.appendChild(concentrationRow(c, held));
   effects.forEach(function(e){ list.appendChild(effectRow(c, e)); });
   card.appendChild(list);
   return card;
+}
+
+/* After starting an effect: if it took over your concentration (before:
+   what you were concentrating on), log that the old one ended. The
+   words for a toast, or "". */
+export function concentrationSwapNote(c, before){
+  var now = concentratingOn(c);
+  if(!before || !now || now===before) return "";
+  var text = concentrationLabel(before) + " ends: " + now.name + " needs your concentration.";
+  logRoll(concentrationLabel(before), "Ended: " + now.name + " needs your concentration.");
+  return text;
+}
+/* What you're concentrating on: the spell, Durable Magic's bonus while
+   it lasts, and End. */
+function concentrationRow(c, held){
+  var row = document.createElement("div");
+  row.className = "res-row fx-row on conc-row";
+  var info = document.createElement("div");
+  info.className = "res-info";
+  var name = document.createElement("div");
+  name.className = "res-name";
+  name.textContent = "Concentration";
+  info.appendChild(name);
+  var now = document.createElement("div");
+  now.className = "fx-now";
+  now.textContent = held.name + (durableMagicOn(c) ? ". Durable Magic: +2 AC and +2 to all saving throws" : "");
+  info.appendChild(now);
+  var hint = document.createElement("div");
+  hint.className = "res-hint";
+  hint.textContent = "Taking damage asks for a CON save. It ends if you concentrate on something else, drop to 0 HP or are incapacitated.";
+  info.appendChild(hint);
+  row.appendChild(info);
+  var ctrl = document.createElement("div");
+  ctrl.className = "res-ctrl";
+  var btn = document.createElement("button");
+  btn.type = "button";
+  btn.className = "btn small";
+  btn.textContent = "End";
+  btn.setAttribute("aria-label", "End concentration on " + held.name);
+  btn.addEventListener("click", function(){
+    endConcentration(c);
+    logRoll(held.name, "Stopped concentrating.");
+    save(); renderAll();
+  });
+  ctrl.appendChild(btn);
+  row.appendChild(ctrl);
+  return row;
 }
 
 function effectRow(c, e){
@@ -108,9 +162,12 @@ function effectRow(c, e){
       }});
       return;
     } else {
+      var before = concentratingOn(c);
       if(!startEffect(c, def.id)) return;
       var gain = def.id==="symbiotic_entity" ? " Temporary HP: " + c.hp.temp + "." : "";
       logRoll(def.name, (def.startLabel ? def.startLabel : "Started") + " (" + costText(e) + ")." + gain);
+      var swap = concentrationSwapNote(c, before);
+      if(swap) showActionToast(swap);
     }
     save(); renderAll();
   });
@@ -182,9 +239,12 @@ function choicePicker(c, def, on){
   wrap.className = "res-pick";
   wrap.appendChild(themedPicker({key: "effect:" + def.id, groups: {"": def.choose.options}, value: on ? c.effects[def.id] : "", placeholder: def.choose.placeholder, ariaLabel: def.name + ": choose",
     onPick: function(v){
+      var before = concentratingOn(c);
       if(on) c.effects[def.id] = v;
       else if(!startEffect(c, def.id, v)) return;
       logRoll(def.name, v + ".");
+      var swap = !on && concentrationSwapNote(c, before);
+      if(swap) showActionToast(swap);
       save(); renderAll();
     }}));
   return wrap;
@@ -237,7 +297,7 @@ function effectSummary(c, id){
   if(id==="third_eye" && classLevelOf(c, "Wizard", "Diviner")) return {"Darkvision": "Darkvision 120 ft", "Greater Comprehension": "Read any language", "See Invisibility": "Cast See Invisibility without a spell slot"}[c.effects && c.effects.third_eye] || "";
   if(id==="third_eye") return {"Darkvision": "Darkvision 60 ft", "Ethereal Sight": "See into the Ethereal Plane within 60 ft", "Greater Comprehension": "Read any language", "See Invisibility": "See invisible creatures and objects within 10 ft in your line of sight"}[c.effects && c.effects.third_eye] || "One sight of your choice";
   if(id==="arcane_deflection") return "+2 AC against that attack. You can only cast cantrips until the end of your next turn" + (deflectingShroud(c) ? ". Deflecting Shroud: up to three creatures within 60 ft take " + deflectingShroud(c) + " force damage" : "");
-  if(id==="durable_magic") return "+2 AC and +2 to all saving throws";
+  if(id==="manifest_mind") return "Your book's mind sees and hears for you, with darkvision 60 ft. Cast a wizard spell from its space (uses on Vitals). A bonus action moves it 30 ft" + (classLevelOf(c, "Wizard", "Order of Scribes") >= 14 ? ". One with the Word is offered when you take damage" : "");
   if(id==="adjust_density"){
     var dense = c.effects && c.effects.adjust_density, size = classLevelOf(c, "Wizard", "Graviturgy Magic") >= 10 ? "Huge" : "Large";
     return "On a " + size + " or smaller target. " + (dense==="Doubled" ? "Its weight is doubled: -10 ft speed and advantage on STR checks and saves" : dense==="Halved" ? "Its weight is halved: +10 ft speed, jumps twice as far and disadvantage on STR checks and saves" : "Halve or double its weight");
@@ -500,22 +560,7 @@ function appendRolls(c, id, info){
     buttons.push(rollButton(makeDicesSvg(), "Halo 2d" + halo, function(){ performRoll(halo, 2, 0, "none", "Halo of Spores (necrotic, CON save)"); }));
   }
   if(id==="bastion_of_law") info.appendChild(bastionPicker(c));
-  // Song of Defense (Bladesinging 10): a slot takes five times its level off the damage.
-  if(id==="bladesong" && classLevelOf(c, "Wizard", "Bladesinging") >= 10){
-    var defendSlots = spellSlotsLeft(c);
-    if(defendSlots.length){
-      var defend = document.createElement("div");
-      defend.className = "res-pick";
-      defend.appendChild(themedPicker({key: "song-of-defense", groups: {"": defendSlots.map(function(s, i){ return {value: String(i), label: ordinal(s.level) + "-level slot: reduce by " + 5 * s.level}; })}, value: "", placeholder: "Song of Defense...", ariaLabel: "Song of Defense: spend a spell slot",
-        onPick: function(v){
-          var s = defendSlots[Number(v)];
-          spendSpellSlot(c, s);
-          logRoll("Song of Defense", "Reduced the damage by " + 5 * s.level + ".");
-          save(); renderAll();
-        }}));
-      info.appendChild(defend);
-    }
-  }
+  // (Song of Defense is offered when you take damage: the HP card asks first.)
   if(id==="event_horizon") buttons.push(rollButton(makeDicesSvg(), "Force 2d10", function(){ performRoll(10, 2, 0, "none", "Event Horizon (force, STR save)"); }));
   if(id==="hexblades_curse"){
     var healed = hexCurseHealing(c), hexLv = classLevelOf(c, "Warlock", "The Hexblade");

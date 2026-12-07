@@ -18,7 +18,7 @@ import { findSubclass, classFeatureList, classLevelOf } from "./class-features.j
 import { effectOn, bladesongBonus, wildSurgeNow } from "./effects.js";
 import { twilightShroud } from "./cleric.js";
 import { defensiveFlourish } from "./bard.js";
-import { stoneBenefit, wardLeft } from "./wizard.js";
+import { stoneBenefit, wardLeft, durableMagicOn } from "./wizard.js";
 import { soulOfArtificeBonus, armorerEntry, armorModelDef } from "./artificer.js";
 import { danceFootwork } from "./bard.js";
 import { wildForm, wildShapeSpeeds, wildShapeArmorClass, wildShapeSenses, incarnationAc, moonConBonus } from "./druid.js";
@@ -383,7 +383,7 @@ export function computeArmorClass(c){
     base += 2; breakdown += " + Armor of the Spirit (+2)"; short += " + Astral Self";
   }
   if(effectOn(c, "arcane_deflection")){ base += 2; breakdown += " + Arcane Deflection (+2)"; short += " + Deflection"; }
-  if(effectOn(c, "durable_magic")){ base += 2; breakdown += " + Durable Magic (+2)"; short += " + Durable Magic"; }
+  if(durableMagicOn(c)){ base += 2; breakdown += " + Durable Magic (+2)"; short += " + Durable Magic"; }
   if(effectOn(c, "shell_defense")){
     base += 4; breakdown += " + Shell Defense (+4)"; short += " + Shell Defense";
   }
@@ -466,7 +466,7 @@ export function computeSave(c, key){
   });
   // Magic items that add to every save (a Cloak of Protection).
   magicItemSaveBonuses(c).forEach(function(b){ bonuses.push(b); });
-  if(effectOn(c, "durable_magic") && !unconscious) bonuses.push({name: "Durable Magic", value: 2});
+  if(durableMagicOn(c) && !unconscious) bonuses.push({name: "Durable Magic", value: 2});
   // Improved Circle Forms (2024 Moon 6): WIS to CON saves in a form.
   var moonCon = key==="con" ? moonConBonus(c) : 0;
   if(moonCon) bonuses.push({name: "Improved Circle Forms", value: moonCon});

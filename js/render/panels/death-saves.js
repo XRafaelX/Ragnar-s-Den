@@ -4,7 +4,7 @@ import { openBottomSheet } from "../../ui/bottom-sheet.js";
 import { sheetTop, lead, sheetButton } from "./paladin.js";
 import { save } from "../../core/state.js";
 import { renderAll } from "../sheet.js";
-import { getDieSvg, logRoll, performRoll } from "../../dice/dice.js";
+import { getDieSvg, logRoll, performRoll, takeFate } from "../../dice/dice.js";
 import { relentlessHp, searingVengeanceReady, necroticHuskReady, spendForRests, mod, strengthOfTheGrave, blazingRevivalReady, useBlazingRevival, faithfulSummonsReady, maxHp, computeSave, saveRollMode, relentlessRageDc, resolveRelentlessRage, rageBeyondDeath, endAllEffects, addCondition, fmtMod, characterResources, soulTrinkets, classLevelOf, kiLeft, spendKi, removeCondition, resourceLeft, spendResource, kiWord } from "../../core/helpers.js";
 import { abilityScore } from "../../core/ability-scores.js";
 import { featDeathSaveAdvantage } from "../../core/feats-2024.js";
@@ -443,11 +443,14 @@ function track(c, kind, filled){
 function rollDeathSave(c, btn){
   if(btn.disabled) return;
   btn.disabled = true;
-  var value = Math.floor(Math.random()*20) + 1;
+  // Portent: a die set aside for the next roll is this d20 (nothing is rolled).
+  var fated = takeFate();
+  var value = fated ? fated.value : Math.floor(Math.random()*20) + 1;
+  if(fated) logRoll("Death save", "The d20 is " + fated.value + " (" + fated.note + ").");
   // A Phantom's soul trinket (Tokens of the Departed): advantage on death saves.
   // Durable (2024) and a 2024 Champion 18: advantage on death saving throws too.
   var t = soulTrinkets(c), defy = isFighter2024(c) && classLevelOf(c, "Fighter", "Champion") >= 18;
-  if((t && t.held) || featDeathSaveAdvantage(c) || defy) value = Math.max(value, Math.floor(Math.random()*20) + 1);
+  if(!fated && ((t && t.held) || featDeathSaveAdvantage(c) || defy)) value = Math.max(value, Math.floor(Math.random()*20) + 1);
   // (Defy Death: an 18 to 20 counts as a 20.)
   if(defy && value >= 18) value = 20;
   var text = btn.querySelector(".die-text");

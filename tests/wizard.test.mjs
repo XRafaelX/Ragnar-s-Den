@@ -6,8 +6,15 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import * as H from "../js/core/helpers.js";
-import { circleSpellNote } from "../js/core/spell-scaling.js";
+import { circleSpellNote, spellDamageTypes, awakenedSpellbookTypes, scrivenerSpells } from "../js/core/spell-scaling.js";
+import { SPELL_DATA } from "../js/data/spells.js";
+import { abilityScore } from "../js/core/ability-scores.js";
 import { newCharacter, ensureShape } from "../js/core/character.js";
+import { state } from "../js/core/state.js";
+import { performRoll } from "../js/dice/dice.js";
+import { withFakeDom } from "./fake-dom.mjs";
+import { wizardDamageReactions } from "../js/render/panels/wizard.js"; // (also registers Portent with the dice)
+import { characterCompanions, changeCompanionCount, setCompanionHp, restoreCompanions } from "../js/core/companions.js";
 
 const ABIL = { str: 8, dex: 14, con: 14, int: 18, wis: 12, cha: 10 };
 function wiz(sub, lv, extra = {}){
@@ -76,6 +83,179 @@ test("Portent: two dice, three from 14, each used once", () => {
   assert.equal(H.rollPortent(wiz("School of Evocation", 2)), null);
 });
 
+test("Portent: a die set aside for your next roll is used by it, once (PHB p. 116)", () => {
+  const c = wiz("School of Divination", 2, { portent: [17, 4] });
+  assert.equal(H.takePortent(c), null, "nothing set aside: the roll is rolled");
+  assert.equal(H.readyPortent(c, 0), 17);
+  assert.deepEqual(c.portent, [4]);
+  assert.equal(H.readyPortent(c, 0), 0, "one at a time");
+  assert.equal(res(c, "Wizard:portent").used, 0, "not spent until the roll");
+  assert.equal(H.takePortent(c), 17);
+  assert.equal(c.portentReady, undefined);
+  assert.equal(res(c, "Wizard:portent").used, 1);
+  assert.equal(H.takePortent(c), null, "used once");
+});
+
+test("Portent: a die put back returns, and a long rest loses one set aside", () => {
+  const c = wiz("Diviner", 3, { edition: "2024", portent: [9, 12] });
+  c.classes[0].edition = "2024";
+  H.readyPortent(c, 1);
+  H.cancelPortent(c);
+  assert.deepEqual(c.portent, [9, 12]);
+  assert.equal(c.portentReady, undefined);
+  H.readyPortent(c, 0);
+  H.rollPortent(c);
+  assert.equal(c.portentReady, undefined, "a long rest's new dice replace it");
+  assert.equal(c.portent.length, 2);
+  // Not a diviner any more (the subclass changed): nothing replaces the roll.
+  const e = wiz("School of Evocation", 5, { portentReady: 15 });
+  assert.equal(H.takePortent(e), null);
+});
+
+test("Expert Divination: only spent slots lower than the one the spell used, 5th at most (PHB p. 116)", () => {
+  const c = wiz("School of Divination", 13);
+  [1, 2, 6].forEach((l) => { c.spellcasting.slots[l].used = 1; });
+  // A 2nd-level slot gives back a 1st; a 3rd a 1st or 2nd; a 7th never the 6th.
+  assert.deepEqual(H.expertDivinationChoices(c), [
+    {cast: 2, regain: [1]}, {cast: 3, regain: [1, 2]}, {cast: 4, regain: [1, 2]}, {cast: 5, regain: [1, 2]},
+    {cast: 6, regain: [1, 2]}, {cast: 7, regain: [1, 2]}]);
+  c.spellcasting.slots[1].used = 0; c.spellcasting.slots[2].used = 0;
+  assert.deepEqual(H.expertDivinationChoices(c), [], "only a 6th spent: nothing to get back");
+});
+
+test("Portent: the die set aside is the next d20, advantage or not, and a 20 is a 20", (t) => {
+  const c = wiz("School of Divination", 2, { portent: [3], portentReady: 20, rollLog: [] });
+  state.characters = [c]; state.activeId = c.id;
+  withFakeDom(t, () => {
+    performRoll(20, 1, 5, "adv", "Dagger: Attack");
+    t.mock.timers.tick(5000);
+  });
+  const entry = c.rollLog.find((e) => e.label === "Dagger: Attack");
+  assert.equal(entry.detail, "[20] +5 = 25 (Portent)");
+  assert.deepEqual(entry.roll.v, [20], "one d20, no second for advantage");
+  assert.equal(entry.roll.a, undefined);
+  assert.equal(entry.roll.n, "Portent");
+  assert.equal(c.portentReady, undefined);
+  assert.equal(res(c, "Wizard:portent").used, 1);
+  // The next roll is rolled as usual, and a surge check never takes a die.
+  c.portentReady = 3;
+  withFakeDom(t, () => {
+    performRoll(20, 1, 0, "none", "Wild Magic Surge check", { fate: false });
+    t.mock.timers.tick(5000);
+  });
+  assert.equal(c.portentReady, 3, "not a d20 test: the die stays set aside");
+  state.characters = []; state.activeId = null;
+});
+
+test("Song of Defense: only while the Bladesong is on, from level 10, a slot taking 5 x its level off (Tasha's, Bladesinging)", () => {
+  const c = wiz("Bladesinging", 10);
+  assert.deepEqual(H.songOfDefenseSlots(c), [], "no Bladesong, no reaction");
+  assert.deepEqual(wizardDamageReactions(c, 20), []);
+  assert.equal(H.startEffect(c, "bladesong"), true);
+  const offers = wizardDamageReactions(c, 20);
+  assert.deepEqual(offers.map((o) => o.label), ["Song of Defense: a 1st-level slot (take 15)", "Song of Defense: a 2nd-level slot (take 10)",
+    "Song of Defense: a 3rd-level slot (take 5)", "Song of Defense: a 4th-level slot (take 0)"], "no 5th: the 4th already stops it all");
+  assert.equal(offers[1].use(), 10);
+  assert.equal(c.spellcasting.slots[2].used, 1, "the slot is spent");
+  const nine = wiz("Bladesinging", 9);
+  H.startEffect(nine, "bladesong");
+  assert.deepEqual(H.songOfDefenseSlots(nine), [], "not before level 10");
+});
+
+test("Projected Ward: the ward takes a creature's damage, the creature the rest (PHB p. 115)", () => {
+  const c = wiz("School of Abjuration", 6, { arcaneWard: true });
+  assert.equal(H.wardLeft(c), 16, "2 x 6 + INT 4");
+  assert.equal(H.hasProjectedWard(c), true);
+  assert.deepEqual(H.projectWard(c, 10), { ward: 10, them: 0 });
+  assert.deepEqual(H.projectWard(c, 10), { ward: 6, them: 4 }, "only what's left");
+  assert.equal(H.wardLeft(c), 0);
+  assert.equal(H.hasProjectedWard(wiz("School of Abjuration", 5, { arcaneWard: true })), false, "from level 6");
+  assert.equal(H.hasProjectedWard(wiz("School of Abjuration", 6)), false, "the ward isn't up");
+});
+
+test("The 2024 Abjurer spends a slot to restore the ward, the 2014 school doesn't (PHB 2024, Abjurer)", () => {
+  const a = wiz("Abjurer", 3, { arcaneWard: true });
+  a.classes[0].edition = "2024";
+  assert.equal(H.wardSlotRefill(a), true);
+  assert.equal(H.wardSlotRefill(wiz("School of Abjuration", 3, { arcaneWard: true })), false);
+  assert.equal(H.wardSlotRefill(wiz("Abjurer", 3)), false, "no ward yet");
+});
+
+test("Inured to Undeath: exhaustion 4 doesn't halve a necromancer 10's hit point maximum (PHB p. 119)", () => {
+  const nec = wiz("School of Necromancy", 10, { exhaustion: 4 });
+  assert.equal(H.maxHp(nec), 60);
+  assert.equal(H.hpMaxHalved(nec), false);
+  const young = wiz("School of Necromancy", 9, { exhaustion: 4 });
+  assert.equal(H.maxHp(young), 27, "54 halved, before level 10");
+});
+
+/* Order of Scribes (Tasha's): a book of six spells. */
+const BOOK = ["Magic Missile", "Burning Hands", "Ice Knife", "Shield", "Find Familiar", "Shatter", "Misty Step", "Snilloc's Snowball Swarm", "Lightning Bolt"];
+function scribe(lv){
+  const c = wiz("Order of Scribes", lv);
+  c.spells = BOOK.map((name) => ({ name, level: SPELL_DATA[name].level, learnedBy: "Wizard" }));
+  return c;
+}
+
+test("Awakened Spellbook: another type from a book spell of the slot's level (Tasha's, Order of Scribes)", () => {
+  assert.deepEqual(spellDamageTypes(SPELL_DATA["Ice Knife"].summary), ["cold", "piercing"]);
+  assert.deepEqual(spellDamageTypes(SPELL_DATA["Shield"].summary), []);
+  const c = scribe(5);
+  assert.deepEqual(awakenedSpellbookTypes(c, "Magic Missile"), [
+    { level: 1, types: ["cold", "fire", "piercing"] },
+    { level: 2, types: ["cold", "thunder"] },
+    { level: 3, types: ["lightning"] }], "only up to the highest slot it has");
+  assert.deepEqual(awakenedSpellbookTypes(c, "Shield"), [], "no damage, nothing to swap");
+  assert.match(circleSpellNote(c, "Magic Missile"), /Awakened Spellbook: with your book in hand, it can deal cold, fire or piercing damage instead with a 1st-level slot, or cold or thunder damage instead with a 2nd-level slot, or lightning damage instead with a 3rd-level slot\./);
+  const one = scribe(1);
+  assert.deepEqual(awakenedSpellbookTypes(one, "Magic Missile"), [], "from level 2");
+});
+
+test("Master Scrivener: a 1st- or 2nd-level action spell onto a scroll, gone when read or at the next long rest (Tasha's, Order of Scribes)", () => {
+  const c = scribe(10);
+  assert.deepEqual(scrivenerSpells(c).map((x) => x.name), ["Burning Hands", "Ice Knife", "Magic Missile", "Shatter", "Snilloc's Snowball Swarm"],
+    "no Shield (a reaction), Find Familiar (an hour), Misty Step (a bonus action) or Lightning Bolt (3rd)");
+  assert.equal(res(c, "Wizard:master_scrivener").max, 1);
+  const item = H.writeScroll(c, "Shatter", 2);
+  assert.equal(item.name, "Scroll of Shatter");
+  assert.equal(item.scrivenerLevel, 3, "one level higher");
+  assert.equal(H.resourceLeft(c, "Wizard:master_scrivener"), 0);
+  H.writeScroll(c, "Ice Knife", 1);
+  assert.deepEqual(c.inventory.filter((i) => i.scrivener).map((i) => i.name), ["Scroll of Ice Knife"], "a new one replaces the old");
+  assert.equal(H.readScroll(c, c.inventory.find((i) => i.scrivener)), true);
+  assert.equal(c.inventory.some((i) => i.scrivener), false, "read, it's gone");
+  H.writeScroll(c, "Magic Missile", 1);
+  const rest = H.longRest(c);
+  assert.deepEqual(rest.scrolls, ["Scroll of Magic Missile"]);
+  assert.equal(c.inventory.some((i) => i.scrivener), false, "the long rest took it");
+  assert.equal(H.resourceLeft(c, "Wizard:master_scrivener"), 1, "and a new one can be written");
+});
+
+test("Manifest Mind on Active effects, and One with the Word only while it's out (Tasha's, Order of Scribes)", (t) => {
+  const c = scribe(14);
+  state.characters = [c];
+  state.activeId = c.id;
+  assert.equal(H.oneWithTheWordReady(c), false, "the mind isn't manifested");
+  assert.deepEqual(wizardDamageReactions(c, 30), []);
+  assert.equal(H.startEffect(c, "manifest_mind"), true);
+  assert.equal(H.resourceLeft(c, "Wizard:manifest_mind"), 0, "the free use");
+  H.endEffect(c, "manifest_mind");
+  assert.equal(H.startEffect(c, "manifest_mind"), true, "again with a slot");
+  assert.equal(c.spellcasting.slots[1].used, 1);
+  const offers = wizardDamageReactions(c, 30);
+  assert.deepEqual(offers.map((o) => o.label), ["One with the Word: prevent all of it"]);
+  let left;
+  withFakeDom(t, () => {
+    left = offers[0].use();
+    t.mock.timers.tick(5000);
+  });
+  assert.equal(left, 0, "no damage");
+  assert.ok(c.rollLog.some((e) => /^One with the Word: spell levels your book loses/.test(e.label)), "the 3d6 is rolled");
+  assert.equal(H.effectOn(c, "manifest_mind"), false, "the mind is dismissed");
+  assert.equal(H.oneWithTheWordReady(c), false, "once per long rest");
+  assert.equal(H.oneWithTheWordReady(scribe(13)), false, "from level 14");
+});
+
 test("The Third Eye's sights", () => {
   const c = wiz("School of Divination", 10);
   H.startEffect(c, "third_eye", "Darkvision");
@@ -93,12 +273,15 @@ test("Grim Harvest: twice the level, three times for necromancy", () => {
   assert.match(circleSpellNote(wiz("School of Necromancy", 6), "Animate Dead"), /\+6 hit points and \+3/);
 });
 
-test("War Magic: Durable Magic's +2, Arcane Deflection's +2 AC, surges on rests", () => {
+test("War Magic: Durable Magic's +2 while concentrating, Arcane Deflection's +2 AC, surges on rests", () => {
   const c = wiz("War Magic", 10);
   const ac = H.computeArmorClass(c).value, save = H.computeSave(c, "dex").value;
-  H.startEffect(c, "durable_magic");
+  H.startConcentration(c, "Fly");
   assert.equal(H.computeArmorClass(c).value, ac + 2);
   assert.equal(H.computeSave(c, "dex").value, save + 2);
+  H.endConcentration(c);
+  assert.equal(H.computeArmorClass(c).value, ac, "not without concentration");
+  H.startConcentration(c, "Fly");
   H.startEffect(c, "arcane_deflection");
   assert.equal(H.computeArmorClass(c).value, ac + 4);
   assert.equal(H.powerSurgeDamage(c), 5);
@@ -111,6 +294,41 @@ test("War Magic: Durable Magic's +2, Arcane Deflection's +2 AC, surges on rests"
   c.resourcesUsed["Wizard:power_surges"] = 2;
   H.surgesOnRest(c, "short", 4);
   assert.equal(res(c, "Wizard:power_surges").used, 2, "a short rest only helps with none left");
+});
+
+test("Shapechanger: Polymorph on yourself, a beast of CR 1 or lower, with your concentration (PHB p. 119)", () => {
+  const c = wiz("School of Transmutation", 10);
+  const forms = H.shapechangerForms(c).map((f) => f.name);
+  assert.ok(forms.includes("Brown Bear") && forms.includes("Giant Eagle"), "flying ones too");
+  assert.ok(!forms.includes("Polar Bear") && !forms.includes("Air Elemental"));
+  assert.deepEqual(H.shapechangerForms(wiz("School of Transmutation", 9)), []);
+  H.startConcentration(c, "Fly");
+  assert.deepEqual(H.startShapechange(c, "Brown Bear"), { ended: "Concentration on Fly" });
+  assert.deepEqual(c.wildShape, { form: "Brown Bear", max: 34, normal: 60, polymorph: true });
+  assert.equal(c.hp.current, 34);
+  assert.deepEqual(H.concentratingOn(c), { name: "Polymorph", shape: true });
+  assert.equal(abilityScore(c, "str"), 19);
+  assert.equal(abilityScore(c, "int"), 2, "mental scores too");
+  assert.equal(H.resourceLeft(c, "Wizard:shapechanger"), 0);
+  assert.equal(H.shapechangeProblem(c), "You're already in another form.");
+  // Damage: the form takes it and Polymorph needs a save, then the form drops and it ends.
+  assert.deepEqual(H.takeDamage(c, 10).concentration, { name: "Polymorph", dc: 10 });
+  assert.equal(c.hp.current, 24);
+  const down = H.takeDamage(c, 30);
+  assert.equal(down.turnedBack, true);
+  assert.equal(down.concentrationEnded, "Concentration on Polymorph");
+  assert.equal(c.wildShape, undefined);
+  assert.equal(c.hp.current, 54, "6 carried over");
+  assert.equal(abilityScore(c, "int"), 18);
+  // Losing concentration turns you back; a save made after all brings the form back.
+  H.shortRest(c);
+  H.startShapechange(c, "Wolf");
+  const held = H.endConcentration(c);
+  assert.equal(c.wildShape, undefined);
+  assert.equal(c.hp.current, 54);
+  H.restoreConcentration(c, held);
+  assert.equal(c.wildShape.form, "Wolf");
+  assert.equal(c.hp.current, 11);
 });
 
 test("the transmuter's stone: each benefit where it applies", () => {
@@ -145,7 +363,69 @@ test("Event Horizon: a 3rd-level or higher slot pays once the use is gone", () =
   assert.equal(c.spellcasting.slots[4].used, 1);
 });
 
+test("Convergent Future: from Chronurgy 14, a level of exhaustion each time, 6 at most (EGtW, Chronurgy Magic)", () => {
+  const c = wiz("Chronurgy Magic", 14);
+  assert.equal(H.hasConvergentFuture(c), true);
+  assert.equal(H.hasConvergentFuture(wiz("Chronurgy Magic", 13)), false);
+  assert.equal(H.convergeFuture(c), 1);
+  c.exhaustion = 6;
+  assert.equal(H.convergeFuture(c), 6, "no level past 6");
+});
+
+test("Benign Transposition comes back after a conjuration spell, and Momentary Stasis uses the spell save DC (PHB p. 116, EGtW)", () => {
+  const c = wiz("School of Conjuration", 6);
+  assert.equal(H.transpositionBack(c), false, "not spent");
+  H.spendResource(c, "Wizard:benign_transposition", 1);
+  assert.equal(H.resourceLeft(c, "Wizard:benign_transposition"), 0);
+  assert.equal(H.transpositionBack(c), true);
+  assert.equal(H.resourceLeft(c, "Wizard:benign_transposition"), 1);
+  const t = wiz("Chronurgy Magic", 6);
+  assert.equal(H.wizardDc(t), 15, "8 + 3 + INT 4");
+  assert.equal(res(t, "Wizard:momentary_stasis").max, 4, "INT modifier uses");
+});
+
 test("Chronal Shift has two uses", () => {
   assert.equal(H.chronalShiftLeft(wiz("Chronurgy Magic", 2)), 2);
   assert.equal(H.chronalShiftLeft(wiz("School of Evocation", 2)), 0);
+});
+
+test("Undead Thralls: Animate Dead's skeletons and zombies with the wizard level on HP and the proficiency bonus on damage (PHB p. 119, MM p. 272, 316)", () => {
+  assert.equal(characterCompanions(wiz("School of Necromancy", 5)).length, 0, "from level 6");
+  const c = wiz("School of Necromancy", 6);
+  const thralls = () => Object.fromEntries(characterCompanions(c).map((x) => [x.def.id, x]));
+  let t = thralls();
+  assert.deepEqual(Object.keys(t).sort(), ["thrall_skeleton", "thrall_zombie"]);
+  assert.equal(t.thrall_skeleton.stats.count, 0, "none at first");
+  assert.deepEqual(t.thrall_skeleton.hp, []);
+  const skel = t.thrall_skeleton.stats, zom = t.thrall_zombie.stats;
+  assert.equal(skel.hp, 13 + 6);
+  assert.equal(zom.hp, 22 + 6);
+  assert.deepEqual(skel.attacks.map((a) => [a.name, a.toHit, a.dice, a.bonus]), [["Shortsword", 4, "1d6", 2 + 3], ["Shortbow", 4, "1d6", 2 + 3]]);
+  assert.deepEqual(zom.attacks.map((a) => [a.name, a.toHit, a.bonus]), [["Slam", 3, 1 + 3]], "to hit stays as printed");
+  assert.equal(skel.ac, 13); assert.equal(zom.ac, 8);
+  assert.ok(zom.traits.some((x) => x.name === "Undead Fortitude"));
+  assert.match(skel.vulnerabilities, /bludgeoning/);
+  // How many: one more comes at full HP, one fewer drops a destroyed one first.
+  for(let i = 0; i < 3; i++) changeCompanionCount(c, "thrall_skeleton", 1, 20);
+  t = thralls();
+  assert.equal(t.thrall_skeleton.stats.count, 3);
+  assert.deepEqual(t.thrall_skeleton.hp, [19, 19, 19]);
+  setCompanionHp(c, "thrall_skeleton", 0, 7, 19);
+  setCompanionHp(c, "thrall_skeleton", 1, 0, 19);
+  changeCompanionCount(c, "thrall_skeleton", -1, 20);
+  assert.deepEqual(thralls().thrall_skeleton.hp, [7, 19]);
+  changeCompanionCount(c, "thrall_skeleton", -1, 20);
+  assert.deepEqual(thralls().thrall_skeleton.hp, [7], "then the last");
+  // A long rest heals them and keeps how many there are.
+  restoreCompanions(c);
+  assert.deepEqual(thralls().thrall_skeleton.hp, [19]);
+  changeCompanionCount(c, "thrall_skeleton", -1, 20);
+  changeCompanionCount(c, "thrall_skeleton", -1, 20);
+  assert.equal(thralls().thrall_skeleton.stats.count, 0, "never below none");
+  c.companions.thrall_zombie = { hp: [], count: 99 };
+  assert.equal(thralls().thrall_zombie.stats.count, 20, "a broken import stops at the most");
+  c.companions.thrall_zombie.count = "x";
+  assert.equal(thralls().thrall_zombie.stats.count, 0);
+  // The wizard level grows their hit points.
+  assert.equal(characterCompanions(wiz("School of Necromancy", 11)).find((x) => x.def.id === "thrall_zombie").stats.hp, 33);
 });

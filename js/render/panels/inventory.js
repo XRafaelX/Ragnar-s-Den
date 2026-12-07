@@ -4,6 +4,7 @@ import { save } from "../../core/state.js";
 import { weaponSummary } from "../../core/weapon-summary.js";
 import { openFlourishSheet } from "./bard.js";
 import { artificerHitDice } from "../../core/artificer.js";
+import { readScroll } from "../../core/wizard.js";
 import { makeCard, renderAll } from "../sheet.js";
 import { makeStatArrowSvg, makeDiceSvg, makeDicesSvg, makeAlertSvg, makeCheckSvg, makeCoinFaceSvg, makeInfoSvg, makeSwapSvg, makeReloadSvg } from "../../ui/svg-icons.js";
 import { cardMenu } from "../../ui/card-menu.js";
@@ -2438,12 +2439,28 @@ function renderGearCard(c, item, idx){
   card.appendChild(subtitle);
   var drink = drinkButton(c, item);
   if(drink) card.appendChild(drink);
+  var scroll = scrivenerButton(c, item);
+  if(scroll) card.appendChild(scroll);
   var medic = battleMedicButton(c, item) || healerButton(c, item);
   if(medic) card.appendChild(medic);
 
   return card;
 }
 
+/* Master Scrivener's scroll: read it to cast its spell, a level higher. */
+function scrivenerButton(c, item){
+  if(!item.scrivener) return null;
+  var actions = document.createElement("div");
+  actions.className = "inv-roll-actions";
+  var lvl = item.scrivenerLevel===2 ? "2nd" : "3rd";
+  actions.appendChild(smallButton("Read it (Action)", "Cast " + item.scrivener + " as a " + lvl + "-level spell, without a spell slot. The scroll is used up.", function(){
+    if(!readScroll(c, item)) return;
+    logRoll("Master Scrivener", "Cast " + item.scrivener + " from the scroll as a " + lvl + "-level spell.");
+    showActionToast(item.scrivener + " is cast as a " + lvl + "-level spell.");
+    save(); renderAll();
+  }));
+  return actions;
+}
 /* Healer (2024)'s Battle Medic, on a healer's kit's card: a sheet to tend
    yourself (one of your Hit Dice is spent and the healing added) or
    another creature (its Hit Die rolled for it). The die plus your

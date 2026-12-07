@@ -12,7 +12,8 @@
    The options come from clericChannels and channelActions (js/core/cleric.js,
    js/core/paladin.js). */
 import { save } from "../../core/state.js";
-import { clericChannels, channelActions, channelProblem, useChannelAction, effectOn, resourceLeft, clamp, maxHp, classFeatureList, classEntryOf } from "../../core/helpers.js";
+import { clericChannels, channelActions, channelProblem, useChannelAction, effectOn, resourceLeft, clamp, maxHp, classFeatureList, classEntryOf, concentratingOn } from "../../core/helpers.js";
+import { concentrationSwapNote } from "./effects.js";
 import { renderAll, makeCard } from "../sheet.js";
 import { openBottomSheet } from "../../ui/bottom-sheet.js";
 import { themedPicker } from "../../ui/themed-picker.js";
@@ -204,12 +205,15 @@ function actionEl(c, o, st, inSheet, close){
 
 /* Spend it: start its effect, log it, roll its dice. */
 export function use(c, a){
+  var before = concentratingOn(c);
   if(!useChannelAction(c, a)) return;
   var title = "Channel Divinity: " + (a.group || a.name);
   if(a.log!=="") logRoll(title, a.log || "Used.");
+  // (Invoke Duplicity needs your concentration: what you held ends.)
+  var swap = concentrationSwapNote(c, before);
   save(); renderAll();
   if(a.roll) performRoll(a.roll.die, a.roll.qty, a.roll.bonus, "none", a.roll.label, a.healSelf ? function(r){ return r ? healYourself(c, r.total) : null; } : null);
-  else showActionToast((a.group ? a.group + " (" + a.name + ")" : a.name) + (a.effect ? ": on. It's on the Active effects card." : a.log ? ": " + a.log : ": used."));
+  else showActionToast((a.group ? a.group + " (" + a.name + ")" : a.name) + (a.effect ? ": on. It's on the Active effects card." : a.log ? ": " + a.log : ": used.") + (swap ? " " + swap : ""));
 }
 /* Turn the Tide can include you, at half your hit points or fewer. */
 function healYourself(c, n){

@@ -6,7 +6,8 @@ import { clamp, mod } from "./basics.js";
 import { maxHp } from "./vitals.js";
 import { wardAbsorb } from "./wizard.js";
 import { wildShapeDamage } from "./druid.js";
-import { rageAtZero, endAllEffects } from "./effects.js";
+import { rageAtZero, endAllEffects, concentratingOn, concentrationLabel } from "./effects.js";
+import { concentrationDc, damageCantBreak } from "./concentration.js";
 import { addCondition } from "./conditions.js";
 import { spendHitDie, hitDieHealing } from "./character-resources.js";
 import { abilityScore } from "./ability-scores.js";
@@ -17,13 +18,26 @@ import { vesselHitDieBonus, useVesselBonus } from "./warlock.js";
      Shape form took it and holds) or "you",
     turnedBack: a Wild Shape form dropped to 0 and ended,
     carried: the damage that then went on to you,
-    wentDown: you dropped to 0 hit points}. */
+    wentDown: you dropped to 0 hit points,
+    concentration: {name, dc} when you're concentrating and must save to
+      keep it (each time you take damage), or {name, dc: 0, safe: the
+      feature} when the damage can't break it (Focused Conjuration),
+    concentrationEnded: what dropping to 0 hit points ended ("Concentration
+      on Bless")}. */
 export function takeDamage(c, n){
   var out = {reached: "you", turnedBack: false, carried: 0, wentDown: false};
   if(n <= 0) return out;
-  // Arcane Ward: it takes the damage first.
+  // Arcane Ward: it takes the damage first (all of it: you took none).
   n = wardAbsorb(c, n);
   if(n <= 0){ out.reached = "ward"; return out; }
+  // Concentration: a save for the damage you take (temporary hit points
+  // or a Wild Shape form taking it still counts).
+  var held = concentratingOn(c);
+  if(held){
+    var safe = damageCantBreak(c);
+    out.concentration = {name: held.name, dc: safe ? 0 : concentrationDc(c, n)};
+    if(safe) out.concentration.safe = safe;
+  }
   var temp = Number(c.hp.temp) || 0;
   if(temp > 0){
     var absorbed = Math.min(temp, n);
@@ -47,6 +61,11 @@ export function takeDamage(c, n){
     c.deathSaves = {success:0, fail:0};
     delete c.extraTurn; // a new fall: Strength Before Death can be used again (if a use is left)
     if(!rageAtZero(c)){ endAllEffects(c, true); addCondition(c, "prone"); }
+  }
+  // (Unconscious: it ended, no save.)
+  if(held && !concentratingOn(c)){
+    delete out.concentration;
+    out.concentrationEnded = concentrationLabel(held);
   }
   return out;
 }

@@ -15,7 +15,7 @@ import { endWildShape, omenOnLongRest } from "./druid.js";
 import { tirelessRest } from "./ranger.js";
 import { sorcerousRestoration, fontOnLongRest, lunarOnLongRest } from "./sorcerer.js";
 import { resilienceOnRest, restWaitOnLongRest } from "./warlock.js";
-import { surgesOnRest, rollPortent } from "./wizard.js";
+import { surgesOnRest, rollPortent, scrollsOnLongRest } from "./wizard.js";
 import { infusionsOnLongRest, elixirsOnLongRest, tinkerItemsOnLongRest } from "./artificer.js";
 import { plansOnLongRest } from "./replicate.js";
 import { endTimedBoons, magicItemsOnLongRest } from "./magic-items.js";
@@ -67,7 +67,8 @@ export function shortRestNote(r){
    card: {healed: hit points the rest gave, recovered: hit dice,
    exhaustion: the new level or null, conditionsEnded: names,
    items: {recharged, ended}, omen, inspired, foretold: Portent's dice or
-   a falsy value, elixirs, tinkered}. */
+   a falsy value, elixirs, tinkered, scrolls: Master Scrivener's scroll
+   gone unread}. */
 export function longRest(c, opts){
   var endConditions = (opts && opts.endConditions) || [];
   var out = {};
@@ -120,6 +121,7 @@ export function longRest(c, opts){
   restoreCompanions(c);
   out.elixirs = elixirsOnLongRest(c);
   out.tinkered = tinkerItemsOnLongRest(c);
+  out.scrolls = scrollsOnLongRest(c); // Master Scrivener's unread scroll
   plansOnLongRest(c); // Drain's slots go, Drain and Transmute are back
   return out;
 }
@@ -127,6 +129,7 @@ export function longRestNote(r){
   return "HP and spell slots restored. " + r.recovered + " hit dice recovered." +
     (r.elixirs.length ? " New elixirs: " + r.elixirs.join(", ") + "." : "") +
     (r.tinkered.length ? " Tinker's Magic items vanished: " + r.tinkered.join(", ") + "." : "") +
+    (r.scrolls && r.scrolls.length ? " Master Scrivener's scroll vanished: " + r.scrolls.join(", ") + "." : "") +
     (r.items.recharged.length ? " Recharged: " + r.items.recharged.join(", ") + "." : "") +
     (r.items.ended.length ? " Ended: " + r.items.ended.join(", ") + "." : "") +
     (r.omen ? " Cosmic Omen: " + r.omen + "." : "") +

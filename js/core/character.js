@@ -130,6 +130,9 @@ export function ensureShape(c){
   if(!c.deathSaves) c.deathSaves = {success:0, fail:0};
   if(!c.rage) c.rage = {active:false, used:0};
   if(!c.effects || typeof c.effects!=="object") c.effects = {};
+  // What you're concentrating on (added 2026-12-07): {name, effect?, smite?}
+  // or nothing. A save from before has none; anything else is dropped.
+  if(c.concentration!==undefined && !(c.concentration && typeof c.concentration==="object" && typeof c.concentration.name==="string" && c.concentration.name)) delete c.concentration;
   if(!c.resourcesUsed) c.resourcesUsed = {};
   if(!c.infusions) c.infusions = {known:[], active:[]};
   if(!Array.isArray(c.infusions.known)) c.infusions.known = [];

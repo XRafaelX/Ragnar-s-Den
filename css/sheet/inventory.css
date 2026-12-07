@@ -195,6 +195,8 @@
   flex:none;font-size:11px;color:var(--brass-bright);background:color-mix(in srgb, var(--brass) 15%, transparent);
   border-radius:10px;padding:2px 7px;
 }
+/* A spell's "C" while you're concentrating on it. */
+.inv-qty-badge.conc-on{color:#fff;background:var(--brass);}
 .inv-card-header-actions{display:flex;align-items:center;gap:6px;flex:none;}
 /* The ⋯ menu (Edit details, Remove) at the end of the header. */
 .inv-card-menu{position:relative;display:flex;}

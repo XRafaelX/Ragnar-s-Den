@@ -132,6 +132,8 @@ export function startWildShape(c, name){
 export function endWildShape(c){
   if(!c.wildShape) return;
   if(!c.wildShape.own) c.hp.current = c.wildShape.normal;
+  // (Shapechanger's Polymorph: the spell ends, and your concentration with it.)
+  if(c.wildShape.polymorph && c.concentration && c.concentration.shape) delete c.concentration;
   delete c.wildShape;
 }
 /* The form's stat block while transformed, or null. */
@@ -253,6 +255,7 @@ export function hasBeastSpells(c){
 /* What the Spells tab says while transformed, or "". */
 export function wildShapeSpellNote(c){
   if(!c.wildShape) return "";
+  if(c.wildShape.polymorph) return "You can't speak or cast spells in this form. Polymorph needs your concentration.";
   if(hasBeastSpells(c) && isDruid2024(c)) return "Beast Spells: you can cast spells in this form, except one with a material component that has a cost or is consumed.";
   if(isDruid2024(c) && circle(c, "Circle of the Moon") >= 3) return "You can cast your Circle of the Moon spells in this form. Other spells wait until you turn back. Concentration keeps going.";
   return hasBeastSpells(c) ? "Beast Spells: you can cast your druid spells in this form, but you can't provide material components."

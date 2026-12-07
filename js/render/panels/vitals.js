@@ -1,5 +1,6 @@
 import { save } from "../../core/state.js";
-import { WILDS_OPTIONS, POWER_OPTIONS, wildsChoiceDue, lifeGivingDice, branchesDc, longTravelReady, hasRageOfGods, divineFormOn, revivificationHp, spendRage, ragesLeft, persistentRageReady, usePersistentRage, useTides, spendResource, clamp, mod, fmtMod, totalLevel, hitDicePools, barbarianClassEntry, barbarianRageMax, barbarianRageDamage, computeArmorClass, computeInitiative, initiativeRollMode, characterResources, resourceIsNumber, maxHp, fullMaxHp, hpBonuses, computeSpeed, usesVariant, heavyArmorMasterActive, heavyArmorMasterAmount, hasFeat, endEffect, hpMaxHalved, resistsAllDamage, raceWards, exhaustionLevel, wieldsMeleeWeaponOrShield, regainOnInitiative, soulTrinkets, startRage, endRage, canFrenzy, ragePerks, spiritShield, wildSurgeNow, wildSurgeDc, rollWildSurge, chooseWildSurge, classLevelOf, parseDiceNotation, beastFormDue, chooseBeastForm, BEAST_FORMS, callTheHuntMax, elementalCleaver, setElementalCleaver, CLEAVER_TYPES, stormAura, stormSoulResistances, effectResistances, featureResistances, ordinal, protectiveSpirit, spellSlotsLeft, spendSpellSlot, drakeResistance, saintResistance, resourceLeft, spendChannel, effectOn, hpAfterDamage, hpDragChange, hpChangeLimits, attacksPerAction, bonusActionAttacks, uncannyMetabolism, useUncannyMetabolism, perfectFocusGain, usePerfectFocus, takeDamage, healHp, spendHitDieToHeal, shortRest, shortRestNote, longRest, longRestNote } from "../../core/helpers.js";
+import { WILDS_OPTIONS, POWER_OPTIONS, wildsChoiceDue, lifeGivingDice, branchesDc, longTravelReady, hasRageOfGods, divineFormOn, revivificationHp, spendRage, ragesLeft, persistentRageReady, usePersistentRage, useTides, spendResource, clamp, mod, fmtMod, totalLevel, hitDicePools, barbarianClassEntry, barbarianRageMax, barbarianRageDamage, computeArmorClass, computeInitiative, initiativeRollMode, characterResources, resourceIsNumber, maxHp, fullMaxHp, hpBonuses, computeSpeed, usesVariant, heavyArmorMasterActive, heavyArmorMasterAmount, hasFeat, endEffect, hpMaxHalved, resistsAllDamage, raceWards, exhaustionLevel, wieldsMeleeWeaponOrShield, regainOnInitiative, soulTrinkets, startRage, endRage, canFrenzy, ragePerks, spiritShield, wildSurgeNow, wildSurgeDc, rollWildSurge, chooseWildSurge, classLevelOf, parseDiceNotation, beastFormDue, chooseBeastForm, BEAST_FORMS, callTheHuntMax, elementalCleaver, setElementalCleaver, CLEAVER_TYPES, stormAura, stormSoulResistances, effectResistances, featureResistances, ordinal, protectiveSpirit, spellSlotsLeft, spendSpellSlot, drakeResistance, saintResistance, resourceLeft, spendChannel, effectOn, hpAfterDamage, hpDragChange, hpChangeLimits, attacksPerAction, bonusActionAttacks, uncannyMetabolism, useUncannyMetabolism, perfectFocusGain, usePerfectFocus, takeDamage, healHp, spendHitDieToHeal, shortRest, shortRestNote, longRest, longRestNote, concentrationSaveRoll, endConcentration, concentrationLabel } from "../../core/helpers.js";
+import { rollConcentrationSave } from "./sheet-rolls.js";
 import { makeCard, renderAll } from "../sheet.js";
 import { makeStatArrowSvg, makeInfoSvg, makeFlameSvg, makeDiceSvg } from "../../ui/svg-icons.js";
 import { performRoll, logRoll } from "../../dice/dice.js";
@@ -8,7 +9,7 @@ import { stepper } from "../../ui/card-parts.js";
 import { showActionToast } from "../../ui/toast.js";
 import { WILD_SURGES } from "../../data/effects.js";
 import { themedPicker } from "../../ui/themed-picker.js";
-import { paladinResourceRow } from "./paladin.js";
+import { paladinResourceRow, sheetTop, lead, sheetButton } from "./paladin.js";
 import { renderChannelCard, channelResourceKey } from "./channel-divinity.js";
 import { clericResourceRow, harnessDivinePowerRow } from "./cleric.js";
 import { gunslingerResourceRow } from "./gunslinger.js";
@@ -22,7 +23,8 @@ import { druidResistances } from "../../core/druid.js";
 import { bardResourceRow, songOfRestButton } from "./bard.js";
 import { sorcererResourceRow } from "./sorcerer.js";
 import { warlockResourceRow } from "./warlock.js";
-import { wizardResourceRow } from "./wizard.js";
+import { wizardResourceRow, wizardDamageReactions } from "./wizard.js";
+import { openBottomSheet } from "../../ui/bottom-sheet.js";
 import { renderConditionsButton, renderConditionsStrip, longRestConditionsChoice } from "./conditions.js";
 import { openPrepareSheet } from "./spells.js";
 import { preparedState } from "../../core/spells-known.js";
@@ -206,12 +208,29 @@ function renderHpBox(c){
   // ---- Damage and healing (the rules: js/core/hit-points.js) ----
   function applyDamage(n){
     if(n <= 0) return;
+    // A reaction that changes the damage (Song of Defense) is chosen
+    // before it lands. Closing the sheet takes nothing.
+    var reactions = wizardDamageReactions(c, n);
+    if(reactions.length){ openDamageReactions(c, n, reactions, takeIt); return; }
+    takeIt(n);
+  }
+  function takeIt(n){
     var hit = takeDamage(c, n);
-    if(hit.turnedBack) showActionToast(hit.carried ? "You turn back, and " + hit.carried + " damage carries over." : "You turn back to your own shape.");
+    var back = hit.turnedBack ? (hit.carried ? "You turn back, and " + hit.carried + " damage carries over." : "You turn back to your own shape.") : "";
+    if(back && !hit.concentrationEnded) showActionToast(back);
     save(); renderAll();
     // (All of it on the Arcane Ward: your hit points didn't move.)
     if(hit.reached !== "ward") flashHpNum("hp-dmg");
     if(hit.wentDown){ var ds = document.querySelector(".death-saves"); if(ds) ds.classList.add("ds-enter"); }
+    // Concentrating: it ended at 0 HP, or a save keeps it.
+    if(hit.concentrationEnded){
+      // (Or Polymorph's beast form did, and you turned back.)
+      var why = hit.wentDown ? "you dropped to 0 hit points" : "your beast form dropped to 0 hit points";
+      logRoll(hit.concentrationEnded, "Ended: " + why + ".");
+      showActionToast(hit.concentrationEnded + " ends: " + why + "." + (back && !hit.wentDown ? " " + back : ""), true);
+    } else if(hit.concentration && hit.concentration.safe){
+      logRoll(hit.concentration.safe, "Taking damage can't break your concentration on " + hit.concentration.name + ".");
+    } else if(hit.concentration) openConcentrationSave(c, hit.concentration);
   }
 
   function applyHeal(n){
@@ -1164,6 +1183,57 @@ function castsSpells(c){
   var sc = c.spellcasting || {};
   var slots = sc.slots || {};
   return Object.keys(slots).some(function(k){ return (slots[k].max||0) > 0; }) || !!(sc.pact && sc.pact.max);
+}
+
+/* Damage about to land, with the reactions that change it: a button each,
+   then the whole of it. take(n) applies what's left. Closed without a
+   choice: nothing is taken (the bar's preview goes back). */
+function openDamageReactions(c, n, reactions, take){
+  var chosen = false;
+  openBottomSheet(function(body, refresh, close){
+    sheetTop(body, "Taking " + n + " damage", close);
+    lead(body, "Use a reaction first?");
+    var list = document.createElement("div");
+    list.className = "pal-sheet-list";
+    reactions.forEach(function(r){
+      list.appendChild(sheetButton(r.label, function(){
+        chosen = true;
+        var rest = r.use();
+        close();
+        if(rest > 0) take(rest); else { save(); renderAll(); }
+      }, false, r.title));
+    });
+    list.appendChild(sheetButton("Take all " + n + " damage", function(){
+      chosen = true;
+      close();
+      take(n);
+    }));
+    body.appendChild(list);
+  }, function(){ if(!chosen) renderAll(); });
+}
+
+/* After damage while concentrating: roll the save here, or say you
+   failed it with your own die. Closing keeps it (you made it). */
+function openConcentrationSave(c, k){
+  var roll = concentrationSaveRoll(c);
+  openBottomSheet(function(body, refresh, close){
+    sheetTop(body, "Concentration save", close);
+    lead(body, "A Constitution save, DC " + k.dc + ", to keep concentrating on " + k.name + ".");
+    var list = document.createElement("div");
+    list.className = "pal-sheet-list";
+    var how = roll.mode==="adv" ? " with advantage" : roll.mode==="dis" ? " with disadvantage" : "";
+    list.appendChild(sheetButton("Roll the save: " + fmtMod(roll.bonus) + how, function(){
+      close();
+      rollConcentrationSave(c, k.dc);
+    }, false, [roll.reason].concat(roll.adds).filter(Boolean).join(" · ")));
+    list.appendChild(sheetButton("I rolled it and failed", function(){
+      close();
+      var held = endConcentration(c);
+      if(held) logRoll(concentrationLabel(held.concentration), "Ended: the save failed.");
+      save(); renderAll();
+    }, false, k.name + " ends"));
+    body.appendChild(list);
+  });
 }
 
 /* ---- Resources ----

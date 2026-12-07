@@ -1,5 +1,6 @@
 import { save } from "../../core/state.js";
-import { wildShapeSpellNote, fmtMod, clamp, ce, featureSpells, characterIsCaster, classSpellChoices, spellOptionText, ordinal, plainAttackRollMode, classEntryOf } from "../../core/helpers.js";
+import { wildShapeSpellNote, fmtMod, clamp, ce, featureSpells, characterIsCaster, classSpellChoices, spellOptionText, ordinal, plainAttackRollMode, classEntryOf, concentratingOn, startConcentration, endConcentration, concentrationLabel } from "../../core/helpers.js";
+import { logRoll } from "../../dice/dice.js";
 import { makeCard, renderAll } from "../sheet.js";
 import { rollAttack } from "./sheet-rolls.js";
 import { playDelete } from "../../ui/sound.js";
@@ -33,6 +34,11 @@ function spellSubtitle(sp, c){
    spells are always ready) or a patron spell's Learn button. Edit and
    Remove live in the details sheet, which a tap anywhere on the card
    opens. */
+/* A concentration spell: its own flag, or the catalog's when a saved
+   entry doesn't say (an older or hand-made one). */
+function needsConcentration(name, d){
+  return d.concentration!=null ? !!d.concentration : !!(SPELL_DATA[catalogSpellName(name)] || {}).concentration;
+}
 function spellHeader(c, name, d){
   var header = document.createElement("div");
   header.className = "inv-card-header";
@@ -42,11 +48,14 @@ function spellHeader(c, name, d){
   nameSpan.className = "inv-name-inline";
   nameSpan.textContent = name || "Unnamed spell";
   titleGroup.appendChild(nameSpan);
-  [[d.concentration, "C", "Concentration"], [d.ritual, "R", "Ritual"]].forEach(function(t){
+  var held = concentratingOn(c);
+  [[needsConcentration(name, d), "C", "Concentration"], [d.ritual, "R", "Ritual"]].forEach(function(t){
     if(!t[0]) return;
     var tag = document.createElement("span");
     tag.className = "inv-qty-badge";
     tag.textContent = t[1]; tag.title = t[2];
+    // Lit while you're concentrating on it.
+    if(t[1]==="C" && held && !held.effect && held.name===name){ tag.className += " conc-on"; tag.title = "You're concentrating on it"; }
     titleGroup.appendChild(tag);
   });
   header.appendChild(titleGroup);
@@ -267,11 +276,15 @@ function openSpellDetails(c, o){
     var material = d.material || catalog.material;
     var explain = [];
     if(material && /\bM\b/.test(d.components||"")) explain.push("Material: " + material + ".");
-    if(d.concentration) explain.push(CONCENTRATION_TEXT);
+    if(needsConcentration(name, d)) explain.push(CONCENTRATION_TEXT);
     if(d.ritual) explain.push(RITUAL_TEXT);
     if(explain.length){
       var box = ce("div", "spell-explain");
-      explain.forEach(function(t){ var p = ce("p"); p.textContent = t; box.appendChild(p); });
+      explain.forEach(function(t){
+        var p = ce("p"); p.textContent = t; box.appendChild(p);
+        // (Not for a patron spell you haven't learned.)
+        if(t===CONCENTRATION_TEXT && !o.patron) box.appendChild(concentrateControl(c, name, close));
+      });
       body.appendChild(box);
     }
 
@@ -308,6 +321,42 @@ function openSpellDetails(c, o){
     btns.appendChild(editBtn); btns.appendChild(rmBtn);
     body.appendChild(btns);
   });
+}
+
+/* Under Concentration's explanation: start concentrating on it (what you
+   were concentrating on ends), or stop. The sheet tracks it for the
+   save when you take damage (the HP card asks). */
+function concentrateControl(c, name, close){
+  var row = ce("div", "spell-conc");
+  var held = concentratingOn(c);
+  var mine = held && !held.effect && held.name===name;
+  if(mine){
+    var on = ce("span");
+    on.textContent = "You're concentrating on it.";
+    row.appendChild(on);
+  }
+  var b = ce("button", "btn small" + (mine ? "" : " primary"));
+  b.type = "button";
+  b.textContent = mine ? "Stop concentrating" : "Concentrate on it";
+  b.addEventListener("click", function(){
+    close();
+    if(mine){
+      endConcentration(c);
+      logRoll(name, "Stopped concentrating.");
+    } else {
+      var ended = startConcentration(c, name);
+      logRoll(name, "Concentrating." + (ended ? " " + ended + " ends." : ""));
+      showActionToast("Concentrating on " + name + "." + (ended ? " " + ended + " ends." : ""));
+    }
+    save(); renderAll();
+  });
+  row.appendChild(b);
+  if(!mine && held){
+    var ends = ce("span", "spell-conc-ends");
+    ends.textContent = concentrationLabel(held) + " ends.";
+    row.appendChild(ends);
+  }
+  return row;
 }
 
 /* Editable spell details in a bottom sheet; same treatment as

@@ -5,6 +5,7 @@ import { makeCard, renderAll } from "../sheet.js";
 import { openBottomSheet } from "../../ui/bottom-sheet.js";
 import { performRoll, logRoll } from "../../dice/dice.js";
 import { makeDicesSvg } from "../../ui/svg-icons.js";
+import { showActionToast } from "../../ui/toast.js";
 import { sheetTop, lead, sheetButton } from "./paladin.js";
 import { characterSpellEdition } from "../../core/spell-edition.js";
 import { characterSmiteSpells, smiteFits, smiteSpellSlots, smiteSpellDice, smiteBurnDice, armSmite, activeSmite, landSmite, castSmiteNow, endSmite, smiteTypeLabel } from "../../core/smites.js";
@@ -85,15 +86,17 @@ export function openSmiteCastSheet(c, def, details){
       b.addEventListener("click", function(){
         close();
         if(before){
-          armSmite(c, def, s);
+          var ended = armSmite(c, def, s);
           flare("lit");
           save(); renderAll();
           logRoll(def.name, "Cast with a " + slotName(s) + ": " + diceText(def, s.level) + " on your next hit. Tap \"" + def.name + " ready\" on the weapon when you hit.");
+          if(ended){ logRoll(ended, "Ended: " + def.name + " needs your concentration."); showActionToast(ended + " ends: " + def.name + " needs your concentration."); }
           return;
         }
         var r = castSmiteNow(c, def, s, state.crit);
         flare("struck");
         save(); renderAll();
+        if(r.ended){ logRoll(r.ended, "Ended: " + def.name + " needs your concentration."); showActionToast(r.ended + " ends: " + def.name + " needs your concentration."); }
         rollSmiteSpell("", r);
       });
       list.appendChild(b);

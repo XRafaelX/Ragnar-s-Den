@@ -6,9 +6,12 @@
    already higher (Gauntlets of Ogre Power: STR 19, a Belt of Giant
    Strength), `raiseScore` adds to it, to a maximum of 20 (an Ioun Stone
    of Agility's +2 DEX). A druid's Wild Shape form replaces STR, DEX and CON
-   (c.wildShape). Reads only data, so any module can use it. */
+   (c.wildShape). Polymorph (a transmuter's Shapechanger) replaces all six,
+   from the Monster Manual's numbers, and the gear melded into the form
+   does nothing. Reads only data, so any module can use it. */
 import { MAGIC_ITEM_DATA } from "../data/magic-items.js";
 import { wildShapeForm } from "../data/wild-shapes.js";
+import { MONSTER_DATA } from "../data/monsters.js";
 
 var KEYS = ["str", "dex", "con", "int", "wis", "cha"];
 
@@ -25,8 +28,12 @@ function scoreItems(c){
 }
 /* One score in effect, and which items made it so: {score, base, sources}. */
 export function abilityScoreDetail(c, key){
+  var poly = !!(c && c.wildShape && c.wildShape.polymorph);
   var form = c && c.wildShape && (key==="str" || key==="dex" || key==="con") ? wildShapeForm(c.wildShape.form) : null;
   var base = baseScore(c, key), score = form ? form[key] : base, sources = form ? [form.name] : [];
+  var beast = poly && !form ? MONSTER_DATA[c.wildShape.form] : null;
+  if(beast && beast[key]!=null){ score = beast[key]; sources = [c.wildShape.form]; }
+  if(poly) return {score: score, base: base, sources: sources};
   scoreItems(c).forEach(function(x){
     var add = x.def.raiseScore && x.def.raiseScore[key];
     if(add && score < 20){ score = Math.min(20, score + add); sources.push(x.name); }

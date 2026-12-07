@@ -12,6 +12,30 @@ var rolling = false;      // a roll animation is in flight
 var previewPending = false; // Qty/adv changed mid-roll; redraw once it settles
 var keptFollow = null;    // a hit's buttons still to use (see keptAfter)
 var followOwner = null;   // whose buttons are under the result
+var fate = null;          // what can settle the next d20 before it's rolled (setFate)
+
+/* A feature that decides the next d20 before it's rolled (a diviner's
+   Portent). The sheet registers {take, strip}: take() uses it up and
+   gives {value, note}, or null when nothing is waiting. strip() draws its
+   row for the tray (under the Normal / Adv / Dis switch), or null.
+   Every single d20 goes through takeFate(), unless the roll says
+   fate: false (a d20 that isn't an attack, check or save). */
+export function setFate(hooks){ fate = hooks; }
+export function takeFate(){ return fate && fate.take ? fate.take() : null; }
+export function renderTrayFate(){
+  var sub = document.querySelector("#dice-tray .tray-subcontrols");
+  if(!sub) return;
+  var row = document.getElementById("tray-fate");
+  var strip = fate && fate.strip ? fate.strip() : null;
+  if(!strip){ if(row) row.remove(); return; }
+  if(!row){
+    row = document.createElement("div");
+    row.id = "tray-fate";
+    sub.parentNode.insertBefore(row, sub.nextSibling);
+  }
+  row.innerHTML = "";
+  row.appendChild(strip);
+}
 
 export function getDieSvg(die, value){
   var valStr = value != null ? String(value) : "?";
@@ -243,12 +267,17 @@ export function renderDicePreview(){
    (Indomitable Might's Strength score in place of a lower total).
    onResult(result) is told the final result once the dice settle (a
    Relentless Rage save puts the character back on 1 HP when it succeeds).
-   result = {total, natural (the d20 kept, or null), values}. */
+   result = {total, natural (the d20 kept, or null), values}.
+   onTotal(total) is told the total once the dice settle, and again each
+   time a follow-up changes it (a bonus, or a reroll: Lucky, Chronal
+   Shift), so a concentration save can end or keep the spell. "Roll
+   again" leaves it out (a new roll, not one the rules allow). */
 export function performRoll(die, qty, modifier, adv, label, extra){
   var followUp = typeof extra==="function" ? extra : (extra && extra.followUp) || null;
   var adjust = extra && typeof extra==="object" ? extra.adjust || null : null;
   var onResult = extra && typeof extra==="object" ? extra.onResult || null : null;
-  lastRollConfig = { die: die, qty: qty, modifier: modifier, adv: adv, label: label, followUp: extra || null };
+  var onTotal = extra && typeof extra==="object" ? extra.onTotal || null : null;
+  lastRollConfig = { die: die, qty: qty, modifier: modifier, adv: adv, label: label, followUp: onTotal ? Object.assign({}, extra, {onTotal: null}) : extra || null };
   // The next d20 is the next thing happening: a hit's buttons are done with.
   if(die === 20) keptFollow = null;
   previewDie = die;
@@ -256,7 +285,11 @@ export function performRoll(die, qty, modifier, adv, label, extra){
   markSelectedDie();
   clearRollTimers();
 
-  var isAdvDis = (die === 20 && adv !== "none" && qty === 1);
+  // Portent: a number chosen before the roll is the d20 (no second die
+  // for advantage or disadvantage: nothing is rolled).
+  var fated = die === 20 && qty === 1 && !(extra && typeof extra==="object" && extra.fate === false) ? takeFate() : null;
+  var fateNote = fated ? fated.note : "";
+  var isAdvDis = (die === 20 && adv !== "none" && qty === 1) && !fated;
   var diceCount = isAdvDis ? 2 : qty;
   var finalValues = [];
   var chosenValue = 0;
@@ -282,7 +315,7 @@ export function performRoll(die, qty, modifier, adv, label, extra){
   } else {
     var sum = 0;
     for(var i = 0; i < qty; i++){
-      var r = Math.floor(Math.random() * die) + 1;
+      var r = fated ? fated.value : Math.floor(Math.random() * die) + 1;
       finalValues.push(r);
       sum += r;
     }
@@ -305,12 +338,13 @@ export function performRoll(die, qty, modifier, adv, label, extra){
     finalTotal = adjusted.total;
     showsTotal = false;
   }
-  var full = showsTotal ? summary + " = " + finalTotal : summary;
+  var full = (showsTotal ? summary + " = " + finalTotal : summary) + (fateNote ? " (" + fateNote + ")" : "");
   // On screen the dice are chips (the log keeps the text above). One die
   // and nothing added shows no breakdown: it would only repeat the total.
   var chipsAll = diceChipsHtml(finalValues, modifier, isAdvDis ? adv : "none", droppedIdx) +
+    (fateNote ? ' <span class="rd-note">' + escapeHtml(fateNote) + '</span>' : "") +
     (adjustNote ? ' <span class="rd-note">' + escapeHtml(adjustNote) + '</span>' : "");
-  var chips = (diceCount === 1 && !modifier && !adjustNote) ? "" : chipsAll;
+  var chips = (diceCount === 1 && !modifier && !adjustNote && !fateNote) ? "" : chipsAll;
   var detailWith = function(c){ return (label ? escapeHtml(label) + (c ? ": " : "") : "") + c; };
   var bonusNotes = "";
 
@@ -429,9 +463,10 @@ export function performRoll(die, qty, modifier, adv, label, extra){
     // (The dice go with the text, so the history can draw them as chips.)
     var rollData = {v: finalValues, m: modifier, t: finalTotal};
     if(isAdvDis){ rollData.a = adv; rollData.x = droppedIdx; }
-    if(adjustNote) rollData.n = adjustNote;
+    if(adjustNote || fateNote) rollData.n = [fateNote, adjustNote].filter(Boolean).join(" ");
     logRoll(label || ((qty > 1 ? qty : "") + "d" + die), full, rollData);
     if(onResult) onResult({total: finalTotal, natural: natural, values: finalValues});
+    if(onTotal) onTotal(finalTotal);
     var follow = followUp && followUp({total: finalTotal, natural: natural, values: finalValues});
     followEl.innerHTML = "";
     if(follow) renderFollowUp(followEl, follow, function picked(res){
@@ -441,7 +476,7 @@ export function performRoll(die, qty, modifier, adv, label, extra){
         logRoll(label || ("d" + die), res.log + ": rerolled");
         // (Master Duelist rerolls with advantage: res.adv.)
         // (The 2024 Indomitable rerolls with a bonus: res.addModifier.)
-        performRoll(die, qty, modifier + (res.addModifier || 0), res.adv || adv, label, adjust ? {adjust: adjust} : null);
+        performRoll(die, qty, modifier + (res.addModifier || 0), res.adv || adv, label, adjust || onTotal ? {adjust: adjust, onTotal: onTotal} : null);
         return;
       }
       // One that rolled something of its own (critical damage) is done.
@@ -452,6 +487,7 @@ export function performRoll(die, qty, modifier, adv, label, extra){
       bonusNotes += ' <span class="rd-note">' + fmtMod(res.bonus) + " = " + finalTotal + "</span>";
       detailEl.innerHTML = detailWith(chipsAll) + bonusNotes;
       logRoll(label || ("d" + die), res.log + ": " + fmtMod(res.bonus) + ", now " + finalTotal);
+      if(onTotal) onTotal(finalTotal);
       // (The roll became a 20: Stroke of Luck. A critical hit, with its buttons.)
       if(res.crit){
         badgeSlot.innerHTML = '<span class="crit-badge crit-success">✨ ' + escapeHtml(res.crit) + ': Critical Hit! ✨</span>';
