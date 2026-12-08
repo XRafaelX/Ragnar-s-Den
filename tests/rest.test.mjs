@@ -123,19 +123,22 @@ test("longRest: Celestial Resilience comes after the temporary hit points clear"
   assert.equal(c.hp.temp, 14, "the old 30 go, then 10 + CHA");
 });
 
-test("longRest: Portent's dice are rolled and named", (t) => {
+test("longRest: Portent's old dice are lost and the note says to roll new ones (they're rolled in the Portent window)", () => {
   const c = char([{ name: "Wizard", subclass: "School of Divination", level: 2 }], { max: 14, current: 14 });
-  let n = 0; // (after the character: its id is made with Math.random)
-  t.mock.method(Math, "random", () => [0.5, 0.95][n++ % 2]);
+  c.portent = [11, 20];
+  c.portentUsed = [1];
   const r = H.longRest(c);
-  assert.deepEqual(r.foretold, [11, 20]);
-  assert.match(H.longRestNote(r), / Portent: 11, 20\.$/);
+  assert.equal(r.foretold, true);
+  assert.equal(c.portent, undefined);
+  assert.equal(c.portentUsed, undefined);
+  assert.match(H.longRestNote(r), / Portent: roll your new dice on Vitals\.$/);
+  assert.equal(H.longRest(char([{ name: "Wizard", subclass: "School of Evocation", level: 2 }], { max: 14, current: 14 })).foretold, false);
 });
 
 test("longRestNote: every part, in order", () => {
   const r = { recovered: 3, elixirs: ["Healing"], tinkered: ["Rope"], items: { recharged: ["Wand of Fireballs (+4 charges)"], ended: ["Duality (+1 AC)"] },
-    omen: "Weal", inspired: true, foretold: [4, 17], exhaustion: 2, conditionsEnded: ["Poisoned"] };
+    omen: "Weal", inspired: true, foretold: true, exhaustion: 2, conditionsEnded: ["Poisoned"] };
   assert.equal(H.longRestNote(r), "HP and spell slots restored. 3 hit dice recovered. New elixirs: Healing. Tinker's Magic items vanished: Rope." +
     " Recharged: Wand of Fireballs (+4 charges). Ended: Duality (+1 AC). Cosmic Omen: Weal. Resourceful: you have Heroic Inspiration." +
-    " Portent: 4, 17. Exhaustion down to level 2 (with food and drink). Conditions ended: Poisoned.");
+    " Portent: roll your new dice on Vitals. Exhaustion down to level 2 (with food and drink). Conditions ended: Poisoned.");
 });

@@ -133,6 +133,19 @@ export function ensureShape(c){
   // What you're concentrating on (added 2026-12-07): {name, effect?, smite?}
   // or nothing. A save from before has none; anything else is dropped.
   if(c.concentration!==undefined && !(c.concentration && typeof c.concentration==="object" && typeof c.concentration.name==="string" && c.concentration.name)) delete c.concentration;
+  // Portent (2026-12-08): no die is set aside for the next roll any more, so
+  // one waiting from an older save goes back with the others. Dice marked
+  // used are places in c.portent.
+  if(c.portentReady!==undefined){
+    if(Array.isArray(c.portent) && Number(c.portentReady) >= 1) c.portent.push(Number(c.portentReady));
+    delete c.portentReady;
+  }
+  if(c.portent!==undefined && !(Array.isArray(c.portent) && c.portent.every(function(n){ return n===Math.floor(n) && n >= 1 && n <= 20; }))){ delete c.portent; delete c.portentUsed; }
+  if(c.portentUsed!==undefined){
+    var dice = c.portent || [];
+    var marks = Array.isArray(c.portentUsed) ? c.portentUsed.filter(function(i, k, all){ return i===Math.floor(i) && i >= 0 && i < dice.length && all.indexOf(i)===k; }) : [];
+    if(marks.length) c.portentUsed = marks; else delete c.portentUsed;
+  }
   if(!c.resourcesUsed) c.resourcesUsed = {};
   if(!c.infusions) c.infusions = {known:[], active:[]};
   if(!Array.isArray(c.infusions.known)) c.infusions.known = [];

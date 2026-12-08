@@ -15,7 +15,7 @@ import { endWildShape, omenOnLongRest } from "./druid.js";
 import { tirelessRest } from "./ranger.js";
 import { sorcerousRestoration, fontOnLongRest, lunarOnLongRest } from "./sorcerer.js";
 import { resilienceOnRest, restWaitOnLongRest } from "./warlock.js";
-import { surgesOnRest, rollPortent, scrollsOnLongRest } from "./wizard.js";
+import { surgesOnRest, portentOnLongRest, scrollsOnLongRest } from "./wizard.js";
 import { infusionsOnLongRest, elixirsOnLongRest, tinkerItemsOnLongRest } from "./artificer.js";
 import { plansOnLongRest } from "./replicate.js";
 import { endTimedBoons, magicItemsOnLongRest } from "./magic-items.js";
@@ -66,8 +66,8 @@ export function shortRestNote(r){
    when ticked). What came of it, for the log (longRestNote) and the
    card: {healed: hit points the rest gave, recovered: hit dice,
    exhaustion: the new level or null, conditionsEnded: names,
-   items: {recharged, ended}, omen, inspired, foretold: Portent's dice or
-   a falsy value, elixirs, tinkered, scrolls: Master Scrivener's scroll
+   items: {recharged, ended}, omen, inspired, foretold: true for a
+   diviner (new Portent dice to roll), elixirs, tinkered, scrolls: Master Scrivener's scroll
    gone unread}. */
 export function longRest(c, opts){
   var endConditions = (opts && opts.endConditions) || [];
@@ -111,7 +111,7 @@ export function longRest(c, opts){
   delete c.overchannels;
   delete c.arcaneWard;
   delete c.stoneGone;
-  out.foretold = rollPortent(c);
+  out.foretold = portentOnLongRest(c);
   resilienceOnRest(c);
   restWaitOnLongRest(c);
   fontOnLongRest(c);
@@ -134,7 +134,7 @@ export function longRestNote(r){
     (r.items.ended.length ? " Ended: " + r.items.ended.join(", ") + "." : "") +
     (r.omen ? " Cosmic Omen: " + r.omen + "." : "") +
     (r.inspired ? " Resourceful: you have Heroic Inspiration." : "") +
-    (r.foretold ? " Portent: " + r.foretold.join(", ") + "." : "") +
+    (r.foretold ? " Portent: roll your new dice on Vitals." : "") +
     (r.exhaustion!==null ? " Exhaustion down to level " + r.exhaustion + " (with food and drink)." : "") +
     (r.conditionsEnded.length ? " Conditions ended: " + r.conditionsEnded.join(", ") + "." : "");
 }

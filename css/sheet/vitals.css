@@ -429,13 +429,9 @@
   .rage-badge::before{animation:none;}
 }
 
-/* Hit dice: the total, then a button per die size that spends and rolls that
-   size (spent sizes dimmed), a hint, and the rest buttons below a thin line. */
-.hd-head{display:flex;align-items:baseline;justify-content:space-between;gap:12px;margin:0 0 10px;}
-.hd-title{font-size:14px;font-weight:600;}
-.hd-total{font-size:13px;color:var(--text-on-parch-dim);}
-.hd-total b{font-size:22px;color:var(--text-on-parch);font-family:var(--serif-num);}
-.hd-total.spent b{color:var(--text-on-parch-dim);}
+/* Hit dice: a button per die size that spends and rolls that size, with
+   its own count (spent sizes dimmed), a hint, and the rest buttons below a
+   thin line. */
 .hd-tiles{display:flex;flex-wrap:wrap;gap:8px;}
 .hd-tile{
   flex:1 1 96px;max-width:180px;display:flex;align-items:baseline;justify-content:space-between;gap:8px;
@@ -455,8 +451,6 @@
 .hd-hint + .rest-row{border-top:1px solid var(--rule);padding-top:14px;margin-top:14px;}
 /* On a phone the tiles shrink to their content and the spacing tightens. */
 @media (max-width:600px){
-  .hd-head{margin:0 0 6px;}
-  .hd-total b{font-size:19px;}
   .hd-tiles{gap:6px;}
   .hd-tile{flex:0 1 auto;min-width:84px;gap:10px;padding:6px 10px;}
   .hd-die{font-size:13px;}
@@ -667,3 +661,23 @@
   border:1px solid color-mix(in srgb, var(--brass) 60%, transparent);background:color-mix(in srgb, var(--brass) 14%, transparent);color:var(--text-on-parch);}
 .ws-known-chip span:last-child{color:var(--text-on-parch-dim);}
 .ws-known-chip:hover{border-color:var(--brass);}
+
+/* Portent (a diviner): the row's button with the dice, and the Portent
+   window's dice, each a tap to mark it used. */
+.portent-open{display:inline-flex;align-items:center;gap:8px;color:var(--text-on-parch);border-color:var(--rule);}
+.portent-chip{min-width:26px;padding:1px 6px;border-radius:6px;text-align:center;font-family:var(--serif-num);font-weight:700;font-size:13px;
+  background:color-mix(in srgb, var(--brass) 22%, transparent);border:1px solid color-mix(in srgb, var(--brass) 60%, transparent);}
+.portent-chip.used{opacity:.45;text-decoration:line-through;background:none;}
+.portent-lead{font-size:13px;line-height:1.5;color:var(--text-on-parch-dim);margin:0 0 14px;}
+.portent-dice{display:flex;flex-wrap:wrap;justify-content:center;gap:14px;margin:0 0 18px;}
+.portent-die{display:flex;flex-direction:column;align-items:center;gap:6px;padding:10px 14px 8px;border-radius:12px;cursor:pointer;font:inherit;
+  border:1px solid var(--rule);background:rgba(0,0,0,.15);color:var(--text-on-parch);transition:border-color .15s ease, opacity .15s ease;}
+.portent-die:hover{border-color:var(--brass);}
+.portent-die .dice-token{width:64px;height:64px;cursor:inherit;}
+.portent-die .dice-token:hover{transform:none;}
+.portent-die .dice-token svg .die-text{font-size:28px;}
+.portent-die-state{font-size:11.5px;font-weight:600;letter-spacing:.04em;text-transform:uppercase;color:var(--brass-bright);}
+.portent-die.used{opacity:.5;}
+.portent-die.used .dice-token svg .die-text{text-decoration:line-through;}
+.portent-die.used .portent-die-state{color:var(--text-on-parch-dim);}
+.portent-dice ~ .info-list + .info-modal-subhead{margin-top:18px;}

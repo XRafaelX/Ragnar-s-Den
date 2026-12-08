@@ -1,5 +1,5 @@
 import { save } from "../../core/state.js";
-import { WILDS_OPTIONS, POWER_OPTIONS, wildsChoiceDue, lifeGivingDice, branchesDc, longTravelReady, hasRageOfGods, divineFormOn, revivificationHp, spendRage, ragesLeft, persistentRageReady, usePersistentRage, useTides, spendResource, clamp, mod, fmtMod, totalLevel, hitDicePools, barbarianClassEntry, barbarianRageMax, barbarianRageDamage, computeArmorClass, computeInitiative, initiativeRollMode, characterResources, resourceIsNumber, maxHp, fullMaxHp, hpBonuses, computeSpeed, usesVariant, heavyArmorMasterActive, heavyArmorMasterAmount, hasFeat, endEffect, hpMaxHalved, resistsAllDamage, raceWards, exhaustionLevel, wieldsMeleeWeaponOrShield, regainOnInitiative, soulTrinkets, startRage, endRage, canFrenzy, ragePerks, spiritShield, wildSurgeNow, wildSurgeDc, rollWildSurge, chooseWildSurge, classLevelOf, parseDiceNotation, beastFormDue, chooseBeastForm, BEAST_FORMS, callTheHuntMax, elementalCleaver, setElementalCleaver, CLEAVER_TYPES, stormAura, stormSoulResistances, effectResistances, featureResistances, ordinal, protectiveSpirit, spellSlotsLeft, spendSpellSlot, drakeResistance, saintResistance, resourceLeft, spendChannel, effectOn, hpAfterDamage, hpDragChange, hpChangeLimits, attacksPerAction, bonusActionAttacks, uncannyMetabolism, useUncannyMetabolism, perfectFocusGain, usePerfectFocus, takeDamage, healHp, spendHitDieToHeal, shortRest, shortRestNote, longRest, longRestNote, concentrationSaveRoll, endConcentration, concentrationLabel } from "../../core/helpers.js";
+import { WILDS_OPTIONS, POWER_OPTIONS, wildsChoiceDue, lifeGivingDice, branchesDc, longTravelReady, hasRageOfGods, divineFormOn, revivificationHp, spendRage, ragesLeft, persistentRageReady, usePersistentRage, useTides, spendResource, clamp, mod, fmtMod, hitDicePools, barbarianClassEntry, barbarianRageMax, barbarianRageDamage, computeArmorClass, computeInitiative, initiativeRollMode, characterResources, resourceIsNumber, maxHp, fullMaxHp, hpBonuses, computeSpeed, usesVariant, heavyArmorMasterActive, heavyArmorMasterAmount, hasFeat, endEffect, hpMaxHalved, resistsAllDamage, raceWards, exhaustionLevel, wieldsMeleeWeaponOrShield, regainOnInitiative, soulTrinkets, startRage, endRage, canFrenzy, ragePerks, spiritShield, wildSurgeNow, wildSurgeDc, rollWildSurge, chooseWildSurge, classLevelOf, parseDiceNotation, beastFormDue, chooseBeastForm, BEAST_FORMS, callTheHuntMax, elementalCleaver, setElementalCleaver, CLEAVER_TYPES, stormAura, stormSoulResistances, effectResistances, featureResistances, ordinal, protectiveSpirit, spellSlotsLeft, spendSpellSlot, drakeResistance, saintResistance, resourceLeft, spendChannel, effectOn, hpAfterDamage, hpDragChange, hpChangeLimits, attacksPerAction, bonusActionAttacks, uncannyMetabolism, useUncannyMetabolism, perfectFocusGain, usePerfectFocus, takeDamage, healHp, spendHitDieToHeal, shortRest, shortRestNote, longRest, longRestNote, concentrationSaveRoll, endConcentration, concentrationLabel } from "../../core/helpers.js";
 import { rollConcentrationSave } from "./sheet-rolls.js";
 import { makeCard, renderAll } from "../sheet.js";
 import { makeStatArrowSvg, makeInfoSvg, makeFlameSvg, makeDiceSvg } from "../../ui/svg-icons.js";
@@ -729,7 +729,6 @@ function renderSpeedBox(c){
 /* ---- Hit dice & rest ---- */
 function renderRestCard(c){
   var restCard = makeCard("Hit dice & rest");
-  var hd = totalLevel(c);
   // Hit dice are counted per size (a multiclass character has a mix, e.g.
   // 3d12 + 2d6). One tile each, and the tile is the button: the player picks
   // which size to spend, and a single class has one tile.
@@ -741,13 +740,6 @@ function renderRestCard(c){
     if(!h) return;
     logRoll("Hit die (d"+h.die+fmtMod(h.conMod)+")", h.roll+" "+fmtMod(h.conMod)+(h.vessel ? " +"+h.vessel+" (Sanctuary Vessel)" : "")+" = "+h.healed+" HP healed"+(h.durable ? " (Durable minimum)" : ""));
     save(); renderAll();
-  }
-  // The total only when there are several sizes: with one, its tile says the same.
-  if(pools.length > 1){
-    var hdHead = document.createElement("div");
-    hdHead.className = "hd-head";
-    hdHead.innerHTML = "<span class='hd-title'>Hit dice left</span><span class='hd-total"+(hdRemaining===0 ? " spent" : "")+"'><b>"+hdRemaining+"</b> / "+hd+"</span>";
-    restCard.appendChild(hdHead);
   }
   var hdTiles = document.createElement("div");
   hdTiles.className = "hd-tiles";
@@ -1336,6 +1328,8 @@ function resourceRowEl(c, r){
     count.innerHTML = "<b>"+remaining+"</b> / "+r.max;
     ctrl.appendChild(count);
   }
+  // (Spent with the row's own buttons: Portent's dice, marked used one by one.)
+  if(r.ownControls) return row;
 
   var stepper = document.createElement("div");
   stepper.className = "stat-stepper";

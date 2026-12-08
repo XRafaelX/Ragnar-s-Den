@@ -13,7 +13,7 @@ import { newCharacter, ensureShape } from "../js/core/character.js";
 import { state } from "../js/core/state.js";
 import { performRoll } from "../js/dice/dice.js";
 import { withFakeDom } from "./fake-dom.mjs";
-import { wizardDamageReactions } from "../js/render/panels/wizard.js"; // (also registers Portent with the dice)
+import { wizardDamageReactions, wizardResourceRow } from "../js/render/panels/wizard.js";
 import { characterCompanions, changeCompanionCount, setCompanionHp, restoreCompanions } from "../js/core/companions.js";
 
 const ABIL = { str: 8, dex: 14, con: 14, int: 18, wis: 12, cha: 10 };
@@ -72,44 +72,71 @@ test("Spell Resistance and Inured to Undeath", () => {
   assert.ok(H.featureResistances(wiz("School of Necromancy", 10)).some((r) => r.type === "necrotic"));
 });
 
-test("Portent: two dice, three from 14, each used once", () => {
+test("Portent: two dice, three from 14, rolled in the Portent window; a tap marks one used and takes it back (PHB p. 116)", () => {
   const c = wiz("School of Divination", 2);
+  assert.equal(H.portentDice(c), null, "not rolled yet");
   assert.equal(H.rollPortent(c).length, 2);
   assert.equal(H.rollPortent(wiz("School of Divination", 14)).length, 3);
-  const first = c.portent[0];
-  assert.equal(H.usePortent(c, 0), first);
-  assert.equal(c.portent.length, 1);
-  assert.equal(res(c, "Wizard:portent").used, 1);
   assert.equal(H.rollPortent(wiz("School of Evocation", 2)), null);
-});
-
-test("Portent: a die set aside for your next roll is used by it, once (PHB p. 116)", () => {
-  const c = wiz("School of Divination", 2, { portent: [17, 4] });
-  assert.equal(H.takePortent(c), null, "nothing set aside: the roll is rolled");
-  assert.equal(H.readyPortent(c, 0), 17);
-  assert.deepEqual(c.portent, [4]);
-  assert.equal(H.readyPortent(c, 0), 0, "one at a time");
-  assert.equal(res(c, "Wizard:portent").used, 0, "not spent until the roll");
-  assert.equal(H.takePortent(c), 17);
-  assert.equal(c.portentReady, undefined);
+  c.portent = [17, 4];
+  H.togglePortentUsed(c, 0);
+  assert.deepEqual(H.portentDice(c), [{ n: 17, used: true }, { n: 4, used: false }]);
+  assert.equal(res(c, "Wizard:portent").used, 1, "the row's dots follow");
+  H.togglePortentUsed(c, 1);
+  assert.equal(res(c, "Wizard:portent").used, 2);
+  H.togglePortentUsed(c, 0);
+  assert.deepEqual(c.portentUsed, [1], "taken back");
   assert.equal(res(c, "Wizard:portent").used, 1);
-  assert.equal(H.takePortent(c), null, "used once");
+  H.togglePortentUsed(c, 5);
+  assert.deepEqual(c.portentUsed, [1], "no such die");
+  assert.equal(res(c, "Wizard:portent").ownControls, true, "no use and regain arrows on its row");
 });
 
-test("Portent: a die put back returns, and a long rest loses one set aside", () => {
-  const c = wiz("Diviner", 3, { edition: "2024", portent: [9, 12] });
-  c.classes[0].edition = "2024";
-  H.readyPortent(c, 1);
-  H.cancelPortent(c);
-  assert.deepEqual(c.portent, [9, 12]);
-  assert.equal(c.portentReady, undefined);
-  H.readyPortent(c, 0);
-  H.rollPortent(c);
-  assert.equal(c.portentReady, undefined, "a long rest's new dice replace it");
-  assert.equal(c.portent.length, 2);
-  // Not a diviner any more (the subclass changed): nothing replaces the roll.
-  const e = wiz("School of Evocation", 5, { portentReady: 15 });
-  assert.equal(H.takePortent(e), null);
+test("Portent: an older save's die set aside goes back with the others, one used before keeps its use, broken values go", () => {
+  const old = ensureShape(Object.assign(newCharacter("Old"), { classes: [{ name: "Wizard", subclass: "School of Divination", level: 2 }], portent: [4], portentReady: 17 }));
+  assert.deepEqual(old.portent, [4, 17]);
+  assert.equal(old.portentReady, undefined);
+  // (A save from before kept only the dice not used: [4] with one use spent.)
+  const used = wiz("School of Divination", 2, { portent: [4] });
+  used.resourcesUsed["Wizard:portent"] = 1;
+  H.togglePortentUsed(used, 0);
+  assert.equal(res(used, "Wizard:portent").used, 2);
+  H.togglePortentUsed(used, 0);
+  assert.equal(res(used, "Wizard:portent").used, 1);
+  const broken = ensureShape(Object.assign(newCharacter("B"), { portent: [4, 30], portentUsed: [0] }));
+  assert.equal(broken.portent, undefined);
+  assert.equal(broken.portentUsed, undefined);
+  const marks = ensureShape(Object.assign(newCharacter("M"), { portent: [4, 9], portentUsed: [1, 1, 7, "x"] }));
+  assert.deepEqual(marks.portentUsed, [1]);
+});
+
+test("Portent's window: the dice are rolled the first time it opens after a long rest, then only shown, and nothing changes a d20 roll", (t) => {
+  const c = wiz("School of Divination", 2, { rollLog: [] });
+  state.characters = [c]; state.activeId = c.id;
+  const rand = Math.random;
+  try {
+    withFakeDom(t, (byId, made) => {
+      Math.random = () => 0.5;
+      wizardResourceRow(c, res(c, "Wizard:portent"));
+      made.find((el) => el.title === "After a long rest").click();
+      assert.deepEqual(c.portent, [11, 11]);
+      assert.ok(c.rollLog.some((e) => e.label === "Portent" && e.detail === "Rolled 11 and 11."));
+      t.mock.timers.tick(1000); // (they land)
+      made.filter((el) => el.className === "portent-die")[1].click();
+      assert.deepEqual(c.portentUsed, [1]);
+      Math.random = () => 0.95;
+      wizardResourceRow(c, res(c, "Wizard:portent"));
+      made.filter((el) => el.className === "btn small portent-open").pop().click();
+      assert.deepEqual(c.portent, [11, 11], "opened again: the same dice");
+      // A d20 roll is rolled as usual.
+      Math.random = () => 0;
+      performRoll(20, 1, 5, "none", "Dagger: Attack");
+      t.mock.timers.tick(5000);
+    });
+  } finally { Math.random = rand; state.characters = []; state.activeId = null; }
+  assert.equal(c.rollLog.find((e) => e.label === "Dagger: Attack").detail, "[1] +5 = 6");
+  H.longRest(c);
+  assert.equal(H.portentDice(c), null, "a long rest: new dice to roll");
 });
 
 test("Expert Divination: only spent slots lower than the one the spell used, 5th at most (PHB p. 116)", () => {
@@ -121,30 +148,6 @@ test("Expert Divination: only spent slots lower than the one the spell used, 5th
     {cast: 6, regain: [1, 2]}, {cast: 7, regain: [1, 2]}]);
   c.spellcasting.slots[1].used = 0; c.spellcasting.slots[2].used = 0;
   assert.deepEqual(H.expertDivinationChoices(c), [], "only a 6th spent: nothing to get back");
-});
-
-test("Portent: the die set aside is the next d20, advantage or not, and a 20 is a 20", (t) => {
-  const c = wiz("School of Divination", 2, { portent: [3], portentReady: 20, rollLog: [] });
-  state.characters = [c]; state.activeId = c.id;
-  withFakeDom(t, () => {
-    performRoll(20, 1, 5, "adv", "Dagger: Attack");
-    t.mock.timers.tick(5000);
-  });
-  const entry = c.rollLog.find((e) => e.label === "Dagger: Attack");
-  assert.equal(entry.detail, "[20] +5 = 25 (Portent)");
-  assert.deepEqual(entry.roll.v, [20], "one d20, no second for advantage");
-  assert.equal(entry.roll.a, undefined);
-  assert.equal(entry.roll.n, "Portent");
-  assert.equal(c.portentReady, undefined);
-  assert.equal(res(c, "Wizard:portent").used, 1);
-  // The next roll is rolled as usual, and a surge check never takes a die.
-  c.portentReady = 3;
-  withFakeDom(t, () => {
-    performRoll(20, 1, 0, "none", "Wild Magic Surge check", { fate: false });
-    t.mock.timers.tick(5000);
-  });
-  assert.equal(c.portentReady, 3, "not a d20 test: the die stays set aside");
-  state.characters = []; state.activeId = null;
 });
 
 test("Song of Defense: only while the Bladesong is on, from level 10, a slot taking 5 x its level off (Tasha's, Bladesinging)", () => {

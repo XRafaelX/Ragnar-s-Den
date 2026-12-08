@@ -387,8 +387,8 @@ test("long rest: a multiclass caster gets every slot and pact slot back", (t) =>
     longRest(byId, made, c);
     Object.keys(c.spellcasting.slots).forEach((l) => assert.equal(c.spellcasting.slots[l].used, 0, "level " + l));
     assert.equal(c.spellcasting.pact.used, 0);
-    assert.equal(c.portent.length, 2, "Portent: two d20s rolled");
-    assert.match(lastLog(c).detail, / Portent: \d+, \d+\./);
+    assert.equal(c.portent, undefined, "Portent: new dice wait to be rolled");
+    assert.match(lastLog(c).detail, / Portent: roll your new dice on Vitals\./);
     assert.equal(H.hitDicePools(c).reduce((n, p) => n + p.used, 0), 3, "half of 5 (2) come back, largest first");
   });
   matchSnapshot("long rest: multiclass caster", c);

@@ -1,10 +1,12 @@
-import { save, getActive } from "../../core/state.js";
-import { clamp, maxHp, ordinal, classLevelOf, arcaneRecoveryBudget, overchannelDice, wardUp, wardLeft, restoreWard, hasProjectedWard, projectWard, wardSlotRefill, songOfDefenseSlots, convergeFuture, transpositionBack, wizardDc, shapechangerForms, shapechangeProblem, startShapechange, oneWithTheWordReady, writeScroll, endEffect, spellSlotsLeft, spendSpellSlot, rollPortent, usePortent, readyPortent, cancelPortent, takePortent, expertDivinationChoices, grimHarvest, powerSurgeDamage, STONE_BENEFITS, stoneBenefit, consumeStone, spendResource } from "../../core/helpers.js";
+import { save } from "../../core/state.js";
+import { clamp, maxHp, ordinal, classLevelOf, arcaneRecoveryBudget, overchannelDice, wardUp, wardLeft, restoreWard, hasProjectedWard, projectWard, wardSlotRefill, songOfDefenseSlots, convergeFuture, transpositionBack, wizardDc, shapechangerForms, shapechangeProblem, startShapechange, oneWithTheWordReady, writeScroll, endEffect, spellSlotsLeft, spendSpellSlot, rollPortent, portentDice, togglePortentUsed, expertDivinationChoices, grimHarvest, powerSurgeDamage, STONE_BENEFITS, stoneBenefit, consumeStone, spendResource } from "../../core/helpers.js";
 import { renderAll } from "../sheet.js";
 import { makeDiceSvg, makeDicesSvg } from "../../ui/svg-icons.js";
 import { themedPicker } from "../../ui/themed-picker.js";
 import { showActionToast } from "../../ui/toast.js";
-import { performRoll, logRoll, setFate } from "../../dice/dice.js";
+import { performRoll, logRoll, getDieSvg } from "../../dice/dice.js";
+import { openInfoModal } from "../../ui/info-modal.js";
+import { playDiceRattle, playDiceLand } from "../../ui/sound.js";
 import { openBottomSheet } from "../../ui/bottom-sheet.js";
 import { sheetTop, lead, sheetButton } from "./paladin.js";
 import { slotRecoveryRow } from "./druid.js";
@@ -223,104 +225,114 @@ export function wizardDamageReactions(c, n){
       }};
   }));
 }
-/* Portent: the dice after a long rest. One can be set aside for your own
-   next d20 test (you choose before rolling), or used at once on another
-   creature's roll. */
+/* Portent: one button. Before the dice are rolled it says so, then it
+   shows them (a used one struck out). Either way it opens the Portent
+   window. */
 function portentRow(c){
-  var box = document.createElement("div");
-  if(!c.portent){
-    var first = buttonRow();
-    first.appendChild(rowBtn("Roll your dice", "After a long rest", function(){
-      rollPortent(c);
-      logRoll("Portent", "Rolled " + c.portent.join(", ") + ".");
-      save(); renderAll();
-    }, makeDiceSvg()));
-    box.appendChild(first);
-    return box;
+  var row = buttonRow();
+  var dice = portentDice(c);
+  if(!dice){
+    row.appendChild(rowBtn("Roll your dice", "After a long rest", function(){ openPortent(c); }, makeDiceSvg()));
+    return row;
   }
-  if(c.portentReady){
-    var ready = document.createElement("div");
-    ready.className = "fx-now portent-ready";
-    ready.textContent = "Your next d20 roll will be a " + c.portentReady + ".";
-    box.appendChild(ready);
-    var back = buttonRow();
-    back.appendChild(rowBtn("Put it back", "Keep the die for later", function(){
-      cancelPortent(c);
-      save(); renderAll();
-    }));
-    box.appendChild(back);
-  }
-  if(c.portent.length){
-    var groups = {};
-    var dice = c.portent.map(function(n, i){ return {n: n, i: i}; });
-    if(!c.portentReady) groups["On your next roll"] = dice.map(function(d){ return {value: "me:" + d.i, label: "Use the " + d.n}; });
-    groups["On another creature's roll"] = dice.map(function(d){ return {value: "them:" + d.i, label: "Use the " + d.n}; });
-    box.appendChild(picker({key: "portent", groups: groups, value: "", placeholder: "Use a die (" + c.portent.join(", ") + ")...", ariaLabel: "Portent: use a die",
-      onPick: function(v){
-        var who = v.split(":")[0], i = Number(v.split(":")[1]);
-        if(who==="me"){
-          var n = readyPortent(c, i);
-          if(!n) return;
-          logRoll("Portent", "Set aside a " + n + " for your next d20 roll.");
-          showActionToast("Your next d20 roll will be a " + n + ".");
-        } else {
-          var used = usePortent(c, i);
-          if(!used) return;
-          logRoll("Portent", "Another creature's roll becomes a " + used + ".");
-          showActionToast("Portent: the roll is a " + used + ".");
-        }
-        save(); renderAll();
-      }}));
-  }
-  return box.childNodes.length ? box : null;
-}
-/* The tray's row: the dice left, a tap setting one aside for your next
-   d20 roll (another tap puts it back, a tap on another swaps them). */
-function portentStrip(){
-  var c = getActive();
-  if(!c || !c.portent || (!c.portent.length && !c.portentReady)) return null;
-  var row = document.createElement("div");
-  row.className = "tray-fate-row";
+  var b = document.createElement("button");
+  b.type = "button"; b.className = "btn small portent-open";
+  b.title = "How and when to use them";
+  b.setAttribute("aria-label", "Your Portent dice: " + dice.map(function(d){ return d.n + (d.used ? " (used)" : ""); }).join(", "));
   var lbl = document.createElement("span");
-  lbl.className = "tray-fate-label";
-  lbl.textContent = "Portent";
-  lbl.title = "Your foretelling rolls. Tap one before you roll to use it on your next attack, check or save.";
-  row.appendChild(lbl);
-  function chip(n, isReady, onTap){
-    var b = document.createElement("button");
-    b.type = "button";
-    b.className = "tray-fate-die" + (isReady ? " ready" : "");
-    b.setAttribute("aria-pressed", isReady ? "true" : "false");
-    b.innerHTML = "<b>" + n + "</b>" + (isReady ? "<small>next roll</small>" : "");
-    b.title = isReady ? "Your next d20 roll will be a " + n + ". Tap to put it back." : "Use the " + n + " on your next d20 roll";
-    b.setAttribute("aria-label", isReady ? "Portent " + n + ", set aside for your next roll. Put it back" : "Use the Portent " + n + " on your next roll");
-    b.addEventListener("click", onTap);
-    row.appendChild(b);
-  }
-  if(c.portentReady) chip(c.portentReady, true, function(){ cancelPortent(c); save(); renderAll(); });
-  c.portent.forEach(function(n){
-    chip(n, false, function(){
-      if(c.portentReady) cancelPortent(c);
-      var got = readyPortent(c, c.portent.indexOf(n));
-      if(got) logRoll("Portent", "Set aside a " + got + " for your next d20 roll.");
-      save(); renderAll();
-    });
+  lbl.textContent = "Your dice";
+  b.appendChild(lbl);
+  dice.forEach(function(d){
+    var chip = document.createElement("span");
+    chip.className = "portent-chip" + (d.used ? " used" : "");
+    chip.textContent = d.n;
+    b.appendChild(chip);
   });
+  b.addEventListener("click", function(){ openPortent(c); });
+  row.appendChild(b);
   return row;
 }
-/* The next d20 test rolled (the sheet's, the tray's, a death save) uses a
-   die set aside. */
-setFate({
-  take: function(){
-    var c = getActive(), n = c ? takePortent(c) : null;
-    if(n==null) return null;
-    save();
-    // (Drawn once the roll is under way: the row and the tray lose the die.)
-    setTimeout(renderAll, 0);
-    return {value: n, note: "Portent"};
-  },
-  strip: portentStrip
-});
+/* The Portent window: the first time after a long rest the dice are
+   rolled here (they tumble and land), later it shows them. A tap on a die
+   marks it used, another tap takes that back. Then how and when to use
+   them: nothing applies them to a roll, the player says so at the table. */
+function openPortent(c){
+  var fresh = !portentDice(c);
+  if(fresh){
+    if(!rollPortent(c)) return;
+    logRoll("Portent", "Rolled " + c.portent.join(" and ") + ".");
+    save(); renderAll();
+  }
+  var reduced = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  openInfoModal("Portent", function(body){
+    var top = document.createElement("p");
+    top.className = "portent-lead";
+    top.textContent = "Your foretelling rolls until your next long rest. Tap a die once you've used it.";
+    body.appendChild(top);
+    var tray = document.createElement("div");
+    tray.className = "portent-dice";
+    body.appendChild(tray);
+    var rolling = fresh && !reduced;
+    function draw(){
+      tray.innerHTML = "";
+      portentDice(c).forEach(function(d, i){
+        var b = document.createElement("button");
+        b.type = "button";
+        b.className = "portent-die" + (d.used ? " used" : "");
+        b.setAttribute("aria-pressed", d.used ? "true" : "false");
+        b.setAttribute("aria-label", "Portent " + d.n + (d.used ? ", used. Tap if you haven't used it" : ". Tap once you've used it"));
+        var tok = document.createElement("span");
+        tok.className = "dice-token" + (rolling ? " rolling" : "") + (d.n===20 && !d.used ? " nat-20" : "");
+        tok.innerHTML = getDieSvg(20, rolling ? 1 + Math.floor(Math.random() * 20) : d.n);
+        b.appendChild(tok);
+        var state = document.createElement("span");
+        state.className = "portent-die-state";
+        state.textContent = d.used ? "Used" : "Ready";
+        b.appendChild(state);
+        b.addEventListener("click", function(){
+          if(rolling) return;
+          togglePortentUsed(c, i);
+          save(); renderAll(); draw();
+        });
+        tray.appendChild(b);
+      });
+    }
+    draw();
+    if(rolling){
+      playDiceRattle();
+      var flicker = setInterval(function(){
+        tray.querySelectorAll(".dice-token.rolling").forEach(function(tok){ tok.innerHTML = getDieSvg(20, 1 + Math.floor(Math.random() * 20)); });
+      }, 90);
+      setTimeout(function(){
+        clearInterval(flicker);
+        rolling = false;
+        draw();
+        tray.querySelectorAll(".dice-token").forEach(function(tok){ tok.classList.add("settled"); });
+        playDiceLand(Math.max.apply(null, c.portent) / 20);
+      }, 700);
+    }
+    function section(title, lines){
+      var h = document.createElement("h4");
+      h.className = "info-modal-subhead";
+      h.textContent = title;
+      body.appendChild(h);
+      var ul = document.createElement("ul");
+      ul.className = "info-list";
+      lines.forEach(function(t){ var li = document.createElement("li"); li.textContent = t; ul.appendChild(li); });
+      body.appendChild(ul);
+    }
+    section("How to use them", [
+      "When you or a creature you can see is about to make an attack roll, a saving throw or an ability check, you can swap in one of your dice. Friend or foe.",
+      "Say so before the roll. The number on your die becomes the d20, and the roller adds their bonuses as usual.",
+      "Once a turn, and each die only once.",
+      "The dice you don't use are lost at your next long rest, and you roll new ones."
+    ]);
+    section("When to use them", [
+      "A high die: an ally's important saving throw, or your own attack or check that has to work.",
+      "A low die: an enemy's saving throw against your spell, or an enemy's attack on you or a friend."
+    ]);
+  });
+}
 /* Cast with a level N slot: get back a spent slot of a lower level (5th at most). */
 function expertDivinationPicker(c){
   var choices = expertDivinationChoices(c);

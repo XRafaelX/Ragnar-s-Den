@@ -6938,7 +6938,7 @@
   "rollLog": [
    {
     "label": "Long rest taken",
-    "detail": "HP and spell slots restored. 2 hit dice recovered. Portent: 12, 6."
+    "detail": "HP and spell slots restored. 2 hit dice recovered. Portent: roll your new dice on Vitals."
    }
   ],
   "raceSpeedChecked": true,
@@ -6952,10 +6952,6 @@
   "hitDiceSpent": {
    "6": 3
   },
-  "portent": [
-   12,
-   6
-  ],
   "story": {
    "traits": [
     "",

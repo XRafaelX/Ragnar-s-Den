@@ -28,7 +28,9 @@
      none left gives one back (Relentless, Tireless Spirit), or
      initiativeAmount of them (Perfect Self: 4 ki).
    heal(lv, m): a Heal button on its row that spends a use and restores
-     that many hit points (Wholeness of Body). */
+     that many hit points (Wholeness of Body).
+   ownControls: its row's own buttons spend it (Portent's dice, marked
+     used one by one), so the row has no use / regain arrows. */
 
 function atLeastOne(n){ return Math.max(1, n); }
 function always(value){ return function(){ return value; }; }
@@ -854,8 +856,8 @@ export var SUBCLASS_RESOURCES = {
     ],
     "School of Divination": [
       {id:"portent", name:"Portent Dice", level:2,
-        max:function(lv){ return lv>=14 ? 3 : 2; }, reset:always("long"),
-        hint:"Rolled after each long rest. Before a roll, use one in place of an attack roll, save or check by you or a creature you can see. Once per turn."},
+        max:function(lv){ return lv>=14 ? 3 : 2; }, reset:always("long"), ownControls:true,
+        hint:"After each long rest, roll your foretelling dice here. Before a roll you can see, swap one in for the d20. Once per turn."},
       {id:"expert_divination", name:"Expert Divination", level:6, max:always(Infinity), reset:always("long"),
         hint:"When you cast a divination spell of 2nd level or higher with a slot: get back a spent slot of a lower level, 5th at most."},
       {id:"third_eye", name:"The Third Eye", level:10, max:always(1), reset:always("short"),
@@ -876,8 +878,8 @@ export var SUBCLASS_RESOURCES = {
     ],
     "Diviner": [
       {id:"portent", name:"Portent Dice", level:3,
-        max:function(lv){ return lv>=14 ? 3 : 2; }, reset:always("long"),
-        hint:"Rolled after each long rest. Before a roll, use one in place of a d20 test by you or a creature you can see. Once per turn."},
+        max:function(lv){ return lv>=14 ? 3 : 2; }, reset:always("long"), ownControls:true,
+        hint:"After each long rest, roll your foretelling dice here. Before a d20 test you can see, swap one in for the d20. Once per turn."},
       {id:"expert_divination", name:"Expert Divination", level:6, max:always(Infinity), reset:always("long"),
         hint:"When you cast a divination spell with a level 2+ slot: get back a spent slot of a lower level, level 5 at most."},
       {id:"third_eye", name:"The Third Eye", level:10, max:always(1), reset:always("short"),

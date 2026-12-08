@@ -67,46 +67,48 @@ export function wardSlotRefill(c){
 export function portentCount(c){
   return school(c, "School of Divination") >= 14 ? 3 : 2;
 }
-/* A long rest's new foretelling rolls (the old ones are lost, a die set
-   aside for the next roll too). */
+/* The foretelling rolls are made in the Portent window (Vitals), the
+   first time it opens after a long rest. c.portent holds them in the
+   order rolled, c.portentUsed the places of the ones used (the player
+   taps a die once it's used). Nothing applies them to a roll: the
+   window says how and when. */
 export function rollPortent(c){
   if(!school(c, "School of Divination")) return null;
-  delete c.portentReady;
   c.portent = [];
   for(var i = 0; i < portentCount(c); i++) c.portent.push(Math.floor(Math.random() * 20) + 1);
+  delete c.portentUsed;
+  syncPortentUses(c);
   return c.portent;
 }
-/* Another creature's roll: the die is used straight away. */
-export function usePortent(c, index){
-  if(!c.portent || c.portent[index]==null) return 0;
-  var n = c.portent.splice(index, 1)[0];
-  spendResource(c, "Wizard:portent", 1);
-  return n;
+/* A long rest: the unused rolls are lost, new ones wait to be rolled.
+   True for a diviner (the rest's note says so). */
+export function portentOnLongRest(c){
+  delete c.portent;
+  delete c.portentUsed;
+  delete c.portentReady; // (a die set aside, from before the window)
+  return !!school(c, "School of Divination");
 }
-/* Your own roll: you choose before rolling, so the die waits in
-   c.portentReady and the next d20 test you roll uses it (takePortent).
-   One at a time (only once per turn anyway). The number, or 0. */
-export function readyPortent(c, index){
-  if(c.portentReady || !c.portent || c.portent[index]==null) return 0;
-  c.portentReady = c.portent.splice(index, 1)[0];
-  return c.portentReady;
+/* The dice as shown: [{n, used}], or null before they're rolled. */
+export function portentDice(c){
+  if(!Array.isArray(c.portent)) return null;
+  var used = c.portentUsed || [];
+  return c.portent.map(function(n, i){ return {n: n, used: used.indexOf(i)!==-1}; });
 }
-/* Changed your mind: the die goes back with the others. */
-export function cancelPortent(c){
-  if(!c.portentReady) return;
-  if(!c.portent) c.portent = [];
-  c.portent.push(c.portentReady);
-  delete c.portentReady;
+/* Tap a die: used, or not used after all. The row's dots follow. */
+export function togglePortentUsed(c, index){
+  if(!Array.isArray(c.portent) || c.portent[index]==null) return;
+  var used = (c.portentUsed || []).slice(), at = used.indexOf(index);
+  if(at!==-1) used.splice(at, 1); else used.push(index);
+  if(used.length) c.portentUsed = used; else delete c.portentUsed;
+  syncPortentUses(c);
 }
-/* The roll is being made: the die set aside replaces its d20, and the use
-   is spent. The number, or null when none is waiting. */
-export function takePortent(c){
-  var n = c && c.portentReady;
-  if(!n) return null;
-  delete c.portentReady;
-  if(!school(c, "School of Divination")) return null;
-  spendResource(c, "Wizard:portent", 1);
-  return n;
+/* The uses spent: the dice used, plus any a save from before this
+   window took off the list. */
+function syncPortentUses(c){
+  var key = "Wizard:portent", left = (c.portent || []).length - (c.portentUsed || []).length;
+  var spent = Math.max(0, portentCount(c) - left);
+  if(!c.resourcesUsed) c.resourcesUsed = {};
+  if(spent) c.resourcesUsed[key] = spent; else delete c.resourcesUsed[key];
 }
 /* Expert Divination: a divination spell cast with a level 2+ slot gives
    back one spent slot of a lower level, level 5 at most. For each slot

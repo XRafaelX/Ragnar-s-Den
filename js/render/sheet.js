@@ -12,7 +12,7 @@ import { renderJournalPanel } from "./panels/journal.js";
 import { renderCompanionsPanel } from "./panels/companions.js";
 import { characterCompanions, unseenCompanions, markCompanionsSeen, newCompanionsText } from "../core/companions.js";
 import { showActionToast } from "../ui/toast.js";
-import { renderRollLog, renderTrayFate } from "../dice/dice.js";
+import { renderRollLog } from "../dice/dice.js";
 import { confirmDeleteCharacter, duplicateCharacter } from "../app.js";
 import { openPrintDialog } from "./print-sheet.js";
 import { makeKebabSvg, makeCheckSvg } from "../ui/svg-icons.js";
@@ -103,7 +103,6 @@ export function renderAll(){
     empty.style.display = "flex";
     sheet.style.display = "none";
     renderRollLog();
-    renderTrayFate();
     return;
   }
   if(!visibleTabs(c).some(function(t){ return t[0]===state.activeTab; })) state.activeTab = "vitals";
@@ -183,7 +182,6 @@ export function renderAll(){
   }
 
   renderRollLog();
-  renderTrayFate(); // (a Portent die set aside, on the tray)
 }
 
 
