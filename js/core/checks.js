@@ -61,13 +61,15 @@ export function abilityCheck(c, key){
   return {value: value, label: ab.label, breakdown: breakdown, roll: checkRollMode(c, key)};
 }
 /* A skill check: its ability, then proficiency (doubled with expertise)
-   or, without proficiency, half proficiency. {value, label, breakdown, roll}. */
-export function skillCheck(c, skill, passive){
+   or, without proficiency, half proficiency. {value, label, breakdown, roll}.
+   `asEntry` stands in for the skill's {prof, expertise} (a skillNote's
+   total, as if proficient). */
+export function skillCheck(c, skill, passive, asEntry){
   // Primal Knowledge (2024): while raging, some skills can be Strength checks.
   var primal = primalStrength(c, skill, passive);
   var key = primal ? "str" : SKILL_ABILITY[skill] || "str";
   var ab = checkAbility(c, key);
-  var entry = c.skillProfs && c.skillProfs[skill] || {};
+  var entry = asEntry || c.skillProfs && c.skillProfs[skill] || {};
   // Knowledge of the Ages: proficient with the chosen skill for 10 minutes.
   if(!entry.prof && c.agesSkill===skill && effectOn(c, "knowledge_of_the_ages")) entry = {prof: true, expertise: false};
   // Wild Shape: you gain the form's proficiencies, and its bonus counts if it's higher.
@@ -240,6 +242,25 @@ function alwaysAdvantage(c, on, key){
    (Supreme Sneak's Stealth when you move no more than half your speed). */
 export function situationalSkillAdvantages(c){
   return advantagesFor(c).filter(function(a){ return a.when && a.on==="skill"; }).map(function(a){ return {name: a.name, when: a.when, skills: a.skills || []}; });
+}
+/* Notes for skill checks in a situation from class features (Draconic
+   Lore: History about dragons): [{name, skills, text}]. With `proficiency:
+   "double"`, those checks add the proficiency bonus, doubled when the
+   character is already proficient, and the note gives the total. */
+export function skillNotes(c){
+  var out = [];
+  (c.classes||[]).forEach(function(cl){
+    classFeatureList(cl).forEach(function(f){
+      var n = f.skillNote;
+      if(!n || out.some(function(x){ return x.name===f.name; })) return;
+      var text = n.skills.map(function(s){
+        var own = (c.skillProfs && c.skillProfs[s]) || {};
+        return s + " is " + fmtMod(skillCheck(c, s, false, {prof: true, expertise: !!own.prof}).value);
+      }).join(" and ") + " on checks " + n.when + ".";
+      out.push({name: f.name, skills: n.skills, text: text});
+    });
+  });
+  return out;
 }
 /* Reminders for saves from class features (Evasion on DEX saves):
    [{name, abilities, text}]. */

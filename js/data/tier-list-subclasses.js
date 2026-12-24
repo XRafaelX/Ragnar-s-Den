@@ -82,6 +82,7 @@ export var SUBCLASS_TIERS = {
     "Circle of Spores": r("CCCC", "Halo of Spores and temporary HP, but a melee druid struggles."),
     "Circle of the Shepherd": r("ASSS", "Spirit Totem helps from 2, and Mighty Summoner at 6 makes its summoned creatures much stronger. The best summoner."),
     "Circle of the Blighted": r("BBBB", "Necrotic damage on spells and darker Wild Shapes from 2, and a sapling ally from 6."),
+    "Circle of Dragons": r("SAAB", "A dragon form with temporary HP equal to your HP maximum from 2. No spells in it until 10, when it also flies."),
     "Circle of the Land (2024)": r("AAAA", "Land's Aid heals and harms with one Wild Shape use, plus extra spells by land."),
     "Circle of the Moon (2024)": r("AAAA", "Forms use your own HP plus temporary HP. Not as dominant early as the 2014 version, but strong at every level."),
     "Circle of the Sea": r("BBBB", "Wrath of the Sea deals cold damage and pushes foes, but it starts slowly and most of it comes online at 6."),
@@ -326,6 +327,7 @@ export var SUBCLASS_ROLES = {
     "Circle of Spores": "22100",
     "Circle of the Shepherd": "20131",
     "Circle of the Blighted": "21201",
+    "Circle of Dragons": "23001",
     "Circle of the Land (2024)": "21121",
     "Circle of the Moon (2024)": "22001",
     "Circle of the Sea": "21211",
@@ -499,6 +501,7 @@ export var SUBCLASS_SHINES = {
   },
   "Druid": {
     "Circle of the Moon": "Shines when you have seen many beasts. Wild Shape only takes the form of beasts you have seen.",
+    "Circle of Dragons": "Shines in campaigns with many short rests, which bring Wild Shape back for another full set of temporary HP.",
     "Circle of the Shepherd": "Shines at tables happy to run many summoned creatures. They slow combat down.",
     "Circle of Spores": "Shines against crowds of beasts and humanoids it can raise as zombies."
   },

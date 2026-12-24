@@ -326,3 +326,57 @@ test("the Spells tab's note while transformed", () => {
   assert.equal(H.hasPrimalStrike(old), true);
   assert.equal(H.hasPrimalStrike(druid("Circle of the Moon", 5)), false);
 });
+
+/* Circle of Dragons (The Griffon's Saddlebag Book 2, pp. 214 and 215),
+   Phase 1 (2026-12-24): the circle's features, Draconic, the dragon lore
+   note on the Skills card and the breath's DC. */
+import { entryGrants, applyClassPicks } from "../js/core/class-picks.js";
+
+test("Circle of Dragons: the book's features at 2, 6, 10 and 14", () => {
+  const sub = SUBCLASSES.Druid.find((s) => s.name === "Circle of Dragons");
+  const byLevel = Object.keys(sub.features).map((lv) => [Number(lv), sub.features[lv].map((f) => f.name)]);
+  assert.deepEqual(byLevel, [[2, ["Draconic Lore", "Dragon Shape"]], [6, ["Improved Dragon Shape"]], [10, ["Draconic Magic"]], [14, ["Heart of a Dragon"]]]);
+  const mine = (c) => H.classFeatureList(c.classes[0]).filter((f) => f.subclass).map((f) => f.name + "@" + f.level);
+  assert.deepEqual(mine(druid("Circle of Dragons", 5)), ["Draconic Lore@2", "Dragon Shape@2"]);
+  assert.deepEqual(mine(druid("Circle of Dragons", 14)), ["Draconic Lore@2", "Dragon Shape@2", "Improved Dragon Shape@6", "Draconic Magic@10", "Heart of a Dragon@14"]);
+  // A 2024 druid picks a circle at 3, and gets what the book gives at 2 then.
+  const late = druid("Circle of Dragons", 3);
+  late.classes[0].edition = "2024";
+  assert.deepEqual(mine(late), ["Draconic Lore@3", "Dragon Shape@3"]);
+  // The book's numbers, in its own words on the Features card.
+  const shape = sub.features[2][1].text;
+  ["13 + your DEX modifier (maximum 2)", "temporary hit points equal to your hit point maximum", "half your druid level", "1d12", "15-foot cone", "2d6", "3d6 in a 20-foot cone", "4d6 in a 25-foot cone", "5d6 in a 30-foot cone", "1 minute"]
+    .forEach((s) => assert.ok(shape.includes(s), "Dragon Shape says " + s));
+  assert.match(sub.features[6][0].text, /14 \+ your DEX.*darkvision out to 60 feet.*30 feet instead.*2d6.*one attack with your bite and one with your claws.*magical/);
+  assert.match(sub.features[10][0].text, /3rd level or lower.*material components.*15 \+ your DEX.*resistance.*flying speed of 30 feet/);
+  assert.match(sub.features[14][0].text, /long rest.*16 \+ your DEX.*40 feet.*three attacks.*Large.*10 feet/);
+});
+
+test("Draconic Lore: Draconic, and History about dragons with the proficiency bonus, doubled if proficient", () => {
+  const c = druid("Circle of Dragons", 2);
+  const grant = entryGrants(c.classes[0]).find((g) => g.feature === "Draconic Lore");
+  assert.deepEqual(grant.def, { languages: ["Draconic"] });
+  applyClassPicks(c, c.classes[0], grant, []);
+  assert.ok(c.languages.includes("Draconic"));
+  // INT 10 (+0), proficiency +2 at level 2: +2, or +4 when proficient in History.
+  c.skillProfs.History = { prof: false, expertise: false };
+  assert.deepEqual(H.skillNotes(c), [{ name: "Draconic Lore", skills: ["History"], text: "History is +2 on checks about dragons and their history or lore." }]);
+  assert.equal(H.skillCheck(c, "History").value, 0, "only those checks: the skill itself is unchanged");
+  c.skillProfs.History = { prof: true, expertise: false };
+  assert.match(H.skillNotes(c)[0].text, /History is \+4 /);
+  assert.equal(H.skillCheck(c, "History").value, 2);
+  // Expertise already doubles it: the same total.
+  c.skillProfs.History = { prof: true, expertise: true };
+  assert.match(H.skillNotes(c)[0].text, /History is \+4 /);
+  // Proficiency +5 at 14: +10 when proficient.
+  const old = druid("Circle of Dragons", 14, { skillProfs: { History: { prof: true, expertise: false } } });
+  assert.match(H.skillNotes(old)[0].text, /History is \+10 /);
+  assert.deepEqual(H.skillNotes(druid("Circle of the Moon", 14)), []);
+});
+
+test("Dragon Shape: the breath's DEX save uses the spell save DC", () => {
+  // 8 + proficiency 2 + WIS 4 at level 2, then 8 + 5 + 4 at 14.
+  assert.equal(feature(druid("Circle of Dragons", 2), "Dragon Shape").dcs[0].chip, "DEX DC 14");
+  assert.equal(feature(druid("Circle of Dragons", 14), "Dragon Shape").dcs[0].chip, "DEX DC 17");
+  assert.equal(H.druidDc(druid("Circle of Dragons", 14)), 17);
+});

@@ -15,7 +15,7 @@ import { MONSTER_GROUPS, MONSTER_DATA } from "../js/data/monsters.js";
 
 const CLASSES = Object.keys(CLASS_PROGRESSION);
 const ABILITIES = ["str", "dex", "con", "int", "wis", "cha"];
-const FEATURE_KEYS = new Set(["name", "text", "remind", "replaces", "saveDc", "rollButton", "skillBonus", "skillDouble", "resist", "saveNote", "sense", "chip", "immune", "conditionImmune", "attuneLimit", "speed", "speedWhen", "initiative", "acHeavyArmor", "grants",
+const FEATURE_KEYS = new Set(["name", "text", "remind", "replaces", "saveDc", "rollButton", "skillBonus", "skillDouble", "resist", "saveNote", "skillNote", "sense", "chip", "immune", "conditionImmune", "attuneLimit", "speed", "speedWhen", "initiative", "acHeavyArmor", "grants",
   "magicWeaponAbility", "chosenWeaponAbility", "abilityBonus", "abilityMax", "saveBonus", "spells", "spellKind", "spellChoice", "speeds", "darkvision", "extraSpellList", "halfProficiency", "styleChoice", "profs", "advantage",
   "spellLabel", "spellTip", "spellAbility"]);
 const LONG_DASH = /[–—]/;
@@ -38,6 +38,7 @@ function checkFeature(f, where){
   if(f.attuneLimit != null) assert.equal(f.attuneLimit, { four: 4, five: 5, six: 6 }[(/attune to up to (\w+) magic items/.exec(f.text) || [])[1]], where + " " + f.name + ": attuneLimit matches its text");
   if(f.initiative != null) assert.ok([...ABILITIES, "pb"].includes(f.initiative), where + " " + f.name + ": initiative");
   if(f.saveBonus != null) assert.ok(ABILITIES.includes(f.saveBonus), where + " " + f.name + ": saveBonus");
+  if(f.skillNote != null) assert.ok(f.skillNote.skills.length && f.skillNote.skills.every((s) => SKILLS.some((x) => x[0] === s)) && /^about /.test(f.skillNote.when) && f.skillNote.proficiency === "double", where + " " + f.name + ": skillNote");
   [].concat(f.saveDc || []).forEach((d) => assert.ok(ABILITIES.includes(d.ability) && (d.save === "" || ABILITIES.includes(d.save)) && /\bDC\b|saving throw|save/i.test(f.text), where + " " + f.name + ": saveDc"));
   // (One or a list: Remarkable Athlete's initiative and Athletics.)
   for(const adv of [].concat(f.advantage || [])){

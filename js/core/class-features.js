@@ -187,6 +187,10 @@ export function classSpellAbility(cl){
                    you immune to (Purity of Body), shown with the race's
      saveNote      {abilities, text}: a reminder for those saves on the saves
                    card (Evasion on DEX saves)
+     skillNote     {skills, when, proficiency: "double"}: a note on the Skills
+                   card for those checks in a situation, with the total worked
+                   out: the proficiency bonus added, doubled when already
+                   proficient (Draconic Lore: History about dragons)
      sense         a sense the feature gives, listed with darkvision
                    ("Blindsense 10 ft")
      resist        damage types the feature gives resistance to, always on
@@ -201,7 +205,7 @@ export function classSpellAbility(cl){
                    (Intimidating Presence: {save:"wis", ability:"cha"};
                    save "" when its effects ask for different saves),
                    shown as a chip on its Features card (featureDcs) */
-var FEATURE_FLAGS = ["advantage", "speed", "walkSpeed", "speedWhen", "halfProficiency", "initiative", "acHeavyArmor", "grants", "magicWeaponAbility", "chosenWeaponAbility", "abilityBonus", "abilityMax", "saveBonus", "saveBonusOff", "spells", "spellKind", "spellLabel", "spellTip", "spellAbility", "spellChoice", "speeds", "darkvision", "extraSpellList", "styleChoice", "attuneLimit", "saveDc", "rollButton", "skillBonus", "skillDouble", "resist", "saveNote", "sense", "chip", "immune", "conditionImmune", "remind"];
+var FEATURE_FLAGS = ["advantage", "speed", "walkSpeed", "speedWhen", "halfProficiency", "initiative", "acHeavyArmor", "grants", "magicWeaponAbility", "chosenWeaponAbility", "abilityBonus", "abilityMax", "saveBonus", "saveBonusOff", "spells", "spellKind", "spellLabel", "spellTip", "spellAbility", "spellChoice", "speeds", "darkvision", "extraSpellList", "styleChoice", "attuneLimit", "saveDc", "rollButton", "skillBonus", "skillDouble", "resist", "saveNote", "skillNote", "sense", "chip", "immune", "conditionImmune", "remind"];
 
 /* ---- Optional features that replace one of the class's own ----
    Tasha's Favored Foe for a ranger's Favored Enemy, Deft Explorer for

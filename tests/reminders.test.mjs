@@ -64,7 +64,7 @@ test("a reminder never repeats what the sheet already shows", () => {
     // (The same for the 2024 War Caster, and Skulker (2024)'s blindsight and
     // Stealth: its reminder is Sniper.)
     const besides = f.name === "War Caster" || f.name === "War Caster (2024)" ? ["advantage"] : f.name === "Skulker (2024)" ? ["advantage", "sense"] : f.name === "Remarkable Athlete" ? ["advantage"] : [];
-    for(const k of ["saveNote", "advantage", "skillBonus", "sense", "rollButton"]) assert.ok(!f[k] || besides.includes(k), where + " " + f.name + ": already shown through " + k);
+    for(const k of ["saveNote", "skillNote", "advantage", "skillBonus", "sense", "rollButton"]) assert.ok(!f[k] || besides.includes(k), where + " " + f.name + ": already shown through " + k);
     // (A subclass feature against its own subclass's rows: the 2024
     // Archfey's Misty Escape has no uses, the 2014 one's does.)
     const subRows = sub && Object.values(SUBCLASS_RESOURCES).find((bySub) => bySub[sub]);

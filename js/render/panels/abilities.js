@@ -1,5 +1,5 @@
 import { save } from "../../core/state.js";
-import { fmtMod, mod, computeSave, passivePerception, passiveInvestigation, passiveInsight, getCharacterSenses, computeDarkvision, checkAbility, abilityCheck, skillCheck, saveRollMode, situationalSaveAdvantages, saveAutoFail, escapeHtml, situationalSkillAdvantages, saveNotes } from "../../core/helpers.js";
+import { fmtMod, mod, computeSave, passivePerception, passiveInvestigation, passiveInsight, getCharacterSenses, computeDarkvision, checkAbility, abilityCheck, skillCheck, saveRollMode, situationalSaveAdvantages, saveAutoFail, escapeHtml, situationalSkillAdvantages, saveNotes, skillNotes } from "../../core/helpers.js";
 import { ABILITIES, SKILLS } from "../../data/abilities-skills.js";
 import { makeCard, renderAll } from "../sheet.js";
 import { makeStatArrowSvg, makeAlertSvg } from "../../ui/svg-icons.js";
@@ -278,6 +278,9 @@ function renderSkillsCard(c){
   var skillSits = situationalSkillAdvantages(c);
   if(skillSits.length) skillCard.appendChild(noteList("Situational advantage (roll with advantage yourself when it applies):",
     skillSits.map(function(s){ return {name: s.name, text: s.skills.join(" and ") + " " + s.when + "."}; })));
+  // A check that adds more in a situation, with its total (Draconic Lore).
+  var skillReminders = skillNotes(c);
+  if(skillReminders.length) skillCard.appendChild(noteList("Remember:", skillReminders));
   return skillCard;
 }
 

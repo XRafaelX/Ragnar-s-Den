@@ -18,7 +18,7 @@
    Interception, Great Weapon Fighting. So do eldritch invocations
    (INVOCATIONS), a warlock's own and one from Eldritch Adept.
    Features already applied or shown elsewhere don't get one: notes on
-   the saves card (saveNote), advantage in the skills list, Active
+   the saves card (saveNote), the skills card (skillNote, advantage), Active
    effects, rows on Class resources. tests/reminders.test.mjs keeps it so. */
 import { classFeatureList } from "./class-features.js";
 import { knownOptions } from "./class-options.js";
