@@ -659,6 +659,10 @@
 .ws-uses{margin:0;}
 .ws-now{align-items:center;}
 .ws-now .res-hint{margin-top:0;color:var(--text-on-parch);}
+/* The form card (the companion card's layout, css/sheet/companions.css):
+   Turn back where a companion has its menu, and the line under the name. */
+.ws-back{flex:none;}
+.ws-form-note{margin:-4px 0 12px;font-size:12.5px;line-height:1.45;color:var(--text-on-parch);}
 .ws-known{display:flex;flex-direction:column;gap:6px;margin-top:8px;}
 .ws-known-head{font-size:12px;font-weight:600;color:var(--text-on-parch-dim);}
 .ws-known-chips{display:flex;flex-wrap:wrap;gap:6px;}

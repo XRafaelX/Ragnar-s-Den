@@ -778,6 +778,52 @@ test("the Wild Shape tab draws in every state (its wording is checked in the app
     // Polymorph (a transmuter's Shapechanger) keeps its card on Vitals.
     c.wildShape = { form: "Wolf", max: 11, normal: 30, polymorph: true };
     assert.ok(renderWildShapePanel(c) && renderVitalsPanel(c));
+    // Phase 2's form card with what's unusual: an elemental's condition
+    // immunities, a cat's flat 1 damage, Combat Wild Shape with slots,
+    // Improved Circle Forms and Lunar Form (2024 Moon 6 and 14).
+    const m10 = druid("Circle of the Moon", 10);
+    assert.ok(H.startWildShape(m10, "Air Elemental") && renderWildShapePanel(m10), "an elemental");
+    const m2 = druid("Circle of the Moon", 2);
+    assert.ok(H.startWildShape(m2, "Cat") && renderWildShapePanel(m2), "a cat, with Combat Wild Shape");
+    for(const lv of [6, 14]){
+      const m24 = druid("Circle of the Moon (2024)", lv);
+      m24.classes[0].edition = "2024";
+      H.learnForm(m24, "Wolf");
+      assert.ok(H.startWildShape(m24, "Wolf") && renderWildShapePanel(m24), "a 2024 Moon druid " + lv);
+    }
+  });
+});
+
+/* The form card's HP arrows (Phase 2, 2026-12-24) take damage and heal
+   through the same steps as the Vitals HP box (render/panels/hp-change.js):
+   the form takes it, at 0 you turn back, a 2024 form's temporary hit
+   points go first. */
+test("the form card's hit points work as on Vitals", (t) => {
+  withFakeDom(t, (byId, made) => {
+    const button = (title) => made.findLast((e) => e.title === title);
+    const tap = (c, title) => { renderWildShapePanel(c); button(title).click(); };
+    const c = druid("Circle of the Moon", 2);
+    c.hp.current = 14;
+    H.startWildShape(c, "Wolf");
+    tap(c, "Take 1 damage");
+    assert.equal(c.hp.current, 10, "the wolf takes it");
+    tap(c, "Heal 1 HP");
+    assert.equal(c.hp.current, 11);
+    c.hp.current = 4;
+    tap(c, "Restore to full HP");
+    assert.equal(c.hp.current, 11, "Full: the wolf's 11");
+    c.hp.current = 1;
+    tap(c, "Take 1 damage");
+    assert.equal(c.wildShape, undefined, "at 0 the druid turns back");
+    assert.equal(c.hp.current, 14, "with their own hit points, nothing carried over");
+
+    const d = druid("Circle of the Moon (2024)", 3);
+    d.classes[0].edition = "2024";
+    H.learnForm(d, "Wolf");
+    H.startWildShape(d, "Wolf");
+    assert.equal(d.hp.temp, 9, "three times the druid level");
+    tap(d, "Take 1 damage");
+    assert.deepEqual([d.hp.current, d.hp.temp], [24, 8], "the temporary hit points first");
   });
 });
 

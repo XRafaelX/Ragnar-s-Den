@@ -1,27 +1,31 @@
 /* ---------------- The Wild Shape tab ----------------
-   A druid's beast forms in one place (2026-12-24): the form you're in (its
-   card: attacks, Combat Wild Shape, the stat block and the way back), then
-   the Forms card with the uses left, a 2024 druid's Known forms and the
-   picker. Vitals keeps the uses (Wild Resurgence, Land's Aid and Wild
-   Companion on their row) and a short line while in a form. Polymorph (a
-   transmuter's Shapechanger) keeps its card on Vitals, drawn from here. */
+   A druid's beast forms in one place (2026-12-24): the form you're in, on
+   a card laid out like a companion's (Companions tab), then the Forms card
+   with the uses left, a 2024 druid's Known forms and the picker. Vitals
+   keeps the uses (Wild Resurgence, Land's Aid and Wild Companion on their
+   row) and a short line while in a form. Polymorph (a transmuter's
+   Shapechanger) keeps its smaller card on Vitals, drawn from here. */
 import { save } from "../../core/state.js";
-import { moonConBonus, formHitDice, clamp, fmtMod, maxHp, ordinal, plainAttackRollMode, spellSlotsLeft, spendSpellSlot, wildForm, wildShapeOptions, wildShapeCost, wildShapeProblem, wildShapeLimit, startWildShape, endWildShape, hasPrimalStrike, hasCombatWildShape, characterResources } from "../../core/helpers.js";
+import { moonConBonus, formHitDice, clamp, fmtMod, maxHp, ordinal, plainAttackRollMode, spellSlotsLeft, spendSpellSlot, wildForm, wildShapeOptions, wildShapeCost, wildShapeProblem, wildShapeLimit, startWildShape, endWildShape, hasPrimalStrike, hasCombatWildShape, characterResources, ce, computeArmorClass, computeSpeed, abilityCheck, skillCheck, wildShapeSenses } from "../../core/helpers.js";
+import { abilityScore } from "../../core/ability-scores.js";
+import { ABILITIES } from "../../data/abilities-skills.js";
 import { WILD_SHAPE_ELEMENTALS, wildShapeForm } from "../../data/wild-shapes.js";
 import { knownForms, knownFormsMax, learnForm, forgetForm, wildShapeEligible, KNOWN_FORMS_SUGGESTED } from "../../core/druid.js";
 import { makeCard, renderAll } from "../sheet.js";
-import { makeDiceSvg, makeDicesSvg } from "../../ui/svg-icons.js";
+import { makeDiceSvg, makeDicesSvg, makeStatArrowSvg } from "../../ui/svg-icons.js";
 import { openBottomSheet } from "../../ui/bottom-sheet.js";
 import { themedPicker } from "../../ui/themed-picker.js";
 import { showActionToast } from "../../ui/toast.js";
 import { performRoll, logRoll } from "../../dice/dice.js";
-import { rollAttack } from "./sheet-rolls.js";
+import { rollAttack, rollCheck } from "./sheet-rolls.js";
+import { renderStatBlock, rollButton, actEntry } from "./companions.js";
+import { damageCharacter, healCharacter } from "./hp-change.js";
 import { sheetTop, lead } from "./paladin.js";
 import { buttonRow, rollBtn } from "./druid.js";
 
 export function renderWildShapePanel(c){
   var panel = document.createElement("div");
-  if(c.wildShape && !c.wildShape.polymorph) panel.appendChild(renderWildShapeCard(c));
+  if(c.wildShape && !c.wildShape.polymorph) panel.appendChild(renderFormCard(c));
   var forms = renderFormsCard(c);
   if(forms) panel.appendChild(forms);
   return panel;
@@ -81,7 +85,176 @@ function wildShapePicker(c, r){
     }}));
   return wrap;
 }
-/* Shown while transformed: the form's attacks, what it can do, and the way back. */
+/* ---- The form you're in ----
+   Laid out like a companion's card: the name with Turn back, what kind of
+   creature and for how long, then AC, hit points (the arrows take damage
+   and heal the way Vitals does) and speed, the scores (the form's STR,
+   DEX and CON, your own INT, WIS and CHA: a tap rolls the check as you),
+   its senses, skills and wards, the attacks with roll buttons (and what
+   Primal Strike or Lunar Form add on a hit), Combat Wild Shape, and the
+   traits as tiles that open their text. */
+function renderFormCard(c){
+  var form = wildForm(c);
+  var card = makeCard(form.name);
+  card.classList.add("comp-card", "ws-form-card");
+  var head = ce("div", "comp-head");
+  var text = ce("div", "comp-head-text");
+  text.appendChild(card.querySelector("h3"));
+  var hours = wildShapeLimit(c).hours;
+  var sub = ce("p", "comp-sub");
+  sub.textContent = form.size + (WILD_SHAPE_ELEMENTALS.indexOf(form.name)!==-1 ? " elemental" : " beast") + " · CR " + form.cr +
+    " · up to " + hours + (hours===1 ? " hour" : " hours");
+  text.appendChild(sub);
+  head.appendChild(text);
+  var back = document.createElement("button");
+  back.type = "button"; back.className = "btn small ws-back";
+  back.textContent = "Turn back";
+  back.title = "Bonus action on your turn";
+  back.setAttribute("aria-label", "Turn back from Wild Shape");
+  back.addEventListener("click", function(){
+    endWildShape(c);
+    logRoll("Wild Shape", "Back to your own shape.");
+    save(); renderAll();
+  });
+  head.appendChild(back);
+  card.insertBefore(head, card.firstChild);
+  var notes = formNotes(c);
+  if(notes){
+    var note = ce("p", "ws-form-note");
+    note.textContent = notes;
+    card.appendChild(note);
+  }
+  var bonus = [];
+  if(hasCombatWildShape(c)){
+    var pick = healPicker(c);
+    if(pick){
+      var heal = actEntry("Combat Wild Shape", [], "Spend a spell slot to regain 1d8 hit points for each level of the slot.");
+      heal.appendChild(pick);
+      bonus.push(heal);
+    }
+  }
+  renderStatBlock(card, formStats(c, form), form.name, {rolls: true,
+    hpTile: function(){ return formHpTile(c); },
+    abilityRoll: function(k){
+      var check = abilityCheck(c, k), name = ABILITIES.find(function(a){ return a[0]===k; })[1];
+      rollCheck(c, check.value, check.roll.mode, name + " check", k, {proficient: false});
+    },
+    attackSide: function(a){ return formAttackSide(c, form, a); },
+    bonusActions: bonus});
+  return card;
+}
+/* What the card's stat block shows: the sheet's own numbers in the form
+   (AC with Circle Forms or Blighted Shape, speed after conditions, skill
+   bonuses as you'd roll them). */
+function formStats(c, form){
+  var speed = computeSpeed(c);
+  var moves = [];
+  if(speed.value > 0 || !speed.others.length) moves.push(speed.value + " ft");
+  speed.others.forEach(function(o){ moves.push(o.type + " " + o.value + " ft"); });
+  var abilities = {};
+  ABILITIES.forEach(function(a){ abilities[a[0]] = abilityScore(c, a[0]); });
+  var senses = wildShapeSenses(c);
+  return {
+    ac: computeArmorClass(c).value,
+    hp: maxHp(c),
+    speed: moves.join(", "),
+    abilities: abilities,
+    skills: Object.keys(form.skills || {}).map(function(k){ return k + " " + fmtMod(skillCheck(c, k).value); }).join(", "),
+    senses: senses==="No special senses" ? "" : senses,
+    vulnerabilities: form.vulnerable || "",
+    resistances: form.resist || "",
+    immunities: [form.immune].concat(form.conditionImmune || []).filter(Boolean).join(", "),
+    attacks: form.attacks,
+    actions: form.actions || [],
+    reactions: form.reactions || [],
+    traits: form.traits || []
+  };
+}
+/* A line for what the form changes about you, or "". */
+function formNotes(c){
+  var bits = [];
+  if(!c.wildShape.own) bits.push("Your own hit points: " + c.wildShape.normal);
+  if(hasPrimalStrike(c)) bits.push("Your attacks count as magical");
+  if(moonConBonus(c)) bits.push("Improved Circle Forms: +" + moonConBonus(c) + " to CON saves, and radiant damage if you like");
+  return bits.length ? bits.join(". ") + "." : "";
+}
+/* The HP tile, laid out like a companion's tracker: the form's hit points
+   (2014), or your own with the temporary ones (2024). */
+function formHpTile(c){
+  var max = maxHp(c), cur = Number(c.hp.current) || 0, temp = Number(c.hp.temp) || 0;
+  var pct = max ? Math.round(clamp(cur / max, 0, 1) * 1000) / 10 : 0;
+  var tile = ce("div", "comp-tile comp-tile-hp ws-hp");
+  var row = ce("div", "comp-hp" + (pct <= 30 && cur > 0 ? " hp-low" : ""));
+  row.style.setProperty("--hp-pct", pct + "%");
+  var lbl = ce("span", "lbl");
+  lbl.textContent = c.wildShape.own ? "Your hit points" : "Hit points";
+  row.appendChild(lbl);
+  var value = ce("div", "hp-hero-display comp-hp-value");
+  value.innerHTML = "<span class='hp-cur-num'></span><span class='hp-slash'>/</span><span class='hp-max-num'></span>";
+  value.querySelector(".hp-cur-num").textContent = cur;
+  value.querySelector(".hp-max-num").textContent = max;
+  if(cur===0) value.querySelector(".hp-cur-num").classList.add("down");
+  if(temp > 0){
+    var badge = ce("span", "hp-temp-badge");
+    badge.textContent = "+" + temp + " temp";
+    value.appendChild(badge);
+  }
+  row.appendChild(value);
+  var btns = ce("div", "hp-actions-row");
+  function arrow(dir, title, aria, onClick){
+    var b = document.createElement("button");
+    b.type = "button"; b.className = "stat-arrow-btn stat-arrow-" + dir;
+    b.title = title;
+    b.setAttribute("aria-label", aria);
+    b.innerHTML = makeStatArrowSvg(dir);
+    b.addEventListener("click", onClick);
+    return b;
+  }
+  btns.appendChild(arrow("down", "Take 1 damage", "Take 1 damage in this form", function(){ damageCharacter(c, 1); }));
+  var full = document.createElement("button");
+  full.type = "button"; full.className = "btn small quick-heal-btn hp-full-inline";
+  full.textContent = "Full";
+  full.title = "Restore to full HP";
+  full.setAttribute("aria-label", "Heal to full in this form");
+  full.addEventListener("click", function(){ healCharacter(c, max - cur); });
+  btns.appendChild(full);
+  btns.appendChild(arrow("up", "Heal 1 HP", "Heal 1 HP in this form", function(){ healCharacter(c, 1); }));
+  row.appendChild(btns);
+  tile.appendChild(row);
+  return tile;
+}
+/* An attack's buttons, rolled as you (advantage or disadvantage from your
+   conditions, the critical hit's follow-ups), and the dice Primal Strike
+   or Lunar Form add on a hit. A flat 1 damage is a tag. */
+function formAttackSide(c, form, a){
+  var roll = plainAttackRollMode(c);
+  var parts = a.dice ? a.dice.split("d") : null;
+  var hit = parts ? {qty: Number(parts[0]), die: Number(parts[1]), bonus: a.bonus, melee: a.melee, label: form.name + " " + a.name} : undefined;
+  var mode = roll.mode==="dis" ? " (Dis)" : roll.mode==="adv" ? " (Adv)" : "";
+  var atk = rollButton("Attack " + fmtMod(a.toHit) + mode, function(){ rollAttack(c, a.toHit, roll.mode, form.name + ": " + a.name, hit); });
+  if(roll.reason) atk.title = roll.reason;
+  var side = [atk];
+  if(parts){
+    var dmg = document.createDocumentFragment();
+    dmg.appendChild(document.createTextNode("Damage " + a.dice + (a.bonus ? fmtMod(a.bonus) : "")));
+    var type = ce("span", "comp-dmg-type");
+    type.textContent = " " + a.damageType;
+    dmg.appendChild(type);
+    side.push(rollButton(dmg, function(){ performRoll(hit.die, hit.qty, a.bonus, "none", form.name + ": " + a.name + " (" + a.damageType + ")"); }));
+  } else {
+    var flat = ce("span", "comp-tag");
+    flat.textContent = a.bonus + " " + a.damageType;
+    side.push(flat);
+  }
+  formHitDice(c).forEach(function(d){
+    var extra = rollButton(d.text, function(){ performRoll(d.die, d.qty, 0, "none", form.name + ": " + d.label); });
+    extra.title = d.title;
+    side.push(extra);
+  });
+  return side;
+}
+/* Polymorph's card on Vitals (a transmuter's Shapechanger): the beast's
+   attacks, what it can't do, its stat block and the way back. */
 export function renderWildShapeCard(c){
   var form = wildForm(c);
   // (A transmuter's Shapechanger: the Polymorph spell, on this same card.)

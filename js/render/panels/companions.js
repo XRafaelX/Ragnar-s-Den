@@ -24,7 +24,7 @@ import { openImageCropper } from "../../ui/avatar-crop.js";
    for the beast's own stat block. */
 var ABILITY_KEYS = ["str","dex","con","int","wis","cha"];
 
-function rollButton(text, onClick){
+export function rollButton(text, onClick){
   var b = document.createElement("button");
   b.type = "button"; b.className = "btn small inv-roll-btn";
   b.innerHTML = makeDiceSvg();
@@ -175,7 +175,7 @@ function traitBlock(title, list, owner, kind){
 }
 /* An attack or action: its name with the roll buttons (or, read-only,
    tags) beside it, and what it does under them. */
-function actEntry(name, side, text){
+export function actEntry(name, side, text){
   var box = ce("div", "comp-act");
   var head = ce("div", "comp-act-head");
   var n = ce("span", "comp-act-name");
@@ -299,7 +299,10 @@ function statTile(label, value, cls){
 /* The stat block itself (vitals row, abilities, facts, attacks, actions,
    reactions, traits) into `card`. opts.rolls adds roll buttons (the
    sheet); opts.hpTile() replaces the Max HP tile (the HP trackers). The
-   Compendium's Companions list shows it read-only. */
+   Compendium's Companions list shows it read-only. The Wild Shape tab's
+   form card rolls as the character: opts.abilityRoll(key) for a score's
+   check, opts.attackSide(attack) for an attack's buttons, and
+   opts.bonusActions (entries from actEntry) under the actions. */
 export function renderStatBlock(card, s, name, opts){
   opts = opts || {};
   var block = ce("div", "comp-block");
@@ -319,7 +322,10 @@ export function renderStatBlock(card, s, name, opts){
       if(opts.rolls){
         cell.type = "button";
         cell.title = "Roll a " + k.toUpperCase() + " check";
-        cell.addEventListener("click", function(){ performRoll(20, 1, m, "none", name + ": " + k.toUpperCase() + " check"); });
+        cell.addEventListener("click", function(){
+          if(opts.abilityRoll) opts.abilityRoll(k);
+          else performRoll(20, 1, m, "none", name + ": " + k.toUpperCase() + " check");
+        });
       }
       cell.innerHTML = "<span class='lbl'></span><span class='mod'></span><span class='score'></span>";
       cell.children[0].textContent = k.toUpperCase();
@@ -349,6 +355,7 @@ export function renderStatBlock(card, s, name, opts){
       return actEntry(a.name, [tag(fmtMod(a.toHit) + " to hit")], a.text + " Hit: " + diceText(a.dice, a.bonus) + " " + a.damageType + " damage" +
         (a.extraDice ? " plus " + a.extraDice + " " + a.extraType : "") + ".");
     }
+    if(opts.attackSide) return actEntry(a.name, opts.attackSide(a), a.text);
     var dmg = document.createDocumentFragment();
     dmg.appendChild(document.createTextNode("Damage " + diceText(a.dice, a.bonus)));
     if(a.damageType){
@@ -371,6 +378,8 @@ export function renderStatBlock(card, s, name, opts){
     return actEntry(a.name, side, a.text);
   });
   if(actions) acts.appendChild(actions);
+  var bonus = entryBlock("Bonus actions", opts.bonusActions, function(el){ return el; });
+  if(bonus) acts.appendChild(bonus);
   // (A reaction can roll too: the 2024 cannon's Detonate.)
   var reactions = entryBlock("Reactions", splitTraits(s.reactions), function(r){
     var side = [];
