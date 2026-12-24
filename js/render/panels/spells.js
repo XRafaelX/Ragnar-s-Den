@@ -1,5 +1,5 @@
 import { save } from "../../core/state.js";
-import { wildShapeSpellNote, fmtMod, clamp, ce, featureSpells, characterIsCaster, classSpellChoices, spellOptionText, ordinal, plainAttackRollMode, classEntryOf, concentratingOn, startConcentration, endConcentration, concentrationLabel } from "../../core/helpers.js";
+import { wildShapeSpellNote, dragonShapeCastProblem, fmtMod, clamp, ce, featureSpells, characterIsCaster, classSpellChoices, spellOptionText, ordinal, plainAttackRollMode, classEntryOf, concentratingOn, startConcentration, endConcentration, concentrationLabel } from "../../core/helpers.js";
 import { logRoll } from "../../dice/dice.js";
 import { makeCard, renderAll } from "../sheet.js";
 import { rollAttack } from "./sheet-rolls.js";
@@ -139,11 +139,13 @@ function appendScaling(card, text){
 
 /* The whole card is the tap target for the details sheet. Taps on its
    own controls (Prepared, Learn) stop before they reach it. */
-function makeCardOpen(card, name, open){
+function makeCardOpen(card, name, open, blocked){
   card.classList.add("spell-card");
   card.tabIndex = 0;
   card.setAttribute("role", "button");
-  card.setAttribute("aria-label", (name || "Spell") + ", show details");
+  card.setAttribute("aria-label", (name || "Spell") + (blocked ? ", can't be cast in your dragon shape" : "") + ", show details");
+  // (Draconic Magic: greyed, with the reason, while the shape can't cast it.)
+  if(blocked){ card.classList.add("spell-shape-blocked"); card.title = blocked; }
   card.addEventListener("click", open);
   card.addEventListener("keydown", function(e){
     if(e.target !== card) return;
@@ -212,9 +214,10 @@ function renderSpellCard(c, sp, idx, patron, granted){
   // Prepared switch.
   var actions = fillSpellCard(card, c, sp.name, sp, granted || patron, !granted && !!patron, lines, granted && granted.note);
   if(spellNeedsPreparing(c, sp)) actions.appendChild(preparedSwitch(c, sp));
+  var blocked = dragonShapeCastProblem(c, sp);
   makeCardOpen(card, sp.name, function(){
-    openSpellDetails(c, {sp: sp, fs: granted, patron: !granted && patron, lines: lines});
-  });
+    openSpellDetails(c, {sp: sp, fs: granted, patron: !granted && patron, lines: lines, blocked: blocked});
+  }, blocked);
   return card;
 }
 
@@ -248,6 +251,11 @@ function openSpellDetails(c, o){
     var subtitle = ce("p", "bs-subtitle");
     subtitle.textContent = kind;
     body.appendChild(subtitle);
+    if(o.blocked){
+      var warn = ce("div", "fx-note warn spell-shape-warn");
+      warn.textContent = o.blocked;
+      body.appendChild(warn);
+    }
 
     if(fs){
       var tags = ce("div", "spell-detail-tags");
@@ -283,7 +291,7 @@ function openSpellDetails(c, o){
       explain.forEach(function(t){
         var p = ce("p"); p.textContent = t; box.appendChild(p);
         // (Not for a patron spell you haven't learned.)
-        if(t===CONCENTRATION_TEXT && !o.patron) box.appendChild(concentrateControl(c, name, close));
+        if(t===CONCENTRATION_TEXT && !o.patron) box.appendChild(concentrateControl(c, name, close, o.blocked));
       });
       body.appendChild(box);
     }
@@ -325,8 +333,9 @@ function openSpellDetails(c, o){
 
 /* Under Concentration's explanation: start concentrating on it (what you
    were concentrating on ends), or stop. The sheet tracks it for the
-   save when you take damage (the HP card asks). */
-function concentrateControl(c, name, close){
+   save when you take damage (the HP card asks). `blocked`: why it can't
+   be cast now (the dragon shape), so only stopping is offered. */
+function concentrateControl(c, name, close, blocked){
   var row = ce("div", "spell-conc");
   var held = concentratingOn(c);
   var mine = held && !held.effect && held.name===name;
@@ -338,6 +347,7 @@ function concentrateControl(c, name, close){
   var b = ce("button", "btn small" + (mine ? "" : " primary"));
   b.type = "button";
   b.textContent = mine ? "Stop concentrating" : "Concentrate on it";
+  if(!mine && blocked){ b.disabled = true; b.title = blocked; }
   b.addEventListener("click", function(){
     close();
     if(mine){
@@ -703,9 +713,10 @@ function renderFeatureSpellCard(c, fs, canLearn){
     });
     actions.appendChild(learn);
   }
+  var blocked = dragonShapeCastProblem(c, fs);
   makeCardOpen(card, fs.name, function(){
-    openSpellDetails(c, patron ? {patron: fs, lines: lines} : {fs: fs, lines: lines});
-  });
+    openSpellDetails(c, patron ? {patron: fs, lines: lines, blocked: blocked} : {fs: fs, lines: lines, blocked: blocked});
+  }, blocked);
   return card;
 }
 

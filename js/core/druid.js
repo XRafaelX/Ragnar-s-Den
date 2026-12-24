@@ -11,7 +11,7 @@
    skills ask here. The Circle of Dragons' Dragon Shape is an Active effect
    instead (you keep your own statistics): see its section below. */
 import { mod, profBonus, fmtMod } from "./basics.js";
-import { classLevelOf, isDruid2024, classEntryOf } from "./class-features.js";
+import { classLevelOf, isDruid2024, classEntryOf, classCasterType } from "./class-features.js";
 import { entryChoices } from "./class-picks.js";
 import { LAND_WARDS } from "../data/druid-2024.js";
 import { abilityScore } from "./ability-scores.js";
@@ -19,6 +19,7 @@ import { resourceLeft, effectOn, endEffect, startEffect, characterEffects } from
 import { characterResources } from "./character-resources.js";
 import { plainAttackRollMode } from "./checks.js";
 import { WILD_SHAPE_FORMS, WILD_SHAPE_ELEMENTALS, wildShapeForm } from "../data/wild-shapes.js";
+import { SPELL_DATA, catalogSpellName } from "../data/spells.js";
 
 var USES = "Druid:wild_shape";
 function druidLevel(c){ return classLevelOf(c, "Druid"); }
@@ -139,6 +140,16 @@ export function endWildShape(c){
   // (Shapechanger's Polymorph: the spell ends, and your concentration with it.)
   if(c.wildShape.polymorph && c.concentration && c.concentration.shape) delete c.concentration;
   delete c.wildShape;
+}
+/* A short rest takes at least an hour, so a form that lasts only 1 hour
+   (a druid of level 2 or 3) runs out during it, back to your own hit
+   points (Dragon Shape does the same: dragonShapeOnShortRest). A longer
+   one is kept. Polymorph's form is a spell, not Wild Shape: left alone.
+   ["Wild Shape"] when it ended, else []. */
+export function wildShapeOnShortRest(c){
+  if(!c.wildShape || c.wildShape.polymorph || wildShapeLimit(c).hours > 1) return [];
+  endWildShape(c);
+  return ["Wild Shape"];
 }
 /* The form's stat block while transformed, or null. */
 export function wildForm(c){
@@ -445,6 +456,29 @@ export function dragonShapeStats(c, preview){
   return {type: type, damage: type ? DRAGON_SHAPE_TYPES[type] : "", acBase: base, dex: dex, ac: base + dex, walk: 30, climb: 30,
     fly: lv >= 14 ? 40 : lv >= 10 ? 30 : 0, size: type && dragonCanBeLarge(c) && c.dragonSize==="Large" ? "Large" : "Medium",
     darkvision: lv >= 6, claws: lv >= 6, resist: lv >= 10, spells: lv >= 10};
+}
+/* Draconic Magic (10): in the shape you can cast druid spells that use a
+   druid spell slot of 3rd level or lower and need no material components.
+   Why this spell can't be cast in the shape now, or "" (also outside it,
+   and below 10, where the Spells tab's note says no spell at all). `sp` is
+   a sheet spell ({name, level, components, learnedBy}) or a feature's
+   ({name, level, data, className}: a race's or a feat's has no druid
+   class). Cantrips count as below 3rd level: the book only names slots. */
+export function dragonShapeCastProblem(c, sp){
+  var drake = dragonShapeStats(c);
+  if(!drake || !drake.spells || !sp) return "";
+  var owner = "className" in sp ? sp.className : sp.learnedBy || onlyCaster(c);
+  if(owner!=="Druid") return "Only druid spells can be cast in your dragon shape.";
+  if((Number(sp.level)||0) > 3) return "In your dragon shape you can only cast spells of 3rd level or lower.";
+  var d = sp.data || sp, catalog = SPELL_DATA[catalogSpellName(sp.name)] || {};
+  var components = d.components || catalog.components || "";
+  if(/\bM\b/.test(components)) return "This spell needs material components, which you can't use in your dragon shape.";
+  return "";
+}
+/* The one spellcasting class, else "" (a sheet spell without learnedBy). */
+function onlyCaster(c){
+  var casters = (c.classes||[]).filter(function(cl){ return classCasterType(cl); });
+  return casters.length===1 ? casters[0].name : "";
 }
 /* The AC box while in the shape, shaped like computeArmorClass's, or null. */
 export function dragonShapeArmorClass(c){

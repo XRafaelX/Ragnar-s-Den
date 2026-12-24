@@ -385,7 +385,7 @@ test("Dragon Shape: the breath's DEX save uses the spell save DC", () => {
    effect. Its type of dragon, a use of Wild Shape, temporary hit points
    equal to the hit point maximum, the shape's AC in place of armor, its
    speeds, darkvision, resistance and the Spells tab's note, and what ends it. */
-import { shortRest, longRest } from "../js/core/rest.js";
+import { shortRest, longRest, shortRestNote } from "../js/core/rest.js";
 const dragon = (lv, extra) => druid("Circle of Dragons", lv, extra);
 const take = (c, type = "Red") => H.startDragonShape(c, type, H.maxHp);
 
@@ -661,4 +661,75 @@ test("Dragon Shape on the printed sheet: bite and claws rows, the breath once a 
 test("Dragon Shape: the breath's size by level, for the level-up popup", () => {
   assert.deepEqual([1, 2, 5, 6, 10, 14, 20].map((lv) => { const s = H.dragonBreathStep(lv === 1 ? druid("", 1) : dragon(lv)); return s && s.dice + "d6 " + s.cone; }),
     [null, "2d6 15", "2d6 15", "3d6 20", "4d6 25", "5d6 30", "5d6 30"]);
+});
+
+/* The beast form's short rest (2026-12-24): Wild Shape lasts half the
+   druid level in hours, so a form taken at druid 2 or 3 (1 hour) runs out
+   during a short rest, like a dragon shape of 1 hour. Polymorph (a spell,
+   not Wild Shape) is left alone. */
+test("Wild Shape: a short rest ends a 1-hour beast form (druid 2 and 3), not a longer one", () => {
+  // 2014: back to your own hit points.
+  const c = druid("Circle of the Moon", 2);
+  c.hp.current = 12;
+  assert.ok(H.startWildShape(c, "Wolf"));
+  c.hp.current = 4; // the wolf was hurt
+  const r = shortRest(c);
+  assert.ok(r.ended.includes("Wild Shape"));
+  assert.equal(c.wildShape, undefined);
+  assert.equal(c.hp.current, 12, "your own hit points, as you left them");
+  assert.match(H.wildShapeSpellNote(c), /^$/, "no form, no note");
+  // 2024 druid 3: your own hit points all along, the form just ends.
+  const n = druid("", 3);
+  n.classes[0].edition = "2024";
+  n.hp.current = 20;
+  assert.ok(H.startWildShape(n, "Wolf"));
+  const r24 = shortRest(n);
+  assert.ok(r24.ended.includes("Wild Shape"));
+  assert.equal(n.wildShape, undefined);
+  assert.equal(n.hp.current, 20);
+  // Druid 4: 2 hours, kept.
+  const four = druid("Circle of the Moon", 4);
+  assert.ok(H.startWildShape(four, "Wolf"));
+  assert.ok(!shortRest(four).ended.includes("Wild Shape"));
+  assert.equal(four.wildShape.form, "Wolf");
+  // Polymorph's form isn't Wild Shape: the spell's own concentration decides.
+  const poly = druid("Circle of the Moon", 2);
+  poly.wildShape = { form: "Wolf", max: 11, normal: 16, polymorph: true };
+  assert.ok(!shortRest(poly).ended.includes("Wild Shape"));
+  assert.ok(poly.wildShape);
+  // The log line names it.
+  assert.match(shortRestNote(r), /Ended: Wild Shape\./);
+});
+
+/* Draconic Magic (Circle of Dragons 10, 2026-12-24): in the dragon shape
+   you can cast druid spells that use a druid slot of 3rd level or lower
+   and need no material components. Cantrips count as below 3rd (a reading:
+   the book only names slots). Spells that don't come from the druid (a
+   race's, a feat's, another class's) use no druid slot. */
+test("Dragon Shape: which spells Draconic Magic lets you cast", () => {
+  const c = dragon(10);
+  const why = (sp) => H.dragonShapeCastProblem(c, sp);
+  assert.equal(why({ name: "Cure Wounds", level: 1, components: "V, S" }), "", "not in the shape yet");
+  take(c);
+  assert.equal(why({ name: "Cure Wounds", level: 1, components: "V, S" }), "");
+  assert.equal(why({ name: "Call Lightning", level: 3, components: "V, S" }), "");
+  assert.equal(why({ name: "Produce Flame", level: 0, components: "V, S" }), "", "a cantrip with no material");
+  assert.match(why({ name: "Goodberry", level: 1, components: "V, S, M" }), /material/);
+  assert.match(why({ name: "Shillelagh", level: 0, components: "V, S, M" }), /material/);
+  assert.match(why({ name: "Mass Cure Wounds", level: 5, components: "V, S" }), /3rd level or lower/);
+  // A saved spell without its components reads the catalog's.
+  assert.match(why({ name: "Ice Storm", level: 4 }), /3rd level or lower/);
+  assert.match(why({ name: "Goodberry", level: 1 }), /material/);
+  // Not a druid spell.
+  assert.match(why({ name: "Shield", level: 1, components: "V, S", learnedBy: "Wizard" }), /druid spell/);
+  assert.match(why({ name: "Misty Step", level: 2, components: "V", className: "" }), /druid spell/, "a feat's or race's spell");
+  assert.equal(why({ name: "Misty Step", level: 2, components: "V", className: "Druid" }), "", "a druid feature's spell");
+  // Below 10 the shape casts nothing (the note says so): no card is greyed.
+  const six = dragon(6);
+  take(six);
+  assert.equal(H.dragonShapeCastProblem(six, { name: "Cure Wounds", level: 1, components: "V, S" }), "");
+  // A beast form doesn't grey cards either.
+  const moon = druid("Circle of the Moon", 4);
+  H.startWildShape(moon, "Wolf");
+  assert.equal(H.dragonShapeCastProblem(moon, { name: "Goodberry", level: 1 }), "");
 });

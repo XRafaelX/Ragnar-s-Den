@@ -181,6 +181,10 @@
 .spell-fold.open .spell-fold-chev{transform:rotate(90deg);}
 .spell-fold-body .spell-level-label:first-child{margin-top:10px;}
 .spell-fold-body .spell-card{opacity:.85;}
+/* A spell the dragon shape can't cast (Draconic Magic): dimmed, still
+   opens its details, which say why. */
+.spell-card.spell-shape-blocked{opacity:.5;}
+.spell-shape-warn{margin:8px 0 4px;}
 
 /* Favourite star on spell cards (same look as the saved encounters' star). */
 .spell-star{
