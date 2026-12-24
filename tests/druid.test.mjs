@@ -593,7 +593,7 @@ test("Dragon Shape: the breath weapon, its cone and dice by level, once a minute
   const c = dragon(2);
   take(c);
   const row = H.characterResources(c).find((r) => r.key === "Druid:dragon_breath");
-  assert.deepEqual([row.max, row.reset, row.place], [1, "short", "inventory"]);
+  assert.deepEqual([row.max, row.reset, row.place], [1, "short", "wildshape"]);
   c.resourcesUsed["Druid:dragon_breath"] = 1;
   shortRest(c);
   assert.equal(H.resourceLeft(c, "Druid:dragon_breath"), 1);
@@ -613,14 +613,14 @@ test("Heart of a Dragon: the breath outside the shape once per long rest, as the
   assert.equal(H.dragonBreath(c).damage, "acid");
   assert.equal(H.setDragonBreath(dragon(10), "Copper"), false, "not before 14");
   const row = H.characterResources(c).find((r) => r.key === "Druid:heart_of_a_dragon");
-  assert.deepEqual([row.max, row.reset, row.place], [1, "long", "inventory"]);
+  assert.deepEqual([row.max, row.reset, row.place], [1, "long", "wildshape"]);
   c.resourcesUsed["Druid:heart_of_a_dragon"] = 1;
   shortRest(c);
   assert.equal(H.resourceLeft(c, "Druid:heart_of_a_dragon"), 0, "a short rest doesn't give it back");
   longRest(c);
   assert.equal(H.resourceLeft(c, "Druid:heart_of_a_dragon"), 1);
   // Neither use is on the Vitals tab's resources card.
-  assert.ok(H.characterResources(c).filter((r) => /dragon/.test(r.key)).every((r) => r.place === "inventory"));
+  assert.ok(H.characterResources(c).filter((r) => /dragon/.test(r.key)).every((r) => r.place === "wildshape"));
 });
 
 /* Circle of Dragons, Phase 4 (2026-12-24): the rulings the book leaves
@@ -791,6 +791,75 @@ test("the Wild Shape tab draws in every state (its wording is checked in the app
       H.learnForm(m24, "Wolf");
       assert.ok(H.startWildShape(m24, "Wolf") && renderWildShapePanel(m24), "a 2024 Moon druid " + lv);
     }
+  });
+});
+
+/* The Forms card's gallery (Phase 3, 2026-12-24): every form the druid can
+   take now by challenge rating, the elementals on their own; a 2024 druid's
+   known forms first, then the ones still to learn. */
+import { galleryGroups } from "../js/render/panels/wild-shape.js";
+test("the forms gallery: by challenge rating, known forms first", (t) => {
+  const names = (list) => list.map((f) => f.name);
+  const land = druid("Circle of the Land", 2);
+  let g = galleryGroups(land);
+  assert.equal(g.known, null, "a 2014 druid has no known forms");
+  assert.deepEqual(g.take.map((x) => x.title), ["CR 0", "CR 1/8", "CR 1/4"]);
+  assert.deepEqual(g.take.flatMap((x) => names(x.forms)), names(H.wildShapeOptions(land)), "every form it can take, once each");
+  const moon = druid("Circle of the Moon", 10);
+  g = galleryGroups(moon);
+  assert.deepEqual(g.take.at(-1), { title: "Elementals · 2 uses each", forms: WILD_SHAPE_ELEMENTALS.map(wildShapeForm) }, "the elementals last, on their own");
+  assert.ok(g.take.slice(0, -1).every((x) => /^CR /.test(x.title) && x.forms.every((f) => !WILD_SHAPE_ELEMENTALS.includes(f.name))));
+
+  const d = druid("", 4);
+  d.classes[0].edition = "2024";
+  g = galleryGroups(d);
+  assert.deepEqual(g.known, [], "none known yet");
+  const learnable = g.learn.flatMap((x) => names(x.forms));
+  assert.deepEqual(learnable.slice().sort(), names(H.wildShapeEligible(d)).sort(), "everything it may learn");
+  ["Wolf", "Rat"].forEach((n) => H.learnForm(d, n));
+  g = galleryGroups(d);
+  assert.deepEqual(names(g.known).sort(), ["Rat", "Wolf"], "the known ones first");
+  const rest = g.learn.flatMap((x) => names(x.forms));
+  assert.ok(!rest.includes("Wolf") && !rest.includes("Rat") && rest.length === learnable.length - 2, "and not again under the ones to learn");
+  withFakeDom(t, () => {
+    assert.ok(renderWildShapePanel(d), "two of six known");
+    ["Cat", "Spider", "Riding Horse", "Mastiff"].forEach((n) => H.learnForm(d, n));
+    assert.equal(H.knownForms(d).length, 6);
+    assert.ok(renderWildShapePanel(d), "all six: the others fold away");
+  });
+});
+
+/* Dragon Shape on the Wild Shape tab (Phase 4, 2026-12-24): the ten dragons
+   as cards in the gallery, the dragon's card in the shape (its breath
+   spent and given back there), Heart of a Dragon's card from 14, and
+   nothing of it left on Active effects or Vitals' resources. */
+import { renderEffectsCard } from "../js/render/panels/effects.js";
+test("Dragon Shape lives on the Wild Shape tab", (t) => {
+  const dragons = (c) => galleryGroups(c).dragons.map((d) => d.name);
+  assert.deepEqual(dragons(druid("Circle of Dragons", 2)), ["Black dragon", "Blue dragon", "Brass dragon", "Bronze dragon", "Copper dragon", "Gold dragon", "Green dragon", "Red dragon", "Silver dragon", "White dragon"]);
+  assert.deepEqual(dragons(druid("Circle of the Land", 2)), [], "only for the circle");
+  withFakeDom(t, (byId, made) => {
+    const c = druid("Circle of Dragons", 2);
+    assert.equal(renderEffectsCard(c), null, "no Dragon Shape row on Active effects");
+    assert.ok(renderWildShapePanel(c), "the gallery with the dragons");
+    assert.ok(take(c, "Red") && renderWildShapePanel(c) && renderVitalsPanel(c), "in the shape: the dragon's card, Vitals' short line");
+    assert.equal(renderEffectsCard(c), null, "still nothing on Active effects");
+    const breath = () => made.findLast((e) => e.title === "Roll the damage and use the breath");
+    // (The dice's spin is a real setInterval: a stand-in, so the test can end.)
+    const spin = globalThis.setInterval;
+    globalThis.setInterval = () => 0;
+    try { breath().click(); } finally { globalThis.setInterval = spin; }
+    assert.equal(H.resourceLeft(c, "Druid:dragon_breath"), 0, "the card's Damage spends the breath");
+    renderWildShapePanel(c);
+    made.findLast((e) => e.title === "A minute has gone by: you can breathe again").click();
+    assert.equal(H.resourceLeft(c, "Druid:dragon_breath"), 1, "A minute passed gives it back");
+    const old = druid("Circle of Dragons", 14);
+    assert.ok(renderWildShapePanel(old), "14, outside the shape: Heart of a Dragon's card");
+    H.setDragonSize(old, "Large");
+    assert.ok(take(old, "Gold") && renderWildShapePanel(old), "a Large gold dragon");
+    H.endDragonShape(old);
+    H.startWildShape(old, "Brown Bear");
+    assert.ok(renderWildShapePanel(old), "14 in a beast form: Heart of a Dragon still breathes");
   });
 });
 

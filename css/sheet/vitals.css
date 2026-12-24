@@ -653,9 +653,8 @@
 .cd-sheet-act{margin-top:14px;justify-content:flex-start;}
 .cd-sheet-act .cd-reason{max-width:none;text-align:left;}
 
-/* The Wild Shape tab's Forms card (js/render/panels/wild-shape.js): the
-   uses left, then a 2024 druid's Known forms and the picker. On Vitals,
-   the Wild Shape row's "Your form: Wolf" line with Turn back. */
+/* The Wild Shape tab (js/render/panels/wild-shape.js). On Vitals, the
+   Wild Shape row's "Your form: Wolf" line with Turn back. */
 .ws-uses{margin:0;}
 .ws-now{align-items:center;}
 .ws-now .res-hint{margin-top:0;color:var(--text-on-parch);}
@@ -663,13 +662,41 @@
    Turn back where a companion has its menu, and the line under the name. */
 .ws-back{flex:none;}
 .ws-form-note{margin:-4px 0 12px;font-size:12.5px;line-height:1.45;color:var(--text-on-parch);}
-.ws-known{display:flex;flex-direction:column;gap:6px;margin-top:8px;}
-.ws-known-head{font-size:12px;font-weight:600;color:var(--text-on-parch-dim);}
-.ws-known-chips{display:flex;flex-wrap:wrap;gap:6px;}
-.ws-known-chip{display:inline-flex;align-items:center;gap:6px;padding:3px 10px;border-radius:12px;font:inherit;font-size:12.5px;cursor:pointer;
-  border:1px solid color-mix(in srgb, var(--brass) 60%, transparent);background:color-mix(in srgb, var(--brass) 14%, transparent);color:var(--text-on-parch);}
-.ws-known-chip span:last-child{color:var(--text-on-parch-dim);}
-.ws-known-chip:hover{border-color:var(--brass);}
+/* The Forms card's gallery: every form as a small card by challenge
+   rating (a 2024 druid's known forms first), a search box past 12. */
+.ws-search{display:block;width:100%;box-sizing:border-box;margin:12px 0 2px;padding:8px 12px;border-radius:8px;border:1px solid var(--rule);
+  background:rgba(0,0,0,.18);color:var(--text-on-parch);font:inherit;font-size:13.5px;}
+.ws-search:focus{outline:none;border-color:var(--brass);}
+.ws-gallery{display:flex;flex-direction:column;}
+.ws-group[hidden],.ws-tile[hidden],.ws-learn[hidden]{display:none;}
+.ws-group-head{margin:14px 0 8px;font-size:10.5px;font-weight:600;text-transform:uppercase;letter-spacing:.08em;color:var(--brass-bright);
+  border-bottom:1px solid var(--rule);padding-bottom:4px;}
+.ws-tiles{display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:8px;}
+.ws-tile{display:flex;flex-direction:column;align-items:flex-start;gap:3px;min-width:0;padding:9px 12px 10px;border-radius:8px;text-align:left;cursor:pointer;
+  border:1px solid var(--rule);background:rgba(255,255,255,.03);color:var(--text-on-parch);font:inherit;transition:border-color .15s ease, background .15s ease;}
+@media (hover:hover){ .ws-tile:hover{border-color:color-mix(in srgb, var(--brass) 55%, transparent);background:color-mix(in srgb, var(--brass) 10%, transparent);} }
+.ws-tile:focus-visible{outline:2px solid var(--brass-bright);outline-offset:2px;}
+.ws-tile.is-now{border-color:var(--brass);background:color-mix(in srgb, var(--brass) 14%, transparent);}
+.ws-tile.is-off{opacity:.55;}
+.ws-tile-name{display:flex;flex-wrap:wrap;align-items:center;gap:4px 8px;font-family:var(--serif);font-size:14px;font-weight:700;line-height:1.3;}
+.ws-tile-line{font-size:12px;line-height:1.4;color:var(--text-on-parch-dim);}
+.ws-tile-tag{font-family:var(--sans);font-size:10.5px;font-weight:600;padding:1px 7px;border-radius:10px;border:1px solid var(--rule);
+  color:var(--brass-bright);background:color-mix(in srgb, var(--brass) 10%, transparent);}
+.ws-known .res-hint{margin-top:0;}
+.ws-known + .ws-tiles{margin-top:2px;}
+/* All forms known: the others fold behind one button, opened in place. */
+.ws-fold{align-self:flex-start;margin-top:12px;padding:4px 0;border:0;background:none;color:var(--brass-bright);font:inherit;font-size:13px;cursor:pointer;}
+.ws-fold::before{content:"\25B8";display:inline-block;margin-right:6px;transition:transform .15s ease;}
+.ws-fold[aria-expanded="true"]::before{transform:rotate(90deg);}
+/* A form's sheet: its kind under the name, what can be done, the block. */
+.ws-sheet-sub{margin:-4px 0 10px;}
+.ws-sheet-actions{align-items:center;margin-bottom:14px;}
+/* Circle of Dragons: the size switch on a dragon's sheet (Heart of a
+   Dragon, 14), and the Heart of a Dragon card's picker and breath. */
+.ws-size{margin-bottom:12px;}
+.ws-heart-card .res-pick{margin:10px 0 12px;}
+.ws-heart-breath{margin-bottom:0;}
+.ws-breath.is-spent .comp-act-text{color:var(--text-on-parch);}
 
 /* Portent (a diviner): the row's button with the dice, and the Portent
    window's dice, each a tap to mark it used. */

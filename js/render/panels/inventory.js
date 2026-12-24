@@ -15,7 +15,7 @@ import { smiteButtons, sheetTop, lead as sheetLead, sheetButton } from "./paladi
 import { smiteSpellChips } from "./smite-spells.js";
 import { hitDicePools, spendHitDie } from "../../core/character-resources.js";
 import { totalLevel } from "../../core/basics.js";
-import { cunningStrike, resourceLeft as resLeft, surprisingStrikes, isRogue2024, brutalStrike, frenzyDice, weaponAbility, fmtMod, escapeHtml, mod, profBonus, maxHp, weaponAttackBonus, weaponDamageBonus, weaponDamageDice, unarmedStrike, divineFury, parseDiceNotation, tryEquip, handsInUse, itemHands, equipProblems, chosenWeaponFeature, isMagicWeapon, isProficientWithArmor, armorStrengthShortfall, powerAttackFeat, powerAttackOn, canShillelagh, shillelaghOn, shillelaghAbilities, setShillelagh, effectOn, isRangedWeapon, attackRollMode, thrownAttack, offHandAttack, dualWieldHands, swapHands, otherBladeAttack, revenantBladeApplies, reaperDex, insideWound, canHoldStackInBothHands, stackInBothHands, setBothHands, draconicBreath, breathDcFormula, breathUsesText, characterResources, armorPenalty, hasFeat, combineRolls, conditionRolls, effectRolls, hasDedicatedWeapon, dedicateProblem, hasBlessedStrikes, critRange, firearmStats, firearmRepair, loadedRound, gunslingerHitDice, roundRigged, calibratedSights, canEnchant, enchantmentOf, giantsMightDie, psionicStrike, classLevelOf, sneakAttack, sneakAttackWeapon, psychicBlades, soulknifeDie, elementalCleaver, barbarianNaturalWeapons, dragonShapeWeapons, dragonBreath, setDragonBreath, DRAGON_SHAPE_TYPES, dcSum, BEAST_FORMS, setDedicatedWeapon, isMonkWeapon, unwaveringMark, ferociousChargerDc, sunBolts, isKenseiWeapon, sharpenBonus, kiLeft, spendKi, martialArtsDie, rangerHitDice, clericHitDice, druidHitDice, warlockHitDice, hasPactOfTheBlade, spendSpellSlot, bardHitDice, bladeFlourish, spendResource, isMonk2024, kiSaveDc, kiAction, kiWord, kiActionProblem, payKiAction, flurryStrikes, canStunWith, grappleShoveDc, isMonkWeaponFor, martialArtsDieAt } from "../../core/helpers.js";
+import { cunningStrike, resourceLeft as resLeft, surprisingStrikes, isRogue2024, brutalStrike, frenzyDice, weaponAbility, fmtMod, escapeHtml, mod, profBonus, maxHp, weaponAttackBonus, weaponDamageBonus, weaponDamageDice, unarmedStrike, divineFury, parseDiceNotation, tryEquip, handsInUse, itemHands, equipProblems, chosenWeaponFeature, isMagicWeapon, isProficientWithArmor, armorStrengthShortfall, powerAttackFeat, powerAttackOn, canShillelagh, shillelaghOn, shillelaghAbilities, setShillelagh, effectOn, isRangedWeapon, attackRollMode, thrownAttack, offHandAttack, dualWieldHands, swapHands, otherBladeAttack, revenantBladeApplies, reaperDex, insideWound, canHoldStackInBothHands, stackInBothHands, setBothHands, draconicBreath, breathDcFormula, breathUsesText, characterResources, armorPenalty, hasFeat, combineRolls, conditionRolls, effectRolls, hasDedicatedWeapon, dedicateProblem, hasBlessedStrikes, critRange, firearmStats, firearmRepair, loadedRound, gunslingerHitDice, roundRigged, calibratedSights, canEnchant, enchantmentOf, giantsMightDie, psionicStrike, classLevelOf, sneakAttack, sneakAttackWeapon, psychicBlades, soulknifeDie, elementalCleaver, barbarianNaturalWeapons, BEAST_FORMS, setDedicatedWeapon, isMonkWeapon, unwaveringMark, ferociousChargerDc, sunBolts, isKenseiWeapon, sharpenBonus, kiLeft, spendKi, martialArtsDie, rangerHitDice, clericHitDice, druidHitDice, warlockHitDice, hasPactOfTheBlade, spendSpellSlot, bardHitDice, bladeFlourish, spendResource, isMonk2024, kiSaveDc, kiAction, kiWord, kiActionProblem, payKiAction, flurryStrikes, canStunWith, grappleShoveDc, isMonkWeaponFor, martialArtsDieAt } from "../../core/helpers.js";
 import { ARMOR_DATA, armorDataOf, armorAcText } from "../../data/armor.js";
 import { renderArmorModelCard, renderElixirCard } from "./artificer.js";
 import { showActionToast } from "../../ui/toast.js";
@@ -673,6 +673,17 @@ function renderUnarmedCard(c, u){
   card.appendChild(subtitle);
   var actions = document.createElement("div");
   actions.className = "inv-roll-actions";
+  unarmedButtons(c, u).forEach(function(b){ actions.appendChild(b); });
+  foldExtras(actions, "unarmed:" + u.name);
+  card.appendChild(actions);
+  return card;
+}
+/* An unarmed strike's buttons (Attack, Damage, then what features add):
+   on its Inventory card, and for a Circle of Dragons druid's bite and claws
+   on the Wild Shape tab's dragon card. */
+export function unarmedButtons(c, u){
+  var actions = {list: [], appendChild: function(b){ this.list.push(b); }};
+  var dice = u.count || 1;
   var atkBtn = document.createElement("button");
   atkBtn.type = "button"; atkBtn.className = "btn small inv-roll-btn";
   atkBtn.innerHTML = makeDiceSvg() + "Attack " + fmtMod(u.attack) + (u.roll && u.roll.mode==="dis" ? " (Dis)" : u.roll && u.roll.mode==="adv" ? " (Adv)" : "");
@@ -751,9 +762,7 @@ function renderUnarmedCard(c, u){
     if(bladeCunning) actions.appendChild(bladeCunning);
     soulknifeButtons(c, u).forEach(function(b){ actions.appendChild(b); });
   }
-  foldExtras(actions, "unarmed:" + u.name);
-  card.appendChild(actions);
-  return card;
+  return actions.list;
 }
 
 /* Flurry of Blows (monk 2): pays its Focus (ki), then rolls the first
@@ -1346,44 +1355,6 @@ function renderBreathCard(c, b){
           roll: function(){ logRoll("Metallic Breath: Repulsion", "15 ft cone. Strength save DC " + b.dc + " or pushed 20 feet away and knocked prone."); }}]
     });
   }
-  return card;
-}
-/* A Circle of Dragons druid's Breath Weapon (Dragon Shape, 2), in the
-   same shape as a dragonborn's. In the dragon shape it waits a minute
-   after each use: its one pip comes back with "A minute passed" or any
-   rest. From 14 (Heart of a Dragon) it can be used outside the shape once
-   per long rest, as the type of dragon picked on the card. */
-function renderDragonBreathCard(c, b){
-  var r = characterResources(c).find(function(x){ return x.key===b.key; });
-  var card = document.createElement("div");
-  card.className = "ff-item-card inv-item-card is-equipped inv-breath-card";
-  var type = b.damage ? b.damage.charAt(0).toUpperCase() + b.damage.slice(1) : "";
-  var picker = null;
-  if(!b.inShape){
-    picker = document.createElement("div");
-    picker.className = "res-pick inv-breath-pick";
-    var dragons = Object.keys(DRAGON_SHAPE_TYPES).map(function(k){ return {value: k, label: k + " (" + DRAGON_SHAPE_TYPES[k] + ")"}; });
-    // (Ten dragons: a sheet from the bottom on a phone.)
-    picker.appendChild(themedPicker({key: "breath:dragon", groups: {"": dragons}, value: b.dragon, placeholder: "Choose a type of dragon...", ariaLabel: "Breath Weapon: type of dragon", sheet: true,
-      onPick: function(v){ if(setDragonBreath(c, v)){ save(); renderAll(); } }}));
-  }
-  breathBlock(card, c, r, {
-    name: "Breath Weapon",
-    line: [type, b.cone + " ft cone", "DEX save DC " + b.dc, "Action"].filter(Boolean),
-    about: b.inShape ? b.dragon + " dragon" : "Heart of a Dragon",
-    details: [
-      "Each creature in a " + b.cone + "-foot cone makes a Dexterity saving throw: it takes " + b.dice + "d6 " + (b.damage || "of your dragon's") + " damage on a fail, half as much on a success.",
-      "Save DC " + b.dc + " = " + dcSum(b.pb, b.wis, "Wisdom") + ", your spell save DC.",
-      b.inShape ? "In your dragon shape, once you use it you can't use it again for 1 minute." : "Outside your dragon shape (Heart of a Dragon): once per long rest. In the shape you can breathe once a minute.",
-      b.next ? "It grows to " + b.next.dice + "d6 in a " + b.next.cone + "-foot cone at druid level " + b.next.level + "." : ""
-    ],
-    spentNote: b.inShape ? "Used. You can breathe again after 1 minute." : "",
-    back: b.inShape ? {label: "A minute passed", title: "A minute has gone by: you can breathe again"} : null,
-    before: picker,
-    blocked: b.damage ? "" : "Choose a type of dragon first",
-    buttons: [{html: makeDicesSvg() + "Damage " + b.dice + "d6", title: "Roll the damage and use the breath",
-      roll: function(){ performRoll(6, b.dice, 0, "none", "Breath Weapon: Damage (" + type + ")"); }}]
-  });
   return card;
 }
 /* One breath on the card: name (with ⓘ; a tap opens its details) and use
@@ -2759,8 +2730,6 @@ export function renderInventoryPanel(c){
   psychicBlades(c).forEach(function(w){ anyWeapon = true; weaponList.appendChild(renderUnarmedCard(c, w)); });
   // A barbarian's natural weapons while raging (Form of the Beast, armor spikes).
   barbarianNaturalWeapons(c).forEach(function(w){ anyWeapon = true; weaponList.appendChild(renderUnarmedCard(c, w)); });
-  // A Circle of Dragons druid's bite and claws in the dragon shape.
-  dragonShapeWeapons(c).forEach(function(w){ anyWeapon = true; weaponList.appendChild(renderUnarmedCard(c, w)); });
   // Arcane Propulsion Armor's gauntlets, while it's worn.
   var gauntlets = propulsionGauntlets(c);
   if(gauntlets){
@@ -2777,9 +2746,6 @@ export function renderInventoryPanel(c){
   // A dragonborn's breath weapon.
   var breath = draconicBreath(c);
   if(breath){ anyWeapon = true; weaponList.appendChild(renderBreathCard(c, breath)); }
-  // A Circle of Dragons druid's, in the shape (and outside it from 14).
-  var drakeBreath = dragonBreath(c);
-  if(drakeBreath){ anyWeapon = true; weaponList.appendChild(renderDragonBreathCard(c, drakeBreath)); }
   (c.inventory||[]).forEach(function(item, idx){
     if(item.type!=="weapon") return;
     anyWeapon = true;

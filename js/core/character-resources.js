@@ -17,8 +17,9 @@ import { vesselHitDieBonus } from "./warlock.js";
 
 /* Limited-use resources this character has right now, from each class
    and its subclass. `key` is unique per character (class + resource id)
-   and indexes c.resourcesUsed. One with place "inventory" is drawn on the
-   Inventory tab instead of the Vitals tab's resources card. */
+   and indexes c.resourcesUsed. One with a place is drawn on its own card
+   instead of the Vitals tab's resources card: "inventory" on the Inventory
+   tab, "wildshape" on the Wild Shape tab. */
 /* The spells picked for a class feature's grant (see class-picks.js). */
 function pickedSpellNames(cl, key){
   var entry = cl.profPicks && cl.profPicks[key];

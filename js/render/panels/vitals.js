@@ -112,7 +112,8 @@ export function renderVitalsPanel(c){
 
   // A use kept with its card elsewhere (a Breath Weapon on Inventory) isn't repeated here.
   // (Nor are Channel Divinity's, which have their own card.)
-  var resources = allResources.filter(function(r){ return r.place!=="inventory" && !channelResourceKey(r.key); });
+  // (One with a place has its own card: a breath on Inventory or the Wild Shape tab.)
+  var resources = allResources.filter(function(r){ return !r.place && !channelResourceKey(r.key); });
   if(resources.length) panel.appendChild(renderResourcesCard(c, resources));
 
   return panel;

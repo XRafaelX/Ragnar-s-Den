@@ -31,8 +31,9 @@
      that many hit points (Wholeness of Body).
    ownControls: its row's own buttons spend it (Portent's dice, marked
      used one by one), so the row has no use / regain arrows.
-   place: "inventory" draws it on the Inventory tab's card for it (the
-     Circle of Dragons' breath) instead of the Vitals resources card.
+   place: where its own card draws it, instead of the Vitals resources
+     card: "inventory" (a dragonborn's breath) or "wildshape" (the Circle
+     of Dragons' breath, on the Wild Shape tab).
    every: what brings it back, in words, when it isn't a rest (the printed
      sheet's "per minute" for the Circle of Dragons' breath in the shape). */
 
@@ -1098,9 +1099,9 @@ export var SUBCLASS_RESOURCES = {
     // once a minute (any rest gives it back, so does "A minute passed"),
     // and from 14 once per long rest outside it.
     "Circle of Dragons": [
-      {id:"dragon_breath", name:"Breath Weapon", level:2, max:always(1), reset:always("short"), place:"inventory", every:"minute",
+      {id:"dragon_breath", name:"Breath Weapon", level:2, max:always(1), reset:always("short"), place:"wildshape", every:"minute",
         hint:"Action in your dragon shape: a cone of your dragon's damage. Ready again after 1 minute."},
-      {id:"heart_of_a_dragon", name:"Heart of a Dragon", level:14, max:always(1), reset:always("long"), place:"inventory",
+      {id:"heart_of_a_dragon", name:"Heart of a Dragon", level:14, max:always(1), reset:always("long"), place:"wildshape",
         hint:"Use your breath weapon outside your dragon shape, once per long rest."}
     ],
     "Circle of the Blighted": [

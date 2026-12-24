@@ -1,5 +1,5 @@
 import { save } from "../../core/state.js";
-import { isSorcerer2024, wrathDice, landWard, isCleric2024, isRanger2024, isPaladin2024, surprisingStrikes, rovingAim, isBarbarian2024, wizardDc, deflectingShroud, spendSpellSlot, tentacleDice, warlockDc, warlockSpellAttack, hexCurseHealing, dragonType, sorcererDc, bastionDice, bardDc, druidDc, druidSpellAttack, starryDice, canChangeConstellation, hasEnhancedBond, defileGround, fmtMod, characterEffects, startEffect, endEffect, pruneEffects, bladesongBonus, symbioticTempHp, haloOfSporesDie, astralArmsAttack, plainAttackRollMode, draconicBreath, classLevelOf, fightingSpiritTempHp, effectOn, mod, profBonus, maxHp, ordinal, paladinDc, favoredFoeDie, spellSlotsLeft, sanctuaryBonus, insightfulAttack, clericDc, computeSpeed, hasCondition, removeCondition, kiSaveDc, concentratingOn, endConcentration, concentrationLabel, durableMagicOn, dragonShapeStats, dragonShapeHours, startDragonShape, dragonCanBeLarge, setDragonSize, computeDarkvision } from "../../core/helpers.js";
+import { isSorcerer2024, wrathDice, landWard, isCleric2024, isRanger2024, isPaladin2024, surprisingStrikes, rovingAim, isBarbarian2024, wizardDc, deflectingShroud, spendSpellSlot, tentacleDice, warlockDc, warlockSpellAttack, hexCurseHealing, dragonType, sorcererDc, bastionDice, bardDc, druidDc, druidSpellAttack, starryDice, canChangeConstellation, hasEnhancedBond, defileGround, fmtMod, characterEffects, startEffect, endEffect, pruneEffects, bladesongBonus, symbioticTempHp, haloOfSporesDie, astralArmsAttack, plainAttackRollMode, draconicBreath, classLevelOf, fightingSpiritTempHp, effectOn, mod, profBonus, maxHp, ordinal, paladinDc, favoredFoeDie, spellSlotsLeft, sanctuaryBonus, insightfulAttack, clericDc, computeSpeed, hasCondition, removeCondition, kiSaveDc, concentratingOn, endConcentration, concentrationLabel, durableMagicOn } from "../../core/helpers.js";
 import { themedPicker } from "../../ui/themed-picker.js";
 import { openBottomSheet } from "../../ui/bottom-sheet.js";
 import { abilityScore } from "../../core/ability-scores.js";
@@ -18,8 +18,9 @@ import { openRevelationSheet, bastionPicker } from "./sorcerer.js";
    where they apply (AC, speed, skills, saves, senses, weapon damage), so
    the card itself only says what's on and rolls what has no other home. */
 export function renderEffectsCard(c){
-  // (One started from the Channel Divinity list only shows while it's on.)
-  var shown = function(){ return characterEffects(c).filter(function(e){ return e.on || !e.def.channel; }); };
+  // (One started from the Channel Divinity list only shows while it's on.
+  // Dragon Shape is taken and shown on the Wild Shape tab.)
+  var shown = function(){ return characterEffects(c).filter(function(e){ return (e.on || !e.def.channel) && e.def.id!=="dragon_shape"; }); };
   var effects = shown();
   // A spell you're concentrating on shows here too (an effect that needs
   // concentration is its own row).
@@ -150,9 +151,7 @@ function effectRow(c, e){
   if(btn.disabled) btn.title = e.why;
   btn.addEventListener("click", function(){
     if(e.on){
-      var lost = def.id==="dragon_shape" ? Number(c.hp && c.hp.temp)||0 : 0;
       endEffect(c, def.id);
-      if(def.id==="dragon_shape") logRoll(def.name, "Back to your own shape." + (lost ? " The " + lost + " temporary HP left are gone." : ""));
     } else if(def.id==="revelation_in_flesh"){
       openRevelationSheet(c);
       return;
@@ -180,10 +179,8 @@ function effectRow(c, e){
     if(!e.why) info.appendChild(slotPicker(c, def));
     return row;
   }
-  // Starry Form, Spirit Totem: picking one starts it. (Heart of a Dragon:
-  // the size first, chosen as the shape is taken.)
+  // Starry Form, Spirit Totem: picking one starts it.
   if(def.choose && !e.on){
-    if(!e.why && def.id==="dragon_shape" && dragonCanBeLarge(c)) info.appendChild(dragonSizePicker(c));
     if(!e.why) info.appendChild(choicePicker(c, def, false));
     return row;
   }
@@ -242,21 +239,13 @@ function openEffectSheet(e, summary, cost, lasts){
 function choicePicker(c, def, on){
   var wrap = document.createElement("div");
   wrap.className = "res-pick";
-  // A long list (Dragon Shape's ten dragons) opens as a sheet from the
-  // bottom on a phone, where it would run under the next card and the
-  // dice button. A short one stays under its button.
+  // A long list (over six) opens as a sheet from the bottom on a phone,
+  // where it would run under the next card and the dice button. A short
+  // one stays under its button.
   wrap.appendChild(themedPicker({key: "effect:" + def.id, groups: {"": def.choose.options}, value: on ? c.effects[def.id] : "", placeholder: def.choose.placeholder, ariaLabel: def.name + ": choose",
     sheet: def.choose.options.length > 6,
     onPick: function(v){
       var before = concentratingOn(c);
-      if(def.id==="dragon_shape"){
-        if(!startDragonShape(c, v, maxHp)) return;
-        var big = dragonShapeStats(c).size==="Large" ? "Large " : "";
-        logRoll(def.name, big + v + " dragon (" + dragonShapeStats(c).damage + "). Temporary HP: " + c.hp.temp + ".");
-        showActionToast("You are a " + (big + v).toLowerCase() + " dragon, with " + c.hp.temp + " temporary HP.");
-        save(); renderAll();
-        return;
-      }
       if(on) c.effects[def.id] = v;
       else if(!startEffect(c, def.id, v)) return;
       logRoll(def.name, v + ".");
@@ -266,25 +255,8 @@ function choicePicker(c, def, on){
     }}));
   return wrap;
 }
-/* Heart of a Dragon (14): a Medium or a Large dragon, chosen before the
-   shape is taken (kept for the next time). */
-function dragonSizePicker(c){
-  var wrap = document.createElement("div");
-  wrap.className = "res-pick";
-  var sizes = [{value: "Medium", label: "Medium dragon"}, {value: "Large", label: "Large dragon (bite reach 10 ft)"}];
-  wrap.appendChild(themedPicker({key: "effect:dragon_size", groups: {"": sizes}, value: c.dragonSize==="Large" ? "Large" : "Medium", placeholder: "Size...", ariaLabel: "Dragon Shape: size",
-    onPick: function(v){
-      if(!setDragonSize(c, v)) return;
-      save(); renderAll();
-    }}));
-  return wrap;
-}
-/* How long it lasts: Dragon Shape's hours by druid level, else the data's words. */
+/* How long it lasts, in the data's words. */
 function effectDuration(c, def){
-  if(def.id==="dragon_shape"){
-    var hours = dragonShapeHours(c);
-    return "Up to " + hours + (hours===1 ? " hour" : " hours");
-  }
   return def.duration;
 }
 function slotPicker(c, def){
@@ -395,7 +367,6 @@ function effectSummary(c, id){
     if(star && classLevelOf(c, "Druid", "Circle of Stars") >= 14) stars.push("Resistance to bludgeoning, piercing and slashing");
     return stars.join(". ");
   }
-  if(id==="dragon_shape") return dragonShapeSummary(c);
   if(id==="wildfire_spirit") return "On arrival, each creature within 10 ft of it, other than you, makes a DEX save (DC " + druidDc(c) + ") or takes 2d6 fire" + (classLevelOf(c, "Druid", "Circle of Wildfire") >= 6 ? ". Enhanced Bond: +1d8 to one roll of a fire or healing spell, which can start from the spirit" : "");
   if(id==="hearth_of_moonlight") return "+5 to Stealth and Perception in the sphere, for you and your allies";
   if(id==="spirit_totem"){
@@ -519,22 +490,6 @@ function effectSummary(c, id){
   if(id==="steady_aim" && rovingAim(c)) return c.effects[id]==="used" ? "Advantage used" : "Advantage on your next attack roll";
   if(id==="steady_aim" || id==="take_aim") return c.effects[id]==="used" ? "Advantage used. Your speed is 0 until the end of your turn" : "Advantage on your next attack roll. Your speed is 0 until the end of your turn";
   return "";
-}
-/* Dragon Shape: what taking it gives, then what the shape is doing. */
-function dragonShapeSummary(c){
-  var drake = dragonShapeStats(c), on = !!drake;
-  if(!drake) drake = dragonShapeStats(c, true);
-  if(!drake) return "";
-  var lines = [];
-  if(on) lines.push((drake.size==="Large" ? "Large " : "") + drake.type + " dragon (" + drake.damage + ")");
-  else lines.push("Temporary HP equal to your hit point maximum (" + maxHp(c) + "), lost when you turn back");
-  lines.push("AC " + drake.ac + ", speed " + drake.walk + " ft, climb " + drake.climb + " ft" + (drake.fly ? ", fly " + drake.fly + " ft" : ""));
-  if(drake.resist) lines.push("Resistance to " + (on ? drake.damage : "your dragon's") + " damage");
-  if(drake.darkvision) lines.push(on ? "Darkvision " + computeDarkvision(c).range + " ft" : "Darkvision 60 ft, or 30 ft more than your race gives");
-  lines.push(drake.spells ? "Druid spells only with a slot of 3rd level or lower and no material components" : "You can't cast spells in the form");
-  // (Where its attacks are: their cards are with the weapons.)
-  if(on) lines.push((drake.claws ? "Your bite, claws" : "Your bite") + " and breath are on the Inventory tab");
-  return lines.join(". ");
 }
 function hasSongOfVictory(c){
   return (c.classes||[]).some(function(cl){ return cl.name==="Wizard" && cl.subclass==="Bladesinging" && (Number(cl.level)||1) >= 14; });

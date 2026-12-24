@@ -1,5 +1,5 @@
 import { save } from "../../core/state.js";
-import { landsAidDice, druidDc, resourceLeft as characterResourceLeft, clamp, maxHp, ordinal, spellSlotsLeft, spendSpellSlot, endWildShape, naturalRecoveryBudget, recoverableSlots, recoverSlots, balmDiceLimit, setCosmicOmen } from "../../core/helpers.js";
+import { landsAidDice, druidDc, resourceLeft as characterResourceLeft, clamp, maxHp, ordinal, spellSlotsLeft, spendSpellSlot, endWildShape, dragonShapeType, endDragonShape, naturalRecoveryBudget, recoverableSlots, recoverSlots, balmDiceLimit, setCosmicOmen } from "../../core/helpers.js";
 import { renderAll } from "../sheet.js";
 import { makeDiceSvg, makeDicesSvg } from "../../ui/svg-icons.js";
 import { openBottomSheet } from "../../ui/bottom-sheet.js";
@@ -76,23 +76,34 @@ function wildShapeExtras(c, r){
   if(row.childNodes.length) wrap.appendChild(row);
   return wrap.childNodes.length ? wrap : null;
 }
-/* "Your form: Wolf" and Turn back, while in a beast form. */
+/* "Your form: Wolf" (or "Red dragon") and Turn back, while in a beast
+   form or the Circle of Dragons' dragon shape. */
 function formLine(c){
-  if(!c.wildShape || c.wildShape.polymorph) return null;
+  var dragon = dragonShapeType(c);
+  if(!dragon && (!c.wildShape || c.wildShape.polymorph)) return null;
   var row = buttonRow();
   row.classList.add("ws-now");
   var t = document.createElement("span");
   t.className = "res-hint";
-  t.textContent = "Your form: " + c.wildShape.form;
+  t.textContent = "Your form: " + (dragon ? dragon + " dragon" : c.wildShape.form);
   row.appendChild(t);
-  var back = rollBtn("", "Turn back", "Bonus action on your turn", function(){
-    endWildShape(c);
-    logRoll("Wild Shape", "Back to your own shape.");
-    save(); renderAll();
-  });
-  back.setAttribute("aria-label", "Turn back from Wild Shape");
+  var back = rollBtn("", "Turn back", "Bonus action on your turn", function(){ turnBack(c); });
+  back.setAttribute("aria-label", dragon ? "Turn back from Dragon Shape" : "Turn back from Wild Shape");
   row.appendChild(back);
   return row;
+}
+/* Back to your own shape, from a beast form or the dragon shape (whose
+   temporary hit points go with it). */
+export function turnBack(c){
+  if(dragonShapeType(c)){
+    var lost = Number(c.hp && c.hp.temp) || 0;
+    endDragonShape(c);
+    logRoll("Dragon Shape", "Back to your own shape." + (lost ? " The " + lost + " temporary HP left are gone." : ""));
+  } else {
+    endWildShape(c);
+    logRoll("Wild Shape", "Back to your own shape.");
+  }
+  save(); renderAll();
 }
 /* Wild Resurgence (2024 druid 5): a use of Wild Shape for a level 1 slot. */
 function resurgenceRow(c, r){

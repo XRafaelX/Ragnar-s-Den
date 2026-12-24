@@ -301,8 +301,11 @@ function statTile(label, value, cls){
    sheet); opts.hpTile() replaces the Max HP tile (the HP trackers). The
    Compendium's Companions list shows it read-only. The Wild Shape tab's
    form card rolls as the character: opts.abilityRoll(key) for a score's
-   check, opts.attackSide(attack) for an attack's buttons, and
-   opts.bonusActions (entries from actEntry) under the actions. */
+   check, opts.attackSide(attack) for an attack's buttons, opts.actions
+   (entries from actEntry: a dragon's breath) after its own actions, and
+   opts.bonusActions under them. In a
+   bottom sheet (a Wild Shape form's), opts.fullTraits writes the traits
+   out in full: a tile there would open a second sheet over it. */
 export function renderStatBlock(card, s, name, opts){
   opts = opts || {};
   var block = ce("div", "comp-block");
@@ -371,7 +374,8 @@ export function renderStatBlock(card, s, name, opts){
     return actEntry(a.name, side, a.text);
   });
   if(attacks) acts.appendChild(attacks);
-  var actions = entryBlock("Actions", s.actions, function(a){
+  var actions = entryBlock("Actions", (s.actions || []).concat(opts.actions || []), function(a){
+    if(a.nodeType) return a;
     var side = [];
     if(a.save) side.push(tag(a.save + " save"));
     if(a.dice) side.push(opts.rolls ? rollButton(diceText(a.dice, a.bonus), function(){ rollDice(a.dice, a.bonus, name + ": " + a.name); }) : tag(diceText(a.dice, a.bonus)));
@@ -391,7 +395,13 @@ export function renderStatBlock(card, s, name, opts){
   if(acts.childNodes.length) body.appendChild(acts);
   if(body.childNodes.length < 2) body.classList.add("single");
 
-  var traits = traitBlock("Traits", s.traits, name, "Trait");
+  var traits = opts.fullTraits ? entryBlock("Traits", splitTraits(s.traits), function(e){
+    var p = ce("p", "comp-entry");
+    if(e.name){ var b = document.createElement("b"); b.textContent = e.name + ". "; p.appendChild(b); }
+    p.appendChild(document.createTextNode(e.text));
+    return p;
+  }) : traitBlock("Traits", s.traits, name, "Trait");
+  if(traits && opts.fullTraits) traits.classList.add("comp-traits");
   if(traits) body.appendChild(traits);
   var riding = traitBlock("Riding", s.riding, name, "Riding");
   if(riding) body.appendChild(riding);
