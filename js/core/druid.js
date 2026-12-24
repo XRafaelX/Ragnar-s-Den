@@ -8,13 +8,14 @@
    form's hit points (so every heal and rest reads them as it always does),
    `normal` holds the character's own until they turn back. The form's STR,
    DEX and CON replace theirs in ability-scores.js; AC, speed, senses and
-   skills ask here. */
-import { mod, profBonus } from "./basics.js";
+   skills ask here. The Circle of Dragons' Dragon Shape is an Active effect
+   instead (you keep your own statistics): see its section below. */
+import { mod, profBonus, fmtMod } from "./basics.js";
 import { classLevelOf, isDruid2024, classEntryOf } from "./class-features.js";
 import { entryChoices } from "./class-picks.js";
 import { LAND_WARDS } from "../data/druid-2024.js";
 import { abilityScore } from "./ability-scores.js";
-import { resourceLeft, effectOn, endEffect } from "./effects.js";
+import { resourceLeft, effectOn, endEffect, startEffect, characterEffects } from "./effects.js";
 import { characterResources } from "./character-resources.js";
 import { WILD_SHAPE_FORMS, WILD_SHAPE_ELEMENTALS, wildShapeForm } from "../data/wild-shapes.js";
 
@@ -114,6 +115,8 @@ export function startWildShape(c, name){
     c.resourcesUsed[USES] = res.used + wildShapeCost(name);
   }
   endEffect(c, "symbiotic_entity");
+  // (A beast form ends Dragon Shape, and the temporary hit points it gave.)
+  endEffect(c, "dragon_shape");
   var form = wildShapeForm(name);
   // The 2024 Wild Shape keeps your own hit points, with temporary ones on top
   // (three times the druid level for the Moon). They don't stack: keep the higher.
@@ -246,6 +249,9 @@ export function druidResistances(c){
   var out = [], ward = landWard(c);
   if(ward) out.push({type: ward, source: "Nature's Ward"});
   if(effectOn(c, "wrath_of_the_sea") && circle(c, "Circle of the Sea") >= 10) ["cold", "lightning", "thunder"].forEach(function(t){ out.push({type: t, source: "Stormborn"}); });
+  // Draconic Magic (Circle of Dragons 10): your dragon's damage type, in the shape.
+  var drake = dragonShapeStats(c);
+  if(drake && drake.resist) out.push({type: drake.damage, source: "Draconic Magic"});
   return out;
 }
 /* Beast Spells (druid 18). */
@@ -254,6 +260,9 @@ export function hasBeastSpells(c){
 }
 /* What the Spells tab says while transformed, or "". */
 export function wildShapeSpellNote(c){
+  var drake = dragonShapeStats(c);
+  if(drake) return drake.spells ? "Draconic Magic: in your dragon shape you can cast druid spells that use a spell slot of 3rd level or lower and need no material components."
+    : "You can't cast spells in your dragon shape.";
   if(!c.wildShape) return "";
   if(c.wildShape.polymorph) return "You can't speak or cast spells in this form. Polymorph needs your concentration.";
   if(hasBeastSpells(c) && isDruid2024(c)) return "Beast Spells: you can cast spells in this form, except one with a material component that has a cost or is consumed.";
@@ -363,4 +372,86 @@ export function faithfulSummonsReady(c){
 export function defileGround(c){
   var lv = circle(c, "Circle of the Blighted");
   return {die: lv >= 14 ? 8 : lv >= 10 ? 6 : 4, radius: lv >= 10 ? 20 : 10};
+}
+
+/* ---- Circle of Dragons ----
+   The Griffon's Saddlebag Book 2 (pp. 214 and 215), checked on the printed
+   page 2026-12-24. Dragon Shape is the Active effect `dragon_shape`, kept
+   as the type of dragon picked. You keep your own statistics and hit
+   points, with temporary ones equal to your hit point maximum that go when
+   you turn back (endEffect clears them). While it's on, the shape's AC
+   (13 + DEX, at most +2, up to 16 at level 14) replaces armor, shield and
+   items, like a beast form's. c.dragonSize is "Large" when Heart of a
+   Dragon (14) makes you one. */
+export var DRAGON_SHAPE_TYPES = {Black: "acid", Blue: "lightning", Brass: "fire", Bronze: "lightning", Copper: "acid", Gold: "fire", Green: "poison", Red: "fire", Silver: "cold", White: "cold"};
+function dragonsLevel(c){ return circle(c, "Circle of Dragons"); }
+/* The type of dragon while in the shape, or "". */
+export function dragonShapeType(c){
+  return effectOn(c, "dragon_shape") && DRAGON_SHAPE_TYPES[c.effects.dragon_shape] ? c.effects.dragon_shape : "";
+}
+/* How long the shape lasts: half the druid level in hours, rounded down. */
+export function dragonShapeHours(c){ return Math.max(1, Math.floor(druidLevel(c) / 2)); }
+/* Take the shape: a beast form ends first, the use of Wild Shape is paid
+   and the temporary hit points are your hit point maximum, read once the
+   beast form is gone (`hpMaxOf(c)`: vitals.js's maxHp, which a form's own
+   maximum stands in for). They don't stack: keep the higher. False if it
+   can't start. */
+export function startDragonShape(c, type, hpMaxOf){
+  if(!DRAGON_SHAPE_TYPES[type]) return false;
+  var e = characterEffects(c).find(function(x){ return x.def.id==="dragon_shape"; });
+  if(!e || e.on || e.why) return false;
+  if(c.wildShape) endWildShape(c);
+  if(!startEffect(c, "dragon_shape", type)) return false;
+  delete c.dragonSize;
+  if(!c.hp) c.hp = {max: 0, current: 0, temp: 0};
+  var hpMax = hpMaxOf(c);
+  if(hpMax > (Number(c.hp.temp)||0)) c.hp.temp = hpMax;
+  return true;
+}
+/* Back to your own shape (a bonus action, or falling unconscious). */
+export function endDragonShape(c){
+  if(c.effects && c.effects.dragon_shape) endEffect(c, "dragon_shape");
+}
+/* Heart of a Dragon (14): a Large dragon if you like, its bite with a 10-ft reach. */
+export function dragonCanBeLarge(c){ return dragonsLevel(c) >= 14; }
+export function setDragonSize(c, size){
+  if(!dragonShapeType(c) || !dragonCanBeLarge(c)) return false;
+  if(size==="Large") c.dragonSize = "Large"; else delete c.dragonSize;
+  return true;
+}
+/* The shape's numbers now, or null outside it: {type, damage, acBase, dex
+   (at most +2), ac, walk, climb, fly, size, darkvision (from 6), resist
+   (from 10), spells (from 10)}. With `preview`, what taking it would give
+   (type and damage "" until it's on), for a druid of the circle. */
+export function dragonShapeStats(c, preview){
+  var type = dragonShapeType(c);
+  if(!type && !(preview && dragonsLevel(c))) return null;
+  var lv = dragonsLevel(c), dex = Math.min(mod(abilityScore(c, "dex")), 2);
+  var base = lv >= 14 ? 16 : lv >= 10 ? 15 : lv >= 6 ? 14 : 13;
+  return {type: type, damage: type ? DRAGON_SHAPE_TYPES[type] : "", acBase: base, dex: dex, ac: base + dex, walk: 30, climb: 30,
+    fly: lv >= 14 ? 40 : lv >= 10 ? 30 : 0, size: type && dragonCanBeLarge(c) && c.dragonSize==="Large" ? "Large" : "Medium",
+    darkvision: lv >= 6, resist: lv >= 10, spells: lv >= 10};
+}
+/* The AC box while in the shape, shaped like computeArmorClass's, or null. */
+export function dragonShapeArmorClass(c){
+  var s = dragonShapeStats(c);
+  if(!s) return null;
+  return {value: s.ac, breakdown: "Dragon Shape: " + s.acBase + " + DEX (" + fmtMod(s.dex) + ", at most +2)", short: "Dragon Shape " + s.acBase + " + DEX"};
+}
+/* The shape's walking speed and its others (fly, then climb), shaped like
+   computeSpeed's `others`, or null. */
+export function dragonShapeSpeeds(c){
+  var s = dragonShapeStats(c);
+  if(!s) return null;
+  var others = [];
+  if(s.fly) others.push({type: "fly", value: s.fly, when: "", source: s.fly===40 ? "Heart of a Dragon" : "Draconic Magic"});
+  others.push({type: "climb", value: s.climb, when: "", source: "Dragon Shape"});
+  return {walk: s.walk, others: others};
+}
+/* Improved Dragon Shape (6): darkvision 60 ft in the shape, or 30 ft more
+   than the race gives (`raceRange`). 0 when it gives none. */
+export function dragonShapeDarkvision(c, raceRange){
+  var s = dragonShapeStats(c);
+  if(!s || !s.darkvision) return 0;
+  return raceRange ? raceRange + 30 : 60;
 }

@@ -6,7 +6,7 @@
    (vitals.js), the saves card's automatic failures. A character at 0 HP
    is unconscious without it being stored, so healing wakes them. */
 import { CONDITIONS } from "../data/conditions.js";
-import { endWildShape } from "./druid.js";
+import { endWildShape, endDragonShape } from "./druid.js";
 import { classEntryOf } from "./class-features.js";
 import { hpMaxLocked } from "./wizard.js";
 
@@ -58,7 +58,8 @@ export function hasCondition(c, id){
 export function addCondition(c, id){
   if(!conditionDef(id)) return [];
   if(!Array.isArray(c.conditions)) c.conditions = [];
-  if(id==="unconscious") endWildShape(c); // Wild Shape ends if you fall unconscious.
+  // Wild Shape and Dragon Shape end if you fall unconscious.
+  if(id==="unconscious"){ endWildShape(c); endDragonShape(c); }
   var added = [];
   [id].concat(id==="unconscious" ? ["prone"] : []).forEach(function(x){
     if(c.conditions.indexOf(x)===-1){ c.conditions.push(x); added.push(x); }

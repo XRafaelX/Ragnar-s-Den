@@ -198,6 +198,17 @@ export var TOGGLE_EFFECTS = [
   {id:"defile_ground", name:"Defile Ground", className:"Druid", subclass:"Circle of the Blighted", level:2,
     cost:{resource:"defile_ground", amount:1}, duration:"1 minute",
     hint:"Bonus action: centered on a point within 60 ft. A bonus action moves it up to 30 ft. Flying creatures are unaffected."},
+  // The Griffon's Saddlebag Book 2 (pp. 214 and 215), checked on the printed
+  // page 2026-12-24. Its duration (half the druid level in hours) is worked
+  // out on the card. A short rest doesn't end it. Its rules are in
+  // js/core/druid.js (startDragonShape, dragonShapeStats).
+  {id:"dragon_shape", name:"Dragon Shape", className:"Druid", subclass:"Circle of Dragons", level:2,
+    cost:{resource:"wild_shape", amount:1}, duration:"Hours: half your druid level", staysRest:true, endLabel:"Turn back",
+    choose:{placeholder:"Choose a type of dragon...", options:[
+      {value:"Black", label:"Black (acid)"}, {value:"Blue", label:"Blue (lightning)"}, {value:"Brass", label:"Brass (fire)"},
+      {value:"Bronze", label:"Bronze (lightning)"}, {value:"Copper", label:"Copper (acid)"}, {value:"Gold", label:"Gold (fire)"},
+      {value:"Green", label:"Green (poison)"}, {value:"Red", label:"Red (fire)"}, {value:"Silver", label:"Silver (cold)"}, {value:"White", label:"White (cold)"}]},
+    hint:"Bonus action instead of a beast form. You keep your own statistics. A bonus action turns you back, and so does falling unconscious or dropping to 0 hit points."},
   // Player's Handbook (p. 46), checked on 5etools' data 2026-10-29. With
   // Reckless Abandon (Battlerager 6) it gives temporary HP while raging.
   {id:"reckless_attack", name:"Reckless Attack", className:"Barbarian", level:2, duration:"Until your next turn",

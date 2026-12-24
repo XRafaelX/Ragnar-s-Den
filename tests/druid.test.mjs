@@ -380,3 +380,155 @@ test("Dragon Shape: the breath's DEX save uses the spell save DC", () => {
   assert.equal(feature(druid("Circle of Dragons", 14), "Dragon Shape").dcs[0].chip, "DEX DC 17");
   assert.equal(H.druidDc(druid("Circle of Dragons", 14)), 17);
 });
+
+/* Circle of Dragons, Phase 2 (2026-12-24): Dragon Shape as an Active
+   effect. Its type of dragon, a use of Wild Shape, temporary hit points
+   equal to the hit point maximum, the shape's AC in place of armor, its
+   speeds, darkvision, resistance and the Spells tab's note, and what ends it. */
+import { shortRest, longRest } from "../js/core/rest.js";
+const dragon = (lv, extra) => druid("Circle of Dragons", lv, extra);
+const take = (c, type = "Red") => H.startDragonShape(c, type, H.maxHp);
+
+test("Dragon Shape: a use of Wild Shape, the type of dragon, and temporary HP equal to your HP maximum", () => {
+  const c = dragon(2);
+  const fx = H.characterEffects(c).find((e) => e.def.id === "dragon_shape");
+  assert.ok(fx && !fx.on && !fx.why, "a druid 2 of the circle can take it");
+  assert.equal(fx.def.choose.options.length, 10);
+  assert.equal(H.startDragonShape(c, "Purple", H.maxHp), false, "only the book's ten dragons");
+  assert.equal(take(c, "Silver"), true);
+  assert.equal(c.effects.dragon_shape, "Silver");
+  assert.equal(H.resourceLeft(c, "Druid:wild_shape"), 1, "one of the two uses spent");
+  assert.equal(c.hp.temp, 16, "temporary HP equal to the HP maximum (16)");
+  assert.deepEqual(H.dragonShapeStats(c).damage, "cold");
+  assert.equal(take(c, "Red"), false, "already in the shape");
+  // Higher temporary HP you already have are kept: they don't stack.
+  const tough = dragon(2, { hp: { max: 16, current: 16, temp: 20 } });
+  take(tough);
+  assert.equal(tough.hp.temp, 20);
+  // No uses left: it can't start.
+  const spent = dragon(2, { resourcesUsed: { "Druid:wild_shape": 2 } });
+  assert.equal(take(spent), false);
+  assert.equal(spent.hp.temp, 0);
+  // Other circles don't have it.
+  assert.ok(!H.characterEffects(druid("Circle of the Moon", 14)).some((e) => e.def.id === "dragon_shape"));
+  // A 2024 druid of the circle takes it from level 3.
+  const late = dragon(3);
+  late.classes[0].edition = "2024";
+  assert.ok(H.characterEffects(late).some((e) => e.def.id === "dragon_shape" && !e.why));
+});
+
+test("Dragon Shape: its AC replaces armor, 13 to 16 + DEX (at most +2)", () => {
+  const plate = { id: "p", name: "Hide", type: "armor", category: "medium", baseAC: 12, equipped: true };
+  const shield = { id: "s", name: "Shield", type: "armor", category: "shield", baseAC: 2, equipped: true };
+  const c = dragon(2, { inventory: [plate, shield], acMisc: 1 });
+  assert.equal(H.computeArmorClass(c).value, 17, "hide 12 + DEX 2 + shield 2 + misc 1 before");
+  take(c);
+  assert.deepEqual([H.computeArmorClass(c).value, H.computeArmorClass(c).short], [15, "Dragon Shape 13 + DEX"]);
+  // DEX 18 (+4) still adds only +2.
+  const quick = dragon(6, { abilities: Object.assign({}, ABIL, { dex: 18 }) });
+  take(quick);
+  assert.equal(H.computeArmorClass(quick).value, 16);
+  assert.match(H.computeArmorClass(quick).breakdown, /14 \+ DEX \(\+2, at most \+2\)/);
+  assert.deepEqual([10, 14].map((lv) => { const d = dragon(lv); take(d); return H.computeArmorClass(d).value; }), [17, 18]);
+  H.endDragonShape(c);
+  assert.equal(H.computeArmorClass(c).value, 17, "back to the armor");
+});
+
+test("Dragon Shape: speed 30 and climb 30, flying 30 ft from 10 and 40 ft from 14", () => {
+  const elf = dragon(2, { race: "Wood Elf", speed: 35 });
+  assert.equal(H.computeSpeed(elf).value, 35);
+  take(elf);
+  assert.equal(H.computeSpeed(elf).value, 30, "the shape's walking speed, not the elf's 35");
+  assert.deepEqual(H.computeSpeed(elf).others.map((o) => o.type + " " + o.value), ["climb 30"]);
+  // A bonus to your speed still counts (Mobile: +10).
+  const mobile = dragon(2, { feats: [{ name: "Mobile" }] });
+  take(mobile);
+  assert.equal(H.computeSpeed(mobile).value, 40);
+  const ten = dragon(10), fourteen = dragon(14);
+  take(ten); take(fourteen);
+  assert.deepEqual(H.computeSpeed(ten).others.map((o) => o.type + " " + o.value + " " + o.source), ["fly 30 Draconic Magic", "climb 30 Dragon Shape"]);
+  assert.deepEqual(H.computeSpeed(fourteen).others.map((o) => o.type + " " + o.value), ["fly 40", "climb 30"]);
+  H.endDragonShape(fourteen);
+  assert.deepEqual(H.computeSpeed(fourteen).others, []);
+});
+
+test("Dragon Shape: darkvision from 6, resistance from 10, and the Spells tab's note", () => {
+  // A human: none, then 60 ft at 6 (not at 2). An elf: 60, then 90.
+  const human = (lv) => dragon(lv, { race: "Human" });
+  const two = human(2), six = human(6), elf = dragon(6, { race: "Wood Elf" });
+  [two, six, elf].forEach((c) => take(c));
+  assert.deepEqual([two, six, elf].map((c) => H.computeDarkvision(c).range), [0, 60, 90]);
+  assert.ok(H.computeDarkvision(elf).sources.includes("Improved Dragon Shape"));
+  // Resistance to the dragon's damage type at 10, only in the shape.
+  const ten = dragon(10);
+  assert.deepEqual(H.druidResistances(ten), []);
+  take(ten, "Green");
+  assert.deepEqual(H.druidResistances(ten), [{ type: "poison", source: "Draconic Magic" }]);
+  assert.deepEqual(H.druidResistances(six), [], "not at 6");
+  // No spells in the form, then druid spells of 3rd level or lower from 10.
+  assert.equal(H.wildShapeSpellNote(two), "You can't cast spells in your dragon shape.");
+  assert.match(H.wildShapeSpellNote(ten), /^Draconic Magic: .*3rd level or lower.*no material components/);
+  H.endDragonShape(ten);
+  assert.equal(H.wildShapeSpellNote(ten), "");
+});
+
+test("Dragon Shape: turning back loses the temporary HP, and a short rest doesn't end it", () => {
+  const c = dragon(6);
+  take(c);
+  H.takeDamage(c, 10);
+  assert.deepEqual([c.hp.temp, c.hp.current], [38, 48], "the temporary HP take it first");
+  shortRest(c);
+  assert.equal(H.dragonShapeType(c), "Red", "a short rest doesn't end it");
+  assert.equal(c.hp.temp, 38);
+  H.endDragonShape(c);
+  assert.deepEqual([c.effects.dragon_shape, c.hp.temp, c.hp.current], [undefined, 0, 48]);
+  // A long rest ends it.
+  take(c);
+  longRest(c);
+  assert.equal(H.dragonShapeType(c), "");
+  // Falling unconscious ends it.
+  take(c);
+  H.addCondition(c, "unconscious");
+  assert.deepEqual([H.dragonShapeType(c), c.hp.temp], ["", 0]);
+  // Dropping to 0 hit points ends it.
+  const down = dragon(2);
+  take(down);
+  H.takeDamage(down, 40);
+  assert.equal(H.dragonShapeType(down), "");
+});
+
+test("Dragon Shape and a beast form end each other", () => {
+  // From a wolf to a dragon: the wolf's hit points go, yours come back.
+  const c = dragon(4);
+  c.hp.current = 20;
+  H.startWildShape(c, "Wolf");
+  assert.equal(c.hp.current, 11);
+  take(c);
+  assert.deepEqual([c.wildShape, c.hp.current, c.hp.temp, H.resourceLeft(c, "Druid:wild_shape")], [undefined, 20, 32, 0]);
+  // From a dragon to a beast (a 2024 druid): the dragon's temporary HP go
+  // first, then the beast form's own (the druid level).
+  const late = dragon(4);
+  late.classes[0].edition = "2024";
+  take(late);
+  assert.equal(late.hp.temp, 32);
+  H.startWildShape(late, "Wolf");
+  assert.deepEqual([H.dragonShapeType(late), late.hp.temp], ["", 4]);
+});
+
+test("Heart of a Dragon: a Large dragon from 14, Medium again each time", () => {
+  const c = dragon(10);
+  take(c);
+  assert.equal(H.setDragonSize(c, "Large"), false, "not before 14");
+  const old = dragon(14);
+  assert.equal(H.setDragonSize(old, "Large"), false, "not outside the shape");
+  take(old);
+  assert.equal(H.dragonShapeStats(old).size, "Medium");
+  assert.equal(H.setDragonSize(old, "Large"), true);
+  assert.equal(H.dragonShapeStats(old).size, "Large");
+  H.endDragonShape(old);
+  old.resourcesUsed = {};
+  take(old);
+  assert.equal(H.dragonShapeStats(old).size, "Medium");
+  assert.equal(H.dragonShapeHours(old), 7);
+  assert.deepEqual([2, 3, 5].map((lv) => H.dragonShapeHours(dragon(lv))), [1, 1, 2]);
+});

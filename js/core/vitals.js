@@ -21,7 +21,7 @@ import { defensiveFlourish } from "./bard.js";
 import { stoneBenefit, wardLeft, durableMagicOn } from "./wizard.js";
 import { soulOfArtificeBonus, armorerEntry, armorModelDef } from "./artificer.js";
 import { danceFootwork } from "./bard.js";
-import { wildForm, wildShapeSpeeds, wildShapeArmorClass, wildShapeSenses, incarnationAc, moonConBonus } from "./druid.js";
+import { wildForm, wildShapeSpeeds, wildShapeArmorClass, wildShapeSenses, incarnationAc, moonConBonus, dragonShapeArmorClass, dragonShapeSpeeds, dragonShapeDarkvision } from "./druid.js";
 import { hasFightingStyle, isRangedWeapon } from "./equipment.js";
 import { holsterSpeedParts, coinAcBonus, magicBonusOf, magicItemAcBonuses, magicItemSaveBonuses } from "./magic-items.js";
 import { infusionSpeedParts } from "./infusion-effects.js";
@@ -193,10 +193,11 @@ export function computeSpeed(c){
   if(strReq) parts.push({name: body.name || "Heavy armor", value: -10, why: "needs STR " + strReq});
   // Wild Shape: the form's speeds, plus what your features still add.
   if(stoneBenefit(c)==="Speed") parts.push({name: "Transmuter's Stone", value: 10});
-  var form = wildForm(c);
-  if(form) parts = parts.filter(function(p){ return p.value > 0; });
+  // Dragon Shape (Circle of Dragons): 30 ft and climb 30 ft, flying from 10.
+  var form = wildForm(c), drake = form ? null : dragonShapeSpeeds(c);
+  if(form || drake) parts = parts.filter(function(p){ return p.value > 0; });
   var mobile = parts.reduce(function(a, p){ return a + p.value; }, 0);
-  var walk = Math.max(0, (form ? form.speed.walk||0 : Number(c.speed)||0) + mobile);
+  var walk = Math.max(0, (form ? form.speed.walk||0 : drake ? drake.walk : Number(c.speed)||0) + mobile);
   var list = [], bonus = {};
   var race = RACE_DATA[c.race];
   var rs = race && race.speed || {};
@@ -246,6 +247,7 @@ export function computeSpeed(c){
     return o.when && !always.some(function(a){ return a.type===o.type && a.value >= o.value; });
   }));
   if(form) others = wildShapeSpeeds(form);
+  else if(drake) others = drake.others;
   // Wind Soul: flight shared, yours drops to 30 ft.
   if(effectOn(c, "wind_soul_shared")) others.forEach(function(o){ if(o.type==="fly" && o.source==="Wind Soul") o.value = 30; });
   // Grappled, restrained or unable to move: 0, bonuses and all. Exhaustion
@@ -264,7 +266,7 @@ export function computeSpeed(c){
    manual number, with Barbarian/Monk Unarmored Defense honored when no
    body armor is equipped. c.acMisc covers anything else (rings, feats). */
 export function computeArmorClass(c){
-  var shape = wildShapeArmorClass(c);
+  var shape = wildShapeArmorClass(c) || dragonShapeArmorClass(c);
   if(shape) return shape;
   var dexMod = mod(abilityScore(c, "dex"));
   var items = (c.inventory||[]).filter(function(i){ return i.type==="armor" && i.equipped; });
@@ -502,6 +504,9 @@ export function computeDarkvision(c){
   raceChoiceEffects(c).forEach(function(e){
     if(e.darkvision > range){ range = e.darkvision; sources.push(e.name); }
   });
+  // Improved Dragon Shape (Circle of Dragons 6): in the shape, 60 ft or the race's 30 ft further.
+  var drakeSight = dragonShapeDarkvision(c, range);
+  if(drakeSight > range){ range = drakeSight; sources.push("Improved Dragon Shape"); }
   (c.classes||[]).forEach(function(cl){
     classFeatureList(cl).forEach(function(f){
       var dv = f.darkvision;

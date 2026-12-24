@@ -153,6 +153,11 @@ export function startEffect(c, id, slotLevel){
 export function endEffect(c, id){
   if(c.concentration && c.concentration.effect===id) delete c.concentration;
   if(!c.effects) return;
+  // Dragon Shape: turning back loses the temporary hit points that are left.
+  if(id==="dragon_shape" && c.effects[id]){
+    if(c.hp) c.hp.temp = 0;
+    delete c.dragonSize;
+  }
   delete c.effects[id];
   TOGGLE_EFFECTS.forEach(function(d){ if((d.requires||[]).indexOf(id)!==-1) endEffect(c, d.id); });
 }
