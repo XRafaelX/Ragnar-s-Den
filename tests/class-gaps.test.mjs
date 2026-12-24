@@ -56,7 +56,10 @@ test("the 2024 druid's Known Forms: 4, 6, 8, and only those once chosen", () => 
   assert.deepEqual([1, 2, 4, 8, 20].map((lv) => knownFormsMax(d(lv))), [0, 4, 6, 8, 8]);
   const c = d(4);
   assert.deepEqual(knownForms(c), []);
-  assert.equal(wildShapeOptions(c).length, wildShapeEligible(c).length, "none chosen: every eligible form");
+  // (Since 2026-12-24: a 2024 druid takes only a known form, so with none
+  // chosen there is nothing to take yet; the Forms card asks for them.)
+  assert.deepEqual(wildShapeOptions(c), [], "none chosen: no form to take yet");
+  assert.equal(H.wildShapeProblem(c, "Wolf"), "Not one of your forms yet.");
   assert.ok(learnForm(c, "Wolf") && learnForm(c, "Rat"));
   assert.ok(!learnForm(c, "Wolf"), "not twice");
   assert.ok(!learnForm(c, "Giant Eagle"), "not one the level doesn't allow (flying, CR 1)");

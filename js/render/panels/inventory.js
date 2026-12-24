@@ -1363,7 +1363,8 @@ function renderDragonBreathCard(c, b){
     picker = document.createElement("div");
     picker.className = "res-pick inv-breath-pick";
     var dragons = Object.keys(DRAGON_SHAPE_TYPES).map(function(k){ return {value: k, label: k + " (" + DRAGON_SHAPE_TYPES[k] + ")"}; });
-    picker.appendChild(themedPicker({key: "breath:dragon", groups: {"": dragons}, value: b.dragon, placeholder: "Choose a type of dragon...", ariaLabel: "Breath Weapon: type of dragon",
+    // (Ten dragons: a sheet from the bottom on a phone.)
+    picker.appendChild(themedPicker({key: "breath:dragon", groups: {"": dragons}, value: b.dragon, placeholder: "Choose a type of dragon...", ariaLabel: "Breath Weapon: type of dragon", sheet: true,
       onPick: function(v){ if(setDragonBreath(c, v)){ save(); renderAll(); } }}));
   }
   breathBlock(card, c, r, {

@@ -653,7 +653,12 @@
 .cd-sheet-act{margin-top:14px;justify-content:flex-start;}
 .cd-sheet-act .cd-reason{max-width:none;text-align:left;}
 
-/* The 2024 druid's Known Forms on the Wild Shape row (js/render/panels/druid.js). */
+/* The Wild Shape tab's Forms card (js/render/panels/wild-shape.js): the
+   uses left, then a 2024 druid's Known forms and the picker. On Vitals,
+   the Wild Shape row's "Your form: Wolf" line with Turn back. */
+.ws-uses{margin:0;}
+.ws-now{align-items:center;}
+.ws-now .res-hint{margin-top:0;color:var(--text-on-parch);}
 .ws-known{display:flex;flex-direction:column;gap:6px;margin-top:8px;}
 .ws-known-head{font-size:12px;font-weight:600;color:var(--text-on-parch-dim);}
 .ws-known-chips{display:flex;flex-wrap:wrap;gap:6px;}

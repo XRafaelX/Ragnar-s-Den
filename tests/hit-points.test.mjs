@@ -73,7 +73,7 @@ test("takeDamage: carried-over damage can drop you to 0", () => {
 });
 
 test("takeDamage: the 2024 Wild Shape keeps your own hit points, temporary ones on top", () => {
-  const c = char([{ name: "Druid", subclass: "Circle of the Land (2024)", level: 4, edition: "2024" }], { max: 30, current: 24 });
+  const c = char([{ name: "Druid", subclass: "Circle of the Land (2024)", level: 4, edition: "2024", wildShapeForms: ["Wolf"] }], { max: 30, current: 24 });
   assert.ok(H.startWildShape(c, "Wolf"));
   assert.equal(c.wildShape.own, true);
   const temp = c.hp.temp;

@@ -48,6 +48,10 @@ export function wildShapeLimit(c){
   if(moon) cr = lv >= 6 ? Math.floor(lv / 3) : 1;
   return {cr: cr, fly: lv >= 8, swim: lv >= 4, elemental: moon && lv >= 10, hours: Math.max(1, Math.floor(lv / 2))};
 }
+/* A druid with Wild Shape uses (level 2): the sheet's Wild Shape tab. */
+export function hasWildShape(c){
+  return characterResources(c).some(function(r){ return r.key===USES; });
+}
 /* Every form the druid's level (and circle) allows. */
 export function wildShapeEligible(c){
   var limit = wildShapeLimit(c);
@@ -87,11 +91,13 @@ export function forgetForm(c, name){
   cl.wildShapeForms = knownForms(c).filter(function(n){ return n!==name; });
   return true;
 }
-/* The forms the druid can take now: a 2024 druid's known ones (once any
-   are chosen) that the level still allows, else every eligible form. */
+/* The forms the druid can take now: every eligible form for a 2014 druid,
+   and only a 2024 druid's known ones that the level still allows (none
+   until they're chosen: the Wild Shape tab's Forms card asks for them). */
 export function wildShapeOptions(c){
-  var eligible = wildShapeEligible(c), known = knownForms(c);
-  if(!known.length) return eligible;
+  var eligible = wildShapeEligible(c);
+  if(!druid2024Entry(c)) return eligible;
+  var known = knownForms(c);
   return eligible.filter(function(f){ return known.indexOf(f.name)!==-1; });
 }
 /* Elemental Wild Shape takes two uses at once. */

@@ -10,6 +10,8 @@ import { renderSpellsPanel } from "./panels/spells.js";
 import { renderInventoryPanel } from "./panels/inventory.js";
 import { renderJournalPanel } from "./panels/journal.js";
 import { renderCompanionsPanel } from "./panels/companions.js";
+import { renderWildShapePanel } from "./panels/wild-shape.js";
+import { hasWildShape } from "../core/druid.js";
 import { characterCompanions, unseenCompanions, markCompanionsSeen, newCompanionsText } from "../core/companions.js";
 import { showActionToast } from "../ui/toast.js";
 import { renderRollLog } from "../dice/dice.js";
@@ -27,15 +29,18 @@ export var TABS = [
   ["abilities","Abilities & Skills"],
   ["features","Features & Feats"],
   ["spells","Spells"],
+  ["wildshape","Wild Shape"],
   ["companions","Companions"],
   ["inventory","Inventory"],
   ["journal","Journal"]
 ];
-/* Spells shows for casters (or a granted spell); Companions only for a
-   character with a companion (Steel Defender, drake, ...). */
+/* Spells shows for casters (or a granted spell); Wild Shape for a druid
+   with its uses; Companions only for a character with a companion (Steel
+   Defender, drake, ...). */
 export function visibleTabs(c){
   return TABS.filter(function(t){
     if(t[0]==="spells") return hasSpellsTab(c);
+    if(t[0]==="wildshape") return hasWildShape(c);
     if(t[0]==="companions") return characterCompanions(c).length > 0;
     return true;
   });
@@ -166,6 +171,7 @@ export function renderAll(){
     abilities: renderAbilitiesPanel,
     features: renderFeaturesPanel,
     spells: renderSpellsPanel,
+    wildshape: renderWildShapePanel,
     companions: renderCompanionsPanel,
     inventory: renderInventoryPanel,
     journal: renderJournalPanel

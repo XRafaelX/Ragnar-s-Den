@@ -242,7 +242,11 @@ function openEffectSheet(e, summary, cost, lasts){
 function choicePicker(c, def, on){
   var wrap = document.createElement("div");
   wrap.className = "res-pick";
+  // A long list (Dragon Shape's ten dragons) opens as a sheet from the
+  // bottom on a phone, where it would run under the next card and the
+  // dice button. A short one stays under its button.
   wrap.appendChild(themedPicker({key: "effect:" + def.id, groups: {"": def.choose.options}, value: on ? c.effects[def.id] : "", placeholder: def.choose.placeholder, ariaLabel: def.name + ": choose",
+    sheet: def.choose.options.length > 6,
     onPick: function(v){
       var before = concentratingOn(c);
       if(def.id==="dragon_shape"){

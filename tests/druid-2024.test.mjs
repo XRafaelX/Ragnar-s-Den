@@ -84,13 +84,14 @@ test("the Beast Shapes table: CR, flying, swimming at any level", () => {
   assert.equal(H.wildShapeLimit(druid(4)).cr, 1/2);
   assert.deepEqual([H.wildShapeLimit(druid(8)).cr, H.wildShapeLimit(druid(8)).fly], [1, true]);
   assert.deepEqual([3, 6, 9, 12].map((l) => H.wildShapeLimit(druid(l, "Circle of the Moon (2024)")).cr), [1, 2, 3, 4]);
-  assert.ok(!H.wildShapeOptions(druid(20, "Circle of the Moon (2024)")).some((f) => /Elemental/.test(f.name)), "no elementals in 2024");
-  assert.ok(H.wildShapeOptions(druid(2)).some((f) => f.speed.swim), "a swimmer at level 2");
+  assert.ok(!H.wildShapeEligible(druid(20, "Circle of the Moon (2024)")).some((f) => /Elemental/.test(f.name)), "no elementals in 2024");
+  assert.ok(H.wildShapeEligible(druid(2)).some((f) => f.speed.swim), "a swimmer at level 2");
 });
 
 test("a 2024 form keeps your hit points and adds temporary ones", () => {
   const c = druid(5);
   c.hp.current = 30;
+  assert.ok(H.learnForm(c, "Wolf"), "a known form first");
   assert.ok(H.startWildShape(c, "Wolf"));
   assert.deepEqual([c.hp.current, c.hp.temp, maxHp(c)], [30, 5, 40]);
   assert.equal(H.wildShapeDamage(c, 7), 7, "damage reaches you, after the temporary hit points");
@@ -99,7 +100,7 @@ test("a 2024 form keeps your hit points and adds temporary ones", () => {
   assert.equal(c.wildShape, undefined);
   const moon = druid(6, "Circle of the Moon (2024)");
   moon.hp.temp = 4;
-  H.startWildShape(moon, "Brown Bear");
+  assert.ok(H.learnForm(moon, "Brown Bear") && H.startWildShape(moon, "Brown Bear"));
   assert.equal(moon.hp.temp, 18, "three times the level for the Moon");
   assert.equal(computeArmorClass(moon).value, 16, "13 + WIS beats the bear's 11");
   assert.match(computeSave(moon, "con").breakdown, /Improved Circle Forms \(\+3\)/);

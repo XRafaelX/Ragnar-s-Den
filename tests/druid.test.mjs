@@ -517,7 +517,7 @@ test("Dragon Shape and a beast form end each other", () => {
   late.classes[0].edition = "2024";
   take(late);
   assert.equal(late.hp.temp, 32);
-  H.startWildShape(late, "Wolf");
+  assert.ok(H.learnForm(late, "Wolf") && H.startWildShape(late, "Wolf"), "a known form (2024)");
   assert.deepEqual([H.dragonShapeType(late), late.hp.temp], ["", 4]);
 });
 
@@ -688,7 +688,7 @@ test("Wild Shape: a short rest ends a 1-hour beast form (druid 2 and 3), not a l
   const n = druid("", 3);
   n.classes[0].edition = "2024";
   n.hp.current = 20;
-  assert.ok(H.startWildShape(n, "Wolf"));
+  assert.ok(H.learnForm(n, "Wolf") && H.startWildShape(n, "Wolf"));
   const r24 = shortRest(n);
   assert.ok(r24.ended.includes("Wild Shape"));
   assert.equal(n.wildShape, undefined);
@@ -738,4 +738,90 @@ test("Dragon Shape: which spells Draconic Magic lets you cast", () => {
   const moon = druid("Circle of the Moon", 4);
   H.startWildShape(moon, "Wolf");
   assert.equal(H.dragonShapeCastProblem(moon, { name: "Goodberry", level: 1 }), "");
+});
+
+/* The Wild Shape tab, Phase 1 (2026-12-24): a druid with Wild Shape uses
+   gets the tab (between Spells and Companions), with the form card and
+   the Forms card; Vitals keeps the uses and a short line. */
+import { visibleTabs } from "../js/render/sheet.js";
+import { renderWildShapePanel } from "../js/render/panels/wild-shape.js";
+import { renderVitalsPanel } from "../js/render/panels/vitals.js";
+import { withFakeDom } from "./fake-dom.mjs";
+test("the Wild Shape tab: who gets it, and where it sits", () => {
+  const tabs = (c) => visibleTabs(c).map((t) => t[0]);
+  assert.equal(H.hasWildShape(druid("", 1)), false, "a druid 1 has no Wild Shape yet");
+  assert.equal(H.hasWildShape(druid("Circle of the Moon", 2)), true);
+  const d24 = druid("", 2);
+  d24.classes[0].edition = "2024";
+  assert.equal(H.hasWildShape(d24), true, "a 2024 druid 2 too");
+  assert.equal(H.hasWildShape(druid("Circle of Dragons", 2)), true);
+  const fighter = newCharacter("F");
+  fighter.classes = [{ name: "Fighter", subclass: "", level: 5 }];
+  assert.equal(H.hasWildShape(ensureShape(fighter)), false);
+  const t = tabs(druid("Circle of the Moon", 2));
+  assert.equal(t[t.indexOf("spells") + 1], "wildshape", "right after Spells");
+  assert.ok(!tabs(druid("", 1)).includes("wildshape"));
+});
+
+test("the Wild Shape tab draws in every state (its wording is checked in the app)", (t) => {
+  withFakeDom(t, () => {
+    const c = druid("Circle of the Moon", 4);
+    assert.ok(renderWildShapePanel(c), "in your own shape");
+    H.startWildShape(c, "Wolf");
+    assert.ok(renderWildShapePanel(c), "in a form");
+    assert.ok(renderVitalsPanel(c), "Vitals with the short line");
+    c.resourcesUsed = { "Druid:wild_shape": 2 };
+    assert.ok(renderWildShapePanel(c), "no uses left");
+    const n = druid("", 2);
+    n.classes[0].edition = "2024";
+    assert.ok(renderWildShapePanel(n), "a 2024 druid's Known forms");
+    // Polymorph (a transmuter's Shapechanger) keeps its card on Vitals.
+    c.wildShape = { form: "Wolf", max: 11, normal: 30, polymorph: true };
+    assert.ok(renderWildShapePanel(c) && renderVitalsPanel(c));
+  });
+});
+
+/* Only the forms a druid can really take (2026-12-24). The Beast Shapes
+   tables written out again from the books (PHB 2014 p. 66 and Circle Forms
+   p. 69; PHB 2024 p. 80 and the Moon's Circle Forms p. 86), and every
+   druid from level 2 to 20 must be offered exactly those: no form above
+   the CR, no flyer before 8, no swimmer before 4 (2014), elementals only
+   for a 2014 Moon druid from 10. A 2024 druid takes only a known form. */
+const crNum = (cr) => String(cr).includes("/") ? Number(String(cr).split("/")[0]) / Number(String(cr).split("/")[1]) : Number(cr);
+function bookAllows(f, lv, moon, is2024){
+  const elemental = WILD_SHAPE_ELEMENTALS.includes(f.name);
+  if(elemental) return !is2024 && moon && lv >= 10;
+  let cr = lv >= 8 ? 1 : lv >= 4 ? 1/2 : 1/4;
+  if(moon) cr = is2024 ? Math.max(cr, Math.floor(lv / 3)) : lv >= 6 ? Math.floor(lv / 3) : Math.max(cr, 1);
+  if(crNum(f.cr) > cr) return false;
+  if(f.speed.fly && lv < 8) return false;
+  if(f.speed.swim && !is2024 && lv < 4) return false;
+  return true;
+}
+test("Wild Shape offers only the forms the books allow, at every level", () => {
+  const kinds = [["Circle of the Land", "", false], ["Circle of the Moon", "", true], ["Circle of Dragons", "", false],
+    ["Circle of the Land (2024)", "2024", false], ["Circle of the Moon (2024)", "2024", true]];
+  for(const [sub, ed, moonCircle] of kinds){
+    for(let lv = 2; lv <= 20; lv++){
+      const c = druid(lv >= (ed ? 3 : 2) ? sub : "", lv);
+      if(ed) c.classes[0].edition = ed;
+      const moon = moonCircle && lv >= (ed ? 3 : 2);
+      const allowed = WILD_SHAPE_FORMS.filter((f) => bookAllows(f, lv, moon, !!ed)).map((f) => f.name).sort();
+      const where = (sub || "druid") + " " + lv;
+      if(!ed){
+        assert.deepEqual(H.wildShapeOptions(c).map((f) => f.name).sort(), allowed, where + ": exactly the book's forms");
+        continue;
+      }
+      // 2024: none until known forms are chosen, then only those.
+      assert.deepEqual(H.wildShapeOptions(c), [], where + ": no known forms, nothing offered");
+      assert.deepEqual(H.wildShapeEligible(c).map((f) => f.name).sort(), allowed.filter((n) => !WILD_SHAPE_ELEMENTALS.includes(n)), where + ": the forms it may learn");
+      const pick = allowed.slice(0, H.knownFormsMax(c));
+      pick.forEach((n) => assert.ok(H.learnForm(c, n), where + ": learns " + n));
+      assert.deepEqual(H.wildShapeOptions(c).map((f) => f.name).sort(), pick.slice().sort(), where + ": only its known forms");
+      assert.ok(!H.learnForm(c, allowed[pick.length] || "Giant Eagle"), where + ": no more than " + pick.length);
+    }
+  }
+  // A form the level doesn't allow can't be taken, even by name.
+  assert.equal(H.wildShapeProblem(druid("Circle of the Land", 2), "Giant Eagle"), "Not one of your forms yet.");
+  assert.equal(H.startWildShape(druid("Circle of the Land", 2), "Crocodile"), false, "no swimmer at 2 in 2014");
 });
