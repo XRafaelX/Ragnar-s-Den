@@ -10,7 +10,7 @@ import { fmtMod, ce, escapeHtml, uid, clamp, totalLevel, profBonus, classFeature
 import { save } from "../core/state.js";
 import { syncInfusions } from "../core/artificer.js";
 import { syncPlans } from "../core/replicate.js";
-import { endWildShape } from "../core/druid.js";
+import { endWildShape, dragonBreathStep } from "../core/druid.js";
 import { applyLevelUpChoices, undoLevelUpChoices } from "../core/invocations.js";
 import { applyPlan, undoPlan, knownOptions } from "../core/class-options.js";
 import { makeStyleFeature } from "../core/fighting-styles.js";
@@ -75,7 +75,9 @@ export function finish(){
   var before = {total: totalLevel(c), pb: profBonus(c), slots: slotSnapshot(c), pact: c.spellcasting.pact ? JSON.parse(JSON.stringify(c.spellcasting.pact)) : null,
     hpMax: fullMaxHp(c), speed: computeSpeed(c).value, companions: characterCompanions(c).map(function(x){ return x.def.id; }),
     // The class's daily prepared count before this level and its ability increase.
-    prepared: t.existing ? preparedMax(c, t.existing) : 0};
+    prepared: t.existing ? preparedMax(c, t.existing) : 0,
+    // A Circle of Dragons druid's breath (it grows at 6, 10 and 14).
+    breath: dragonBreathStep(c)};
   var record = {
     className: lu.className, isNewClass: !t.existing, prevSubclass: t.existing ? (t.existing.subclass||"") : "",
     hpGain: gain, speedGain: 0, asi: null, featId: null, unlockIds: [],
@@ -241,7 +243,7 @@ export function finish(){
     className: entry.name, isNewClass: record.isNewClass, newClassLevel: t.newLevel, subclass: subName, currentSubclass: entry.subclass,
     totalBefore: before.total, pbBefore: before.pb, hpGain: maxGain, speedGain: computeSpeed(c).value - before.speed,
     features: gained, feat: feat, bonusFeat: bonusFeat, asi: withFeatAbility(withFeatAbility(record.asi, feat), bonusFeat),
-    slotsBefore: before.slots, pactBefore: before.pact, preparedBefore: before.prepared, profGained: profGained,
+    slotsBefore: before.slots, pactBefore: before.pact, preparedBefore: before.prepared, breathBefore: before.breath, profGained: profGained,
     // A preparing class's "Spells to prepare" are told apart from spells learned.
     learned: record.learn ? record.learn.added.filter(function(n){ return (record.learn.toPrepare||[]).indexOf(n)===-1; }) : [],
     prepared: record.learn ? record.learn.toPrepare || [] : [],
@@ -387,6 +389,9 @@ function showUnlocked(c, s){
     var prepCl = classEntryOf(c, s.className), prepEd = (prepCl || {}).edition;
     var prepNow = prepCl ? preparedMax(c, prepCl) : 0, prepWas = s.preparedBefore || 0;
     if(prepNow > prepWas) stat("Prepared spells", prepNow+" a day"+(prepWas ? " (was "+prepWas+")" : ""));
+    // The Circle of Dragons' breath grows with the druid level (its words are in Dragon Shape).
+    var breathNow = dragonBreathStep(c), breathWas = s.breathBefore;
+    if(breathNow && breathWas && breathNow.dice > breathWas.dice) stat("Breath Weapon", breathNow.dice+"d6 in a "+breathNow.cone+" ft cone (was "+breathWas.dice+"d6, "+breathWas.cone+" ft)");
     body.appendChild(stats);
 
     if(s.subclass){

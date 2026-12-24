@@ -11,7 +11,7 @@ import { longRestExhaustion, removeCondition, conditionDef } from "./conditions.
 import { rageOnShortRest } from "./barbarian-2024.js";
 import { talesOnRest } from "./bard.js";
 import { forgeOnLongRest, interventionOnLongRest } from "./cleric.js";
-import { endWildShape, omenOnLongRest } from "./druid.js";
+import { endWildShape, omenOnLongRest, dragonShapeOnShortRest } from "./druid.js";
 import { tirelessRest } from "./ranger.js";
 import { sorcerousRestoration, fontOnLongRest, lunarOnLongRest } from "./sorcerer.js";
 import { resilienceOnRest, restWaitOnLongRest } from "./warlock.js";
@@ -42,7 +42,8 @@ export function shortRest(c){
   talesOnRest(c);
   delete c.relentlessUses; // Relentless Rage's DC is back to 10
   delete c.smite; // a smite spell lasts a minute at most
-  out.ended = endAllEffects(c, "short").concat(endTimedBoons(c));
+  // (A dragon shape of 1 hour runs out during it.)
+  out.ended = endAllEffects(c, "short").concat(endTimedBoons(c), dragonShapeOnShortRest(c));
   var surges = powerSurges(c);
   if(surges) surgesOnRest(c, "short", surges.max);
   out.resilience = resilienceOnRest(c);

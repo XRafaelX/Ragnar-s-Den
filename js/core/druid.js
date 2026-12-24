@@ -382,8 +382,10 @@ export function defileGround(c){
    points, with temporary ones equal to your hit point maximum that go when
    you turn back (endEffect clears them). While it's on, the shape's AC
    (13 + DEX, at most +2, up to 16 at level 14) replaces armor, shield and
-   items, like a beast form's. c.dragonSize is "Large" when Heart of a
-   Dragon (14) makes you one. c.dragonBreath is the type of dragon whose
+   items, like a beast form's. c.dragonSize is "Large" when the druid
+   chose, before taking the shape, to be a Large dragon (Heart of a Dragon,
+   14): picked as the shape is taken, not changed in it, and kept as the
+   choice for the next time. c.dragonBreath is the type of dragon whose
    breath Heart of a Dragon uses outside the shape (the last shape's,
    until another is picked on the breath card). */
 export var DRAGON_SHAPE_TYPES = {Black: "acid", Blue: "lightning", Brass: "fire", Bronze: "lightning", Copper: "acid", Gold: "fire", Green: "poison", Red: "fire", Silver: "cold", White: "cold"};
@@ -405,21 +407,29 @@ export function startDragonShape(c, type, hpMaxOf){
   if(!e || e.on || e.why) return false;
   if(c.wildShape) endWildShape(c);
   if(!startEffect(c, "dragon_shape", type)) return false;
-  delete c.dragonSize;
   c.dragonBreath = type;
   if(!c.hp) c.hp = {max: 0, current: 0, temp: 0};
   var hpMax = hpMaxOf(c);
   if(hpMax > (Number(c.hp.temp)||0)) c.hp.temp = hpMax;
   return true;
 }
+/* A short rest takes at least an hour, so a shape that lasts only 1 hour
+   (a druid of level 2 or 3) runs out during it. A longer one is kept, like
+   a beast form. ["Dragon Shape"] when it ended, else []. */
+export function dragonShapeOnShortRest(c){
+  if(!dragonShapeType(c) || dragonShapeHours(c) > 1) return [];
+  endDragonShape(c);
+  return ["Dragon Shape"];
+}
 /* Back to your own shape (a bonus action, or falling unconscious). */
 export function endDragonShape(c){
   if(c.effects && c.effects.dragon_shape) endEffect(c, "dragon_shape");
 }
-/* Heart of a Dragon (14): a Large dragon if you like, its bite with a 10-ft reach. */
+/* Heart of a Dragon (14): a Large dragon if you like, its bite with a
+   10-ft reach. Chosen when taking the shape, so only outside it. */
 export function dragonCanBeLarge(c){ return dragonsLevel(c) >= 14; }
 export function setDragonSize(c, size){
-  if(!dragonShapeType(c) || !dragonCanBeLarge(c)) return false;
+  if(dragonShapeType(c) || !dragonCanBeLarge(c)) return false;
   if(size==="Large") c.dragonSize = "Large"; else delete c.dragonSize;
   return true;
 }
@@ -477,9 +487,10 @@ export function dragonShapeAttackText(c){
    their cards on the Inventory tab: unarmed strikes, so proficient, with
    STR or WIS for attack and damage (the higher is used). 1d12 piercing and
    2d6 slashing, magical from 6, a Large dragon's bite with a 10-ft reach.
-   [] outside the shape. */
-export function dragonShapeWeapons(c){
-  var s = dragonShapeStats(c);
+   [] outside the shape. With `preview`, what they would be in it (the
+   printed sheet's attack rows). */
+export function dragonShapeWeapons(c, preview){
+  var s = dragonShapeStats(c, preview);
   if(!s) return [];
   var lv = dragonsLevel(c), str = mod(abilityScore(c, "str")), wis = wisMod(c);
   var m = Math.max(str, wis), ability = wis >= str ? "WIS" : "STR", pb = profBonus(c), roll = plainAttackRollMode(c);
@@ -499,14 +510,23 @@ export function dragonShapeWeapons(c){
    picked), dice, die, cone, dc, pb, wis, inShape, key, next: {level, dice,
    cone} or null}, or null when there's no breath to use. */
 var BREATH_STEPS = [[2, 2, 15], [6, 3, 20], [10, 4, 25], [14, 5, 30]];
+/* The breath's size at this druid level, in the shape or not: {dice,
+   cone, next: {level, dice, cone} or null}, or null without the circle
+   (the level-up popup tells what grew). */
+export function dragonBreathStep(c){
+  var lv = dragonsLevel(c);
+  if(!lv) return null;
+  var step = BREATH_STEPS[0], next = null;
+  BREATH_STEPS.forEach(function(st){ if(lv >= st[0]) step = st; else if(!next) next = {level: st[0], dice: st[1], cone: st[2]}; });
+  return {dice: step[1], cone: step[2], next: next};
+}
 export function dragonBreath(c){
   var lv = dragonsLevel(c), type = dragonShapeType(c);
   if(!lv || (!type && lv < 14)) return null;
   var dragon = type || (DRAGON_SHAPE_TYPES[c.dragonBreath] ? c.dragonBreath : "");
-  var step = BREATH_STEPS[0], next = null;
-  BREATH_STEPS.forEach(function(st){ if(lv >= st[0]) step = st; else if(!next) next = {level: st[0], dice: st[1], cone: st[2]}; });
-  return {dragon: dragon, damage: dragon ? DRAGON_SHAPE_TYPES[dragon] : "", dice: step[1], die: 6, cone: step[2],
-    dc: druidDc(c), pb: profBonus(c), wis: wisMod(c), inShape: !!type, key: type ? "Druid:dragon_breath" : "Druid:heart_of_a_dragon", next: next};
+  var step = dragonBreathStep(c);
+  return {dragon: dragon, damage: dragon ? DRAGON_SHAPE_TYPES[dragon] : "", dice: step.dice, die: 6, cone: step.cone,
+    dc: druidDc(c), pb: profBonus(c), wis: wisMod(c), inShape: !!type, key: type ? "Druid:dragon_breath" : "Druid:heart_of_a_dragon", next: step.next};
 }
 /* The dragon whose breath Heart of a Dragon uses outside the shape. */
 export function setDragonBreath(c, type){

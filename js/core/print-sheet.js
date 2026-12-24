@@ -17,6 +17,7 @@ import { abilityScore } from "./ability-scores.js";
 import { computeArmorClass, computeInitiative, computeSave, computeSpeed, maxHp, getCharacterSenses } from "./vitals.js";
 import { skillCheck, passivePerception } from "./checks.js";
 import { weaponAttackBonus, weaponDamageBonus, unarmedStrike } from "./equipment.js";
+import { dragonShapeWeapons } from "./druid.js";
 import { weaponSummary } from "./weapon-summary.js";
 import { hitDicePools, characterResources } from "./character-resources.js";
 import { getAllCharacterFeatures, characterIsCaster } from "./class-features.js";
@@ -46,7 +47,8 @@ function hitDiceText(c){
 }
 
 /* Attack rows: weapons in hand (all weapons carried if none is), then an
-   unarmed strike that rolls its own die (a monk's, a tabaxi's claws). */
+   unarmed strike that rolls its own die (a monk's, a tabaxi's claws), and
+   a Circle of Dragons druid's bite and claws, for the dragon shape. */
 function attackRows(c){
   var weapons = (c.inventory||[]).filter(function(i){ return i.type==="weapon"; });
   var held = weapons.filter(function(i){ return i.equipped; });
@@ -65,6 +67,11 @@ function attackRows(c){
     rows.push({name: u.name, bonus: fmtMod(u.attack),
       damage: "1d" + u.die + (u.bonus ? (u.bonus > 0 ? " + " : " - ") + Math.abs(u.bonus) : "") + " " + String(u.type).toLowerCase()});
   }
+  // ("Dragon Claws": the paper's name column is narrow.)
+  dragonShapeWeapons(c, true).forEach(function(w){
+    rows.push({name: "Dragon " + w.name, bonus: fmtMod(w.attack),
+      damage: (w.count || 1) + "d" + w.die + (w.bonus ? (w.bonus > 0 ? " + " : " - ") + Math.abs(w.bonus) : "") + " " + w.type.toLowerCase()});
+  });
   return rows;
 }
 
@@ -72,7 +79,7 @@ function attackRows(c){
    boxes}. boxes is false for a pool too big to tick (Lay on Hands 25). */
 function useRows(c){
   return characterResources(c).filter(function(r){ return r.max && r.max !== Infinity; }).map(function(r){
-    return {name: r.name, max: r.max, reset: r.reset === "short" ? "short rest" : r.reset === "long" ? "long rest" : (r.reset || ""),
+    return {name: r.name, max: r.max, reset: r.every || (r.reset === "short" ? "short rest" : r.reset === "long" ? "long rest" : (r.reset || "")),
       boxes: r.max <= MAX_USE_BOXES};
   });
 }

@@ -32,7 +32,9 @@
    ownControls: its row's own buttons spend it (Portent's dice, marked
      used one by one), so the row has no use / regain arrows.
    place: "inventory" draws it on the Inventory tab's card for it (the
-     Circle of Dragons' breath) instead of the Vitals resources card. */
+     Circle of Dragons' breath) instead of the Vitals resources card.
+   every: what brings it back, in words, when it isn't a rest (the printed
+     sheet's "per minute" for the Circle of Dragons' breath in the shape). */
 
 function atLeastOne(n){ return Math.max(1, n); }
 function always(value){ return function(){ return value; }; }
@@ -1096,9 +1098,9 @@ export var SUBCLASS_RESOURCES = {
     // once a minute (any rest gives it back, so does "A minute passed"),
     // and from 14 once per long rest outside it.
     "Circle of Dragons": [
-      {id:"dragon_breath", name:"Breath Weapon", level:2, max:always(1), reset:always("short"), place:"inventory",
+      {id:"dragon_breath", name:"Breath Weapon", level:2, max:always(1), reset:always("short"), place:"inventory", every:"minute",
         hint:"Action in your dragon shape: a cone of your dragon's damage. Ready again after 1 minute."},
-      {id:"heart_of_a_dragon", name:"Breath Weapon (Heart of a Dragon)", level:14, max:always(1), reset:always("long"), place:"inventory",
+      {id:"heart_of_a_dragon", name:"Heart of a Dragon", level:14, max:always(1), reset:always("long"), place:"inventory",
         hint:"Use your breath weapon outside your dragon shape, once per long rest."}
     ],
     "Circle of the Blighted": [

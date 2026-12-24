@@ -180,14 +180,15 @@ function effectRow(c, e){
     if(!e.why) info.appendChild(slotPicker(c, def));
     return row;
   }
-  // Starry Form, Spirit Totem: picking one starts it.
+  // Starry Form, Spirit Totem: picking one starts it. (Heart of a Dragon:
+  // the size first, chosen as the shape is taken.)
   if(def.choose && !e.on){
+    if(!e.why && def.id==="dragon_shape" && dragonCanBeLarge(c)) info.appendChild(dragonSizePicker(c));
     if(!e.why) info.appendChild(choicePicker(c, def, false));
     return row;
   }
   // Twinkling Constellations: another constellation at the start of a turn.
   if(def.id==="starry_form" && e.on && canChangeConstellation(c)) info.appendChild(choicePicker(c, def, true));
-  if(def.id==="dragon_shape" && e.on && dragonCanBeLarge(c)) info.appendChild(dragonSizePicker(c));
   row.appendChild(ctrl);
   return row;
 }
@@ -246,8 +247,9 @@ function choicePicker(c, def, on){
       var before = concentratingOn(c);
       if(def.id==="dragon_shape"){
         if(!startDragonShape(c, v, maxHp)) return;
-        logRoll(def.name, v + " dragon (" + dragonShapeStats(c).damage + "). Temporary HP: " + c.hp.temp + ".");
-        showActionToast("You are a " + v.toLowerCase() + " dragon, with " + c.hp.temp + " temporary HP.");
+        var big = dragonShapeStats(c).size==="Large" ? "Large " : "";
+        logRoll(def.name, big + v + " dragon (" + dragonShapeStats(c).damage + "). Temporary HP: " + c.hp.temp + ".");
+        showActionToast("You are a " + (big + v).toLowerCase() + " dragon, with " + c.hp.temp + " temporary HP.");
         save(); renderAll();
         return;
       }
@@ -260,15 +262,15 @@ function choicePicker(c, def, on){
     }}));
   return wrap;
 }
-/* Heart of a Dragon (14): a Medium or a Large dragon. */
+/* Heart of a Dragon (14): a Medium or a Large dragon, chosen before the
+   shape is taken (kept for the next time). */
 function dragonSizePicker(c){
   var wrap = document.createElement("div");
   wrap.className = "res-pick";
   var sizes = [{value: "Medium", label: "Medium dragon"}, {value: "Large", label: "Large dragon (bite reach 10 ft)"}];
-  wrap.appendChild(themedPicker({key: "effect:dragon_size", groups: {"": sizes}, value: dragonShapeStats(c).size, placeholder: "Size...", ariaLabel: "Dragon Shape: size",
+  wrap.appendChild(themedPicker({key: "effect:dragon_size", groups: {"": sizes}, value: c.dragonSize==="Large" ? "Large" : "Medium", placeholder: "Size...", ariaLabel: "Dragon Shape: size",
     onPick: function(v){
       if(!setDragonSize(c, v)) return;
-      logRoll("Dragon Shape", v + " dragon.");
       save(); renderAll();
     }}));
   return wrap;

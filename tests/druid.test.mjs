@@ -515,20 +515,25 @@ test("Dragon Shape and a beast form end each other", () => {
   assert.deepEqual([H.dragonShapeType(late), late.hp.temp], ["", 4]);
 });
 
-test("Heart of a Dragon: a Large dragon from 14, Medium again each time", () => {
-  const c = dragon(10);
-  take(c);
-  assert.equal(H.setDragonSize(c, "Large"), false, "not before 14");
+test("Heart of a Dragon: a Large dragon from 14, chosen as the shape is taken", () => {
+  assert.equal(H.setDragonSize(dragon(10), "Large"), false, "not before 14");
+  // (Phase 4: the book has you choose when you take the shape, so the size
+  // is picked before it and can't change in it. It's kept for next time.)
   const old = dragon(14);
-  assert.equal(H.setDragonSize(old, "Large"), false, "not outside the shape");
   take(old);
   assert.equal(H.dragonShapeStats(old).size, "Medium");
+  assert.equal(H.setDragonSize(old, "Large"), false, "not while in the shape");
+  H.endDragonShape(old);
   assert.equal(H.setDragonSize(old, "Large"), true);
+  take(old);
   assert.equal(H.dragonShapeStats(old).size, "Large");
   H.endDragonShape(old);
   old.resourcesUsed = {};
   take(old);
-  assert.equal(H.dragonShapeStats(old).size, "Medium");
+  assert.equal(H.dragonShapeStats(old).size, "Large", "the choice is kept for next time");
+  H.endDragonShape(old);
+  H.setDragonSize(old, "Medium");
+  assert.equal(old.dragonSize, undefined);
   assert.equal(H.dragonShapeHours(old), 7);
   assert.deepEqual([2, 3, 5].map((lv) => H.dragonShapeHours(dragon(lv))), [1, 1, 2]);
 });
@@ -552,8 +557,8 @@ test("Dragon Shape: the bite (2) and claws (6) are unarmed strikes with STR or W
   assert.deepEqual(show(strong).map((w) => w[1] + " " + w[2] + " " + w[4]), ["8 1d12+5 STR", "8 2d6+5 STR"]);
   // Heart of a Dragon: a Large dragon's bite reaches 10 feet.
   const old = dragon(14);
-  take(old);
   H.setDragonSize(old, "Large");
+  take(old);
   assert.match(show(old)[0][5], /reach 10 ft/);
   assert.ok(!/reach/.test(show(old)[1][5]), "not the claws");
   // Poisoned: disadvantage on the attack rolls.
@@ -610,4 +615,50 @@ test("Heart of a Dragon: the breath outside the shape once per long rest, as the
   assert.equal(H.resourceLeft(c, "Druid:heart_of_a_dragon"), 1);
   // Neither use is on the Vitals tab's resources card.
   assert.ok(H.characterResources(c).filter((r) => /dragon/.test(r.key)).every((r) => r.place === "inventory"));
+});
+
+/* Circle of Dragons, Phase 4 (2026-12-24): the rulings the book leaves
+   open, as the user chose them, the printed sheet and the level-up popup. */
+import { printSheetData } from "../js/core/print-sheet.js";
+test("Dragon Shape: a short rest ends a 1-hour shape (druid 2 and 3), not a longer one", () => {
+  const ended = (lv, edition) => {
+    const c = dragon(lv);
+    if(edition) c.classes[0].edition = edition;
+    take(c);
+    const r = shortRest(c);
+    return [H.dragonShapeType(c), c.hp.temp, r.ended.includes("Dragon Shape")];
+  };
+  assert.deepEqual(ended(2), ["", 0, true], "1 hour: it runs out, and its temporary HP go");
+  assert.deepEqual(ended(3, "2024"), ["", 0, true], "a 2024 druid 3 too");
+  assert.deepEqual(ended(4), ["Red", 32, false], "2 hours: kept");
+  // A short rest gives the Wild Shape use back first.
+  const c = dragon(2);
+  take(c);
+  shortRest(c);
+  assert.equal(H.resourceLeft(c, "Druid:wild_shape"), 2);
+});
+
+test("Dragon Shape: Beast Spells (druid 18) doesn't lift Draconic Magic's 3rd-level limit", () => {
+  const c = dragon(18);
+  take(c);
+  assert.match(H.wildShapeSpellNote(c), /^Draconic Magic: .*3rd level or lower/);
+});
+
+test("Dragon Shape on the printed sheet: bite and claws rows, the breath once a minute", () => {
+  const six = printSheetData(dragon(6));
+  assert.deepEqual(six.attacks.filter((a) => /^Dragon /.test(a.name)),
+    [{ name: "Dragon Bite", bonus: "+7", damage: "1d12 + 4 piercing" }, { name: "Dragon Claws", bonus: "+7", damage: "2d6 + 4 slashing" }]);
+  assert.deepEqual(six.uses.filter((u) => /Breath|Heart/.test(u.name)).map((u) => u.name + " " + u.max + " per " + u.reset), ["Breath Weapon 1 per minute"]);
+  const two = printSheetData(dragon(2));
+  assert.deepEqual(two.attacks.filter((a) => /^Dragon /.test(a.name)).map((a) => a.name), ["Dragon Bite"]);
+  // Heart of a Dragon's use sits on its feature's line (same name).
+  const old = printSheetData(dragon(14));
+  assert.deepEqual(old.uses.filter((u) => /Breath|Heart/.test(u.name)).map((u) => u.name + " " + u.max + " per " + u.reset), ["Breath Weapon 1 per minute", "Heart of a Dragon 1 per long rest"]);
+  assert.ok(old.features.some((f) => f.name === "Heart of a Dragon"));
+  assert.ok(!printSheetData(druid("Circle of the Moon", 6)).attacks.some((a) => /^Dragon /.test(a.name)));
+});
+
+test("Dragon Shape: the breath's size by level, for the level-up popup", () => {
+  assert.deepEqual([1, 2, 5, 6, 10, 14, 20].map((lv) => { const s = H.dragonBreathStep(lv === 1 ? druid("", 1) : dragon(lv)); return s && s.dice + "d6 " + s.cone; }),
+    [null, "2d6 15", "2d6 15", "3d6 20", "4d6 25", "5d6 30", "5d6 30"]);
 });
