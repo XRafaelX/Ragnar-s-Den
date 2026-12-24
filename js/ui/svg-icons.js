@@ -43,6 +43,11 @@ export function makePlusSvg(){
   return '<svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14"/><path d="M12 5v14"/></svg>';
 }
 
+/* X (Lucide "x"): take something out, e.g. a picked spell's chip. */
+export function makeXSvg(){
+  return '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>';
+}
+
 /* Double check (Lucide "check-check"): something was just added from a
    catalogue. */
 export function makeCheckCheckSvg(){

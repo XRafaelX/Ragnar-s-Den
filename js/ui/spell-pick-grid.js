@@ -1,5 +1,6 @@
-/* A spell pick list: a tray of picked spells (one slot per pick, tap ×
-   to drop one), search, school and spell-level filters, and a grid of
+/* A spell pick list: a counter that turns into a green pill once the
+   list is full, a tray of picked spells (one slot per pick, the round ×
+   drops one), search, school and spell-level filters, and a grid of
    spell cards to tick. Used by the creation wizard's Cantrips and Spells
    steps and the level-up's New spells step.
 
@@ -21,7 +22,7 @@
    phone the next list isn't missed below the fold. */
 import { SPELL_DATA, SPELL_SOURCES, spellLevelLabel } from "../data/spells.js";
 import { escapeHtml, ce } from "../core/helpers.js";
-import { makeCheckSvg } from "./svg-icons.js";
+import { makeCheckSvg, makeXSvg } from "./svg-icons.js";
 import { newerSpellOf } from "../core/spell-edition.js";
 
 /* After a list fills up: the next spell list on the same screen that still
@@ -183,7 +184,8 @@ export function spellPickGrid(opts){
         // Only a spell that just went in pops in.
         chip.className = "wiz-spell-slot filled school-" + ((SPELL_DATA[name]||{}).school||"").toLowerCase() + (shownInTray.indexOf(name)===-1 ? " added" : "");
         chip.setAttribute("aria-label", "Remove " + name);
-        chip.innerHTML = '<span>' + escapeHtml(name) + '</span><span class="wiz-spell-x" aria-hidden="true">×</span>';
+        chip.title = "Remove " + name;
+        chip.innerHTML = '<span>' + escapeHtml(name) + '</span><span class="wiz-spell-x" aria-hidden="true">' + makeXSvg() + '</span>';
         chip.addEventListener("click", (function(n){ return function(){
           chosen.splice(chosen.indexOf(n), 1);
           refresh();
@@ -197,11 +199,6 @@ export function spellPickGrid(opts){
       }
     }
     shownInTray = chosen.slice();
-    if(full){
-      var hint = ce("span","wiz-spell-full");
-      hint.textContent = count > 1 ? "All picked. Tap × to swap one out." : "Picked. Tap × to change it.";
-      tray.appendChild(hint);
-    }
   }
 
   function applyFilter(){

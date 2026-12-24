@@ -207,8 +207,23 @@
 .wiz-spell-section{margin-top:18px;}
 .wiz-spell-head{display:flex;align-items:baseline;justify-content:space-between;gap:10px;margin-bottom:6px;}
 .wiz-spell-head h4{margin:0;font-family:var(--serif);font-weight:normal;font-size:16px;color:var(--brass-bright);}
-.wiz-spell-counter{font-size:12px;color:var(--text-on-parch-dim);white-space:nowrap;}
-.wiz-spell-counter.complete{color:var(--moss);}
+/* The count is a pill (like the Spells tab's counts), green with a tick
+   once the list is full. The tick is drawn by CSS so the text stays
+   "1 of 1 chosen". */
+.wiz-spell-counter{
+  display:inline-flex;align-items:center;gap:5px;padding:2px 9px;border-radius:12px;
+  border:1px solid var(--rule);font-size:12px;color:var(--text-on-parch-dim);white-space:nowrap;
+  transition:color .2s, border-color .2s, background .2s;
+}
+.wiz-spell-counter.complete{
+  color:var(--moss);border-color:color-mix(in srgb, var(--moss) 55%, transparent);
+  background:color-mix(in srgb, var(--moss) 10%, transparent);
+}
+.wiz-spell-counter.complete::before{
+  content:"";flex:none;width:12px;height:12px;background:currentColor;
+  -webkit-mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M20 6 9 17l-5-5'/%3E%3C/svg%3E") center/contain no-repeat;
+  mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M20 6 9 17l-5-5'/%3E%3C/svg%3E") center/contain no-repeat;
+}
 .wiz-spell-help{font-size:12.5px;line-height:1.5;color:var(--text-on-parch-dim);margin:0 0 8px;}
 .wiz-spell-search{
   width:100%;background:var(--field-bg);border:1px solid var(--rule);border-radius:4px;
@@ -274,6 +289,7 @@ button.wiz-feat-group[aria-expanded="true"]::before{transform:rotate(90deg);}
   font-size:12.5px;border:1px dashed var(--rule);color:var(--text-on-parch-dim);background:transparent;
 }
 .wiz-spell-slot.filled{
+  padding-right:5px;
   border:1px solid color-mix(in srgb, var(--school, var(--brass)) 60%, transparent);
   background:color-mix(in srgb, var(--school, var(--brass)) 16%, transparent);
   color:var(--text-on-parch);cursor:pointer;font-family:inherit;
@@ -281,9 +297,17 @@ button.wiz-feat-group[aria-expanded="true"]::before{transform:rotate(90deg);}
 .wiz-spell-slot.added{animation:wizSlotIn .2s ease-out;}
 .wiz-spell-slot.filled:hover{border-color:var(--school, var(--brass));}
 .wiz-spell-slot.filled:focus-visible{outline:2px solid var(--brass-bright);outline-offset:2px;}
-.wiz-spell-x{font-size:15px;line-height:1;opacity:.6;}
-.wiz-spell-slot.filled:hover .wiz-spell-x{opacity:1;}
-.wiz-spell-full{font-size:11.5px;color:var(--moss);margin-left:4px;}
+/* The round × on a picked spell (the whole chip is the button). It fills
+   with the school's color on hover and shrinks a little when pressed. */
+.wiz-spell-x{
+  flex:none;display:inline-flex;align-items:center;justify-content:center;
+  width:20px;height:20px;border-radius:50%;
+  background:color-mix(in srgb, var(--school, var(--brass)) 32%, transparent);color:var(--text-on-parch);
+  transition:background .15s, color .15s, transform .1s;
+}
+.wiz-spell-x svg{width:12px;height:12px;}
+@media (hover:hover){ .wiz-spell-slot.filled:hover .wiz-spell-x{background:var(--school, var(--brass));color:var(--parchment);} }
+.wiz-spell-slot.filled:active .wiz-spell-x{transform:scale(.88);background:var(--school, var(--brass));color:var(--parchment);}
 @keyframes wizSlotIn{from{transform:scale(.85);opacity:0;}to{transform:none;opacity:1;}}
 
 .wiz-spell-filters{display:flex;flex-wrap:wrap;gap:6px;margin:2px 0 12px;}
