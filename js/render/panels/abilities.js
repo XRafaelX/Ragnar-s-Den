@@ -278,8 +278,22 @@ function renderSkillsCard(c){
   var skillSits = situationalSkillAdvantages(c);
   if(skillSits.length) skillCard.appendChild(noteList("Situational advantage (roll with advantage yourself when it applies):",
     skillSits.map(function(s){ return {name: s.name, text: s.skills.join(" and ") + " " + s.when + "."}; })));
-  // A check that adds more in a situation, with its total (Draconic Lore).
-  var skillReminders = skillNotes(c);
+  // A check that adds more in a situation, with its total (Draconic Lore):
+  // the total is a button that rolls that check.
+  var skillReminders = skillNotes(c).map(function(n){
+    var parts = [];
+    n.rolls.forEach(function(r, i){
+      var label = r.skill + " (" + n.name + ")";
+      var btn = rollButton(r.value, label);
+      btn.className = "note-roll";
+      btn.setAttribute("aria-label", "Roll " + r.skill + " " + n.when + " (" + fmtMod(r.value) + ")");
+      btn.title = "Roll it: " + r.breakdown;
+      btn.addEventListener("click", function(){ rollCheck(c, r.value, r.roll.mode, label, r.ability, {proficient: true, skill: r.skill}); });
+      parts.push((i ? " and " : "") + r.skill + " is ", btn);
+    });
+    parts.push(" on checks " + n.when + ".");
+    return {name: n.name, parts: parts};
+  });
   if(skillReminders.length) skillCard.appendChild(noteList("Remember:", skillReminders));
   return skillCard;
 }
@@ -313,7 +327,8 @@ function renderPassiveSensesCard(c){
 }
 
 /* A small list of reminders under a card: a lead line, then "Name: text"
-   items (the saves card's situational advantage look). */
+   items (the saves card's situational advantage look). An item's `parts`
+   (text and elements, such as a roll button) stand in for its text. */
 function noteList(lead, items){
   var notes = document.createElement("div");
   notes.className = "save-adv-notes";
@@ -327,7 +342,7 @@ function noteList(lead, items){
     var b = document.createElement("b");
     b.textContent = it.name + ": ";
     li.appendChild(b);
-    li.appendChild(document.createTextNode(it.text));
+    (it.parts || [it.text]).forEach(function(p){ li.appendChild(typeof p==="string" ? document.createTextNode(p) : p); });
     ul.appendChild(li);
   });
   notes.appendChild(ul);

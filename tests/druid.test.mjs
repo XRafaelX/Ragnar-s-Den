@@ -360,10 +360,16 @@ test("Draconic Lore: Draconic, and History about dragons with the proficiency bo
   assert.ok(c.languages.includes("Draconic"));
   // INT 10 (+0), proficiency +2 at level 2: +2, or +4 when proficient in History.
   c.skillProfs.History = { prof: false, expertise: false };
-  assert.deepEqual(H.skillNotes(c), [{ name: "Draconic Lore", skills: ["History"], text: "History is +2 on checks about dragons and their history or lore." }]);
+  const note = H.skillNotes(c);
+  assert.equal(note.length, 1);
+  assert.deepEqual([note[0].name, note[0].skills, note[0].text], ["Draconic Lore", ["History"], "History is +2 on checks about dragons and their history or lore."]);
+  // The Skills card's button rolls that total, as an Intelligence check.
+  assert.deepEqual(note[0].rolls.map((r) => [r.skill, r.value, r.ability, r.roll.mode, r.breakdown]),
+    [["History", 2, "int", "none", "INT (+0) + proficiency (+2)"]]);
   assert.equal(H.skillCheck(c, "History").value, 0, "only those checks: the skill itself is unchanged");
   c.skillProfs.History = { prof: true, expertise: false };
   assert.match(H.skillNotes(c)[0].text, /History is \+4 /);
+  assert.equal(H.skillNotes(c)[0].rolls[0].breakdown, "INT (+0) + proficiency doubled by Draconic Lore (+4)");
   assert.equal(H.skillCheck(c, "History").value, 2);
   // Expertise already doubles it: the same total.
   c.skillProfs.History = { prof: true, expertise: true };

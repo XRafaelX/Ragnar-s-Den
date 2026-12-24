@@ -255,3 +255,14 @@
 .save-adv-notes ul{margin:0;padding-left:18px;}
 .save-adv-notes li{margin:2px 0;}
 .save-adv-notes b{color:var(--text-on-parch);font-weight:600;}
+/* A total in a note that rolls the check (Draconic Lore's History). */
+.save-adv-notes .note-roll{
+  display:inline-block;margin:0 1px;padding:0 7px;border-radius:999px;
+  border:1px solid color-mix(in srgb, var(--brass) 45%, transparent);
+  background:color-mix(in srgb, var(--brass) 18%, transparent);
+  color:var(--brass-bright);font:inherit;font-weight:700;font-variant-numeric:tabular-nums;
+  line-height:1.35;cursor:pointer;transition:border-color .15s ease, color .15s ease, transform .12s ease;
+}
+@media (hover:hover){ .save-adv-notes .note-roll:hover{border-color:var(--brass-bright);color:var(--brass-bright2);} }
+.save-adv-notes .note-roll:active{transform:scale(.94);}
+.save-adv-notes .note-roll:focus-visible{outline:2px solid var(--brass-bright);outline-offset:1px;}

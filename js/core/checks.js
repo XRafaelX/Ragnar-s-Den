@@ -63,7 +63,8 @@ export function abilityCheck(c, key){
 /* A skill check: its ability, then proficiency (doubled with expertise)
    or, without proficiency, half proficiency. {value, label, breakdown, roll}.
    `asEntry` stands in for the skill's {prof, expertise} (a skillNote's
-   total, as if proficient). */
+   total, as if proficient), with `doubledBy` naming a feature that doubles
+   the proficiency bonus (Draconic Lore, when already proficient). */
 export function skillCheck(c, skill, passive, asEntry){
   // Primal Knowledge (2024): while raging, some skills can be Strength checks.
   var primal = primalStrength(c, skill, passive);
@@ -83,7 +84,8 @@ export function skillCheck(c, skill, passive, asEntry){
     : (skill==="Stealth" || skill==="Perception") && effectOn(c, "hearth_of_moonlight") ? {name: "Hearth of Moonlight and Shadow", value: 5}
     : skill==="Deception" && effectOn(c, "shadow_disguise") ? {name: "Mantle of Whispers", value: 5} : null;
   // Features that double the proficiency bonus for this skill (Royal Envoy's Persuasion).
-  var doubled = featureSkillFlags(c, "skillDouble").find(function(x){ return x.value===skill; });
+  var doubled = featureSkillFlags(c, "skillDouble").find(function(x){ return x.value===skill; })
+    || (entry.doubledBy ? {name: entry.doubledBy} : null);
   if(entry.prof){
     var twice = entry.expertise || !!doubled;
     var p = twice ? 2*pb : pb;
@@ -244,20 +246,24 @@ export function situationalSkillAdvantages(c){
   return advantagesFor(c).filter(function(a){ return a.when && a.on==="skill"; }).map(function(a){ return {name: a.name, when: a.when, skills: a.skills || []}; });
 }
 /* Notes for skill checks in a situation from class features (Draconic
-   Lore: History about dragons): [{name, skills, text}]. With `proficiency:
-   "double"`, those checks add the proficiency bonus, doubled when the
-   character is already proficient, and the note gives the total. */
+   Lore: History about dragons): [{name, skills, when, text, rolls}]. With
+   `proficiency: "double"`, those checks add the proficiency bonus, doubled
+   when the character is already proficient, and the note gives the total.
+   `rolls`: one per skill, {skill, value, ability, roll, breakdown}, for the
+   Skills card's button that rolls that check. */
 export function skillNotes(c){
   var out = [];
   (c.classes||[]).forEach(function(cl){
     classFeatureList(cl).forEach(function(f){
       var n = f.skillNote;
       if(!n || out.some(function(x){ return x.name===f.name; })) return;
-      var text = n.skills.map(function(s){
+      var rolls = n.skills.map(function(s){
         var own = (c.skillProfs && c.skillProfs[s]) || {};
-        return s + " is " + fmtMod(skillCheck(c, s, false, {prof: true, expertise: !!own.prof}).value);
-      }).join(" and ") + " on checks " + n.when + ".";
-      out.push({name: f.name, skills: n.skills, text: text});
+        var check = skillCheck(c, s, false, own.prof ? {prof: true, expertise: false, doubledBy: f.name} : {prof: true, expertise: false});
+        return {skill: s, value: check.value, ability: check.ability, roll: check.roll, breakdown: check.breakdown};
+      });
+      var text = rolls.map(function(r){ return r.skill + " is " + fmtMod(r.value); }).join(" and ") + " on checks " + n.when + ".";
+      out.push({name: f.name, skills: n.skills, when: n.when, text: text, rolls: rolls});
     });
   });
   return out;
