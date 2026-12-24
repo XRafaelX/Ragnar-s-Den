@@ -526,6 +526,8 @@ function dragonShapeSummary(c){
   if(drake.resist) lines.push("Resistance to " + (on ? drake.damage : "your dragon's") + " damage");
   if(drake.darkvision) lines.push(on ? "Darkvision " + computeDarkvision(c).range + " ft" : "Darkvision 60 ft, or 30 ft more than your race gives");
   lines.push(drake.spells ? "Druid spells only with a slot of 3rd level or lower and no material components" : "You can't cast spells in the form");
+  // (Where its attacks are: their cards are with the weapons.)
+  if(on) lines.push((drake.claws ? "Your bite, claws" : "Your bite") + " and breath are on the Inventory tab");
   return lines.join(". ");
 }
 function hasSongOfVictory(c){

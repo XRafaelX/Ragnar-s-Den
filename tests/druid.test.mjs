@@ -532,3 +532,82 @@ test("Heart of a Dragon: a Large dragon from 14, Medium again each time", () => 
   assert.equal(H.dragonShapeHours(old), 7);
   assert.deepEqual([2, 3, 5].map((lv) => H.dragonShapeHours(dragon(lv))), [1, 1, 2]);
 });
+
+/* Circle of Dragons, Phase 3 (2026-12-24): the shape's bite and claws as
+   cards with the weapons, the Attack action's count, and the breath weapon
+   (once a minute in the shape, and from 14 once per long rest outside it). */
+test("Dragon Shape: the bite (2) and claws (6) are unarmed strikes with STR or WIS", () => {
+  const two = dragon(2);
+  assert.deepEqual(H.dragonShapeWeapons(two), [], "none outside the shape");
+  take(two);
+  const show = (c) => H.dragonShapeWeapons(c).map((w) => [w.name, w.attack, (w.count || 1) + "d" + w.die + "+" + w.bonus, w.type, w.ability, w.parts.join(" / ")]);
+  assert.deepEqual(show(two), [["Bite", 6, "1d12+4", "Piercing", "WIS", "Dragon Shape"]]);
+  const six = dragon(6);
+  take(six);
+  assert.deepEqual(show(six), [["Bite", 7, "1d12+4", "Piercing", "WIS", "Dragon Shape / magical"],
+    ["Claws", 7, "2d6+4", "Slashing", "WIS", "Improved Dragon Shape / magical"]]);
+  // A stronger druid uses Strength.
+  const strong = dragon(6, { abilities: Object.assign({}, ABIL, { str: 20 }) });
+  take(strong);
+  assert.deepEqual(show(strong).map((w) => w[1] + " " + w[2] + " " + w[4]), ["8 1d12+5 STR", "8 2d6+5 STR"]);
+  // Heart of a Dragon: a Large dragon's bite reaches 10 feet.
+  const old = dragon(14);
+  take(old);
+  H.setDragonSize(old, "Large");
+  assert.match(show(old)[0][5], /reach 10 ft/);
+  assert.ok(!/reach/.test(show(old)[1][5]), "not the claws");
+  // Poisoned: disadvantage on the attack rolls.
+  H.addCondition(six, "poisoned");
+  assert.equal(H.dragonShapeWeapons(six)[0].roll.mode, "dis");
+});
+
+test("Dragon Shape: the Attack action makes 1, 2 (6) and 3 (14) attacks", () => {
+  const counts = [2, 5, 6, 13, 14].map((lv) => { const c = dragon(lv); const before = H.attacksPerAction(c); take(c); return [before, H.attacksPerAction(c)]; });
+  assert.deepEqual(counts, [[1, 1], [1, 1], [1, 2], [1, 2], [1, 3]]);
+  const c = dragon(14);
+  take(c);
+  assert.equal(H.dragonShapeAttackText(c), "When you take the Attack action in your dragon shape, you make three attacks: one with your bite and two with your claws.");
+  H.endDragonShape(c);
+  assert.equal(H.dragonShapeAttackText(c), "");
+});
+
+test("Dragon Shape: the breath weapon, its cone and dice by level, once a minute", () => {
+  assert.equal(H.dragonBreath(dragon(10)), null, "none outside the shape before 14");
+  const show = (lv) => { const c = dragon(lv); take(c, "Blue"); const b = H.dragonBreath(c); return [b.dice + "d" + b.die, b.cone, b.damage, b.dc, b.key]; };
+  assert.deepEqual([2, 6, 10, 14].map(show), [
+    ["2d6", 15, "lightning", 14, "Druid:dragon_breath"], ["3d6", 20, "lightning", 15, "Druid:dragon_breath"],
+    ["4d6", 25, "lightning", 16, "Druid:dragon_breath"], ["5d6", 30, "lightning", 17, "Druid:dragon_breath"]]);
+  // Its use is on the Inventory tab's card, not on Vitals, and any rest
+  // gives it back (a minute is shorter than a short rest).
+  const c = dragon(2);
+  take(c);
+  const row = H.characterResources(c).find((r) => r.key === "Druid:dragon_breath");
+  assert.deepEqual([row.max, row.reset, row.place], [1, "short", "inventory"]);
+  c.resourcesUsed["Druid:dragon_breath"] = 1;
+  shortRest(c);
+  assert.equal(H.resourceLeft(c, "Druid:dragon_breath"), 1);
+  assert.deepEqual(H.dragonBreath(dragon(2)), null);
+});
+
+test("Heart of a Dragon: the breath outside the shape once per long rest, as the last dragon or one picked", () => {
+  const c = dragon(14);
+  let b = H.dragonBreath(c);
+  assert.deepEqual([b.inShape, b.key, b.dragon, b.damage, b.dice, b.cone], [false, "Druid:heart_of_a_dragon", "", "", 5, 30], "no dragon yet");
+  take(c, "White");
+  H.endDragonShape(c);
+  b = H.dragonBreath(c);
+  assert.deepEqual([b.dragon, b.damage], ["White", "cold"], "the last shape's dragon");
+  assert.equal(H.setDragonBreath(c, "Purple"), false);
+  assert.equal(H.setDragonBreath(c, "Copper"), true);
+  assert.equal(H.dragonBreath(c).damage, "acid");
+  assert.equal(H.setDragonBreath(dragon(10), "Copper"), false, "not before 14");
+  const row = H.characterResources(c).find((r) => r.key === "Druid:heart_of_a_dragon");
+  assert.deepEqual([row.max, row.reset, row.place], [1, "long", "inventory"]);
+  c.resourcesUsed["Druid:heart_of_a_dragon"] = 1;
+  shortRest(c);
+  assert.equal(H.resourceLeft(c, "Druid:heart_of_a_dragon"), 0, "a short rest doesn't give it back");
+  longRest(c);
+  assert.equal(H.resourceLeft(c, "Druid:heart_of_a_dragon"), 1);
+  // Neither use is on the Vitals tab's resources card.
+  assert.ok(H.characterResources(c).filter((r) => /dragon/.test(r.key)).every((r) => r.place === "inventory"));
+});

@@ -82,6 +82,8 @@ export function characterResources(c){
         initiativeRegain: r.initiativeRegain && lv >= r.initiativeRegain ? (r.initiativeAmount || 1) : 0,
         initiativeUpTo: r.initiativeUpTo && lv >= r.initiativeRegain ? r.initiativeUpTo : 0
       });
+      // (Drawn on the Inventory tab with its card: the Circle of Dragons' breath.)
+      if(r.place) list[list.length - 1].place = r.place;
     });
   });
   // Race traits with uses (Relentless Endurance, Fey Step), from the

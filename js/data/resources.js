@@ -30,7 +30,9 @@
    heal(lv, m): a Heal button on its row that spends a use and restores
      that many hit points (Wholeness of Body).
    ownControls: its row's own buttons spend it (Portent's dice, marked
-     used one by one), so the row has no use / regain arrows. */
+     used one by one), so the row has no use / regain arrows.
+   place: "inventory" draws it on the Inventory tab's card for it (the
+     Circle of Dragons' breath) instead of the Vitals resources card. */
 
 function atLeastOne(n){ return Math.max(1, n); }
 function always(value){ return function(){ return value; }; }
@@ -1088,6 +1090,16 @@ export var SUBCLASS_RESOURCES = {
         hint:"Bonus action: summon a Bear, Hawk or Unicorn spirit with a 30-ft aura for 1 minute."},
       {id:"faithful_summons", name:"Faithful Summons", level:14, max:always(1), reset:always("long"),
         hint:"When you drop to 0 HP or are incapacitated against your will, four CR 2 or lower beasts appear to protect you for 1 hour."}
+    ],
+    // The Circle of Dragons (The Griffon's Saddlebag Book 2, p. 215). Both
+    // are spent on the Inventory tab's Breath Weapon card: in the shape,
+    // once a minute (any rest gives it back, so does "A minute passed"),
+    // and from 14 once per long rest outside it.
+    "Circle of Dragons": [
+      {id:"dragon_breath", name:"Breath Weapon", level:2, max:always(1), reset:always("short"), place:"inventory",
+        hint:"Action in your dragon shape: a cone of your dragon's damage. Ready again after 1 minute."},
+      {id:"heart_of_a_dragon", name:"Breath Weapon (Heart of a Dragon)", level:14, max:always(1), reset:always("long"), place:"inventory",
+        hint:"Use your breath weapon outside your dragon shape, once per long rest."}
     ],
     "Circle of the Blighted": [
       {id:"defile_ground", name:"Defile Ground", level:2, max:always(1), reset:always("short"),

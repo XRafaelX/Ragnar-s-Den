@@ -21,6 +21,7 @@ import { sharpenBonus } from "./monk.js";
 import { danceFootwork } from "./bard.js";
 import { sacredWeaponBonus, auraOfHate } from "./paladin.js";
 import { reaperScythe } from "./shadow-stalker.js";
+import { dragonShapeAttackCount } from "./druid.js";
 import { heavyRoundBonus, marksmanCritMin, deadlyCriticalDice, outlawGritBonus, outlawDualFirearm, arcaneInfusionBonus, arcaneInfusionOn } from "./gunslinger.js";
 
 /* Fighting styles live on the sheet as features tagged `fightingStyle`
@@ -609,7 +610,8 @@ export function firearmStats(item, c){
   return {misfire: (mf ? Number(mf[1]) : 1) + (item.proficient===false ? 1 : 0), reload: rl ? Number(rl[1]) : 1};
 }
 /* How many attacks the Attack action makes: 2 with any Extra Attack
-   feature, 3 for a fighter 11 and 4 for a fighter 20. */
+   feature, 3 for a fighter 11 and 4 for a fighter 20, and a Circle of
+   Dragons druid's bite and claws in the dragon shape (2 from 6, 3 from 14). */
 export function attacksPerAction(c){
   var n = 1;
   (c.classes||[]).forEach(function(cl){
@@ -619,6 +621,7 @@ export function attacksPerAction(c){
   });
   // Thirsting Blade: twice with the pact weapon (Devouring Blade: three times).
   n = Math.max(n, pactWeaponAttacks(c));
+  n = Math.max(n, dragonShapeAttackCount(c));
   // Invincible Conqueror and Dread Ambusher's first turn: one more.
   return n + (effectOn(c, "invincible_conqueror") ? 1 : 0) + (effectOn(c, "dread_ambusher") && !isRanger2024(c) ? 1 : 0);
 }
