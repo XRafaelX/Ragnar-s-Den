@@ -75,6 +75,13 @@ export function skillCheck(c, skill, passive, asEntry){
   if(!entry.prof && c.agesSkill===skill && effectOn(c, "knowledge_of_the_ages")) entry = {prof: true, expertise: false};
   // Wild Shape: you gain the form's proficiencies, and its bonus counts if it's higher.
   var formBonus = wildShapeSkill(c, skill);
+  // Polymorph (a transmuter's Shapechanger): the beast's statistics replace
+  // yours (PHB p. 266), so its printed bonus, or else its ability modifier.
+  if(c.wildShape && c.wildShape.polymorph){
+    var beast = formBonus!==null;
+    return {value: beast ? formBonus : ab.mod, label: ab.label, ability: key,
+      breakdown: beast ? wildForm(c).name + "'s bonus (" + fmtMod(formBonus) + ")" : ab.label + " (" + fmtMod(ab.mod) + ")", roll: skillRollMode(c, skill, passive)};
+  }
   if(!entry.prof && formBonus!==null) entry = {prof: true, expertise: false};
   var pb = profBonus(c);
   var value = ab.mod, breakdown = ab.label + " (" + fmtMod(ab.mod) + ")";

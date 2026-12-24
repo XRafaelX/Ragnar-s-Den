@@ -940,3 +940,27 @@ test("Wild Shape offers only the forms the books allow, at every level", () => {
   assert.equal(H.wildShapeProblem(druid("Circle of the Land", 2), "Giant Eagle"), "Not one of your forms yet.");
   assert.equal(H.startWildShape(druid("Circle of the Land", 2), "Crocodile"), false, "no swimmer at 2 in 2014");
 });
+
+/* Starry Form and the like spend Wild Shape too: the Forms card says
+   they're on Vitals' Active effects (2026-12-24). Not for a circle with
+   nothing else to spend it on, not for the dragon (it's in the gallery),
+   and not while in a form (the gallery is folded then). */
+test("the Forms card says where else Wild Shape is spent", (t) => {
+  const line = (c) => {
+    let text = null;
+    withFakeDom(t, (byId, made) => {
+      assert.ok(renderWildShapePanel(c));
+      const el = made.find((e) => e.className === "res-hint ws-elsewhere");
+      text = el ? el.textContent : null;
+    });
+    return text;
+  };
+  assert.equal(line(druid("Circle of Stars", 2)), "Starry Form also uses Wild Shape. It's on the Vitals tab, under Active effects.");
+  assert.equal(line(druid("Circle of Spores", 2)), "Symbiotic Entity also uses Wild Shape. It's on the Vitals tab, under Active effects.");
+  assert.equal(line(druid("Circle of Wildfire", 2)), "Wildfire Spirit also uses Wild Shape. It's on the Vitals tab, under Active effects.");
+  assert.equal(line(druid("Circle of the Moon", 2)), null, "nothing else to spend it on");
+  assert.equal(line(druid("Circle of Dragons", 2)), null, "the dragon is in the gallery");
+  const stars = druid("Circle of Stars", 2);
+  assert.ok(H.startWildShape(stars, "Wolf"));
+  assert.equal(line(stars), null, "not while in a form");
+});

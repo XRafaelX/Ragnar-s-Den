@@ -8,16 +8,16 @@
    claws and breath), and from 14 the Heart of a Dragon card (above the
    Forms card) breathes outside the shape. Vitals keeps the uses (Wild Resurgence, Land's Aid
    and Wild Companion on their row) and a short line while in a form.
-   Polymorph (a transmuter's Shapechanger) keeps its smaller card on
-   Vitals, drawn from here. */
+   Polymorph (a transmuter's Shapechanger) has the same form card, on
+   Vitals. */
 import { save } from "../../core/state.js";
-import { moonConBonus, formHitDice, clamp, fmtMod, maxHp, ordinal, plainAttackRollMode, spellSlotsLeft, spendSpellSlot, wildForm, wildShapeOptions, wildShapeCost, wildShapeProblem, wildShapeLimit, startWildShape, endWildShape, hasPrimalStrike, hasCombatWildShape, characterResources, ce, computeArmorClass, computeSpeed, abilityCheck, skillCheck, wildShapeSenses, characterEffects, computeDarkvision, dragonShapeType, dragonShapeStats, dragonShapeHours, startDragonShape, dragonCanBeLarge, setDragonSize, dragonShapeWeapons, dragonShapeAttackText, dragonBreath, dragonBreathStep, setDragonBreath, druidDc, DRAGON_SHAPE_TYPES } from "../../core/helpers.js";
+import { moonConBonus, formHitDice, clamp, fmtMod, maxHp, ordinal, plainAttackRollMode, spellSlotsLeft, spendSpellSlot, wildForm, wildShapeOptions, wildShapeCost, wildShapeProblem, wildShapeLimit, startWildShape, hasPrimalStrike, hasCombatWildShape, characterResources, ce, computeArmorClass, computeSpeed, abilityCheck, skillCheck, wildShapeSenses, characterEffects, computeDarkvision, dragonShapeType, dragonShapeStats, dragonShapeHours, startDragonShape, dragonCanBeLarge, setDragonSize, dragonShapeWeapons, dragonShapeAttackText, dragonBreath, dragonBreathStep, setDragonBreath, druidDc, DRAGON_SHAPE_TYPES } from "../../core/helpers.js";
 import { abilityScore } from "../../core/ability-scores.js";
 import { ABILITIES } from "../../data/abilities-skills.js";
 import { WILD_SHAPE_ELEMENTALS } from "../../data/wild-shapes.js";
 import { knownForms, knownFormsMax, learnForm, forgetForm, wildShapeEligible, KNOWN_FORMS_SUGGESTED } from "../../core/druid.js";
 import { makeCard, renderAll } from "../sheet.js";
-import { makeDiceSvg, makeDicesSvg, makeStatArrowSvg } from "../../ui/svg-icons.js";
+import { makeStatArrowSvg } from "../../ui/svg-icons.js";
 import { openBottomSheet } from "../../ui/bottom-sheet.js";
 import { themedPicker } from "../../ui/themed-picker.js";
 import { showActionToast } from "../../ui/toast.js";
@@ -25,7 +25,7 @@ import { performRoll, logRoll } from "../../dice/dice.js";
 import { rollAttack, rollCheck } from "./sheet-rolls.js";
 import { renderStatBlock, rollButton, actEntry } from "./companions.js";
 import { damageCharacter, healCharacter } from "./hp-change.js";
-import { sheetTop, lead } from "./paladin.js";
+import { sheetTop } from "./paladin.js";
 import { buttonRow, rollBtn, turnBack } from "./druid.js";
 import { unarmedButtons } from "./inventory.js";
 
@@ -72,6 +72,9 @@ function renderFormsCard(c){
     none.textContent = "No uses left. A rest gives you more.";
     card.appendChild(none);
   }
+  // (Starry Form and the like spend Wild Shape too, from Vitals.)
+  var elsewhere = !inAForm(c) && elsewhereLine(c);
+  if(elsewhere) card.appendChild(elsewhere);
   var g = galleryGroups(c), tiles = 0;
   var gallery = ce("div", "ws-gallery");
   if(g.dragons.length){
@@ -131,6 +134,21 @@ function renderFormsCard(c){
   }
   card.appendChild(body);
   return card;
+}
+/* What else this druid spends Wild Shape on (Starry Form, Symbiotic
+   Entity, Wrath of the Sea, Nature's Sanctuary, the Wildfire Spirit): it's
+   on Vitals' Active effects, and a line here says so. Null if nothing. */
+function elsewhereLine(c){
+  var names = [];
+  characterEffects(c).forEach(function(e){
+    if(e.def.cost && e.def.cost.resource==="wild_shape" && e.def.id!=="dragon_shape" && names.indexOf(e.def.name)===-1) names.push(e.def.name);
+  });
+  if(!names.length) return null;
+  var one = names.length===1;
+  var line = ce("p", "res-hint ws-elsewhere");
+  line.textContent = (one ? names[0] : names.slice(0, -1).join(", ") + " and " + names[names.length - 1]) +
+    (one ? " also uses Wild Shape. It's" : " also use Wild Shape. They're") + " on the Vitals tab, under Active effects.";
+  return line;
 }
 /* The gallery's forms: a 2014 druid's by challenge rating (the elementals
    on their own, at two uses each); a 2024 druid's known forms, then the
@@ -336,25 +354,30 @@ function knownFormsHead(c, known){
    DEX and CON, your own INT, WIS and CHA: a tap rolls the check as you),
    its senses, skills and wards, the attacks with roll buttons (and what
    Primal Strike or Lunar Form add on a hit), Combat Wild Shape, and the
-   traits as tiles that open their text. */
+   traits as tiles that open their text.
+   A transmuter's Shapechanger (Polymorph on yourself) gets the same card
+   on Vitals: "Polymorph: Wolf", the beast's own six scores, and a plain
+   Max HP tile (Vitals' HP box right above tracks the hit points). */
 function renderFormCard(c){
   var form = wildForm(c);
-  var card = makeCard(form.name);
+  var poly = !!c.wildShape.polymorph;
+  var card = makeCard(poly ? "Polymorph: " + form.name : form.name);
   card.classList.add("comp-card", "ws-form-card");
+  if(poly) card.classList.add("ws-poly-card");
   var head = ce("div", "comp-head");
   var text = ce("div", "comp-head-text");
   text.appendChild(card.querySelector("h3"));
-  var hours = wildShapeLimit(c).hours;
+  var hours = poly ? 1 : wildShapeLimit(c).hours;
   var sub = ce("p", "comp-sub");
-  sub.textContent = form.size + (WILD_SHAPE_ELEMENTALS.indexOf(form.name)!==-1 ? " elemental" : " beast") + " · CR " + form.cr +
+  sub.textContent = (poly ? "Polymorph · " : "") + form.size + (WILD_SHAPE_ELEMENTALS.indexOf(form.name)!==-1 ? " elemental" : " beast") + " · CR " + form.cr +
     " · up to " + hours + (hours===1 ? " hour" : " hours");
   text.appendChild(sub);
   head.appendChild(text);
   var back = document.createElement("button");
   back.type = "button"; back.className = "btn small ws-back";
   back.textContent = "Turn back";
-  back.title = "Bonus action on your turn";
-  back.setAttribute("aria-label", "Turn back from Wild Shape");
+  back.title = poly ? "End the spell (no action needed)" : "Bonus action on your turn";
+  back.setAttribute("aria-label", poly ? "Turn back from Polymorph" : "Turn back from Wild Shape");
   back.addEventListener("click", function(){ turnBack(c); });
   head.appendChild(back);
   card.insertBefore(head, card.firstChild);
@@ -374,7 +397,7 @@ function renderFormCard(c){
     }
   }
   renderStatBlock(card, formStats(c, form), form.name, {rolls: true,
-    hpTile: function(){ return formHpTile(c); },
+    hpTile: poly ? null : function(){ return formHpTile(c); },
     abilityRoll: function(k){ rollAbility(c, k); },
     attackSide: function(a){ return formAttackSide(c, form, a); },
     bonusActions: bonus});
@@ -423,6 +446,7 @@ function ownScores(c){
 function formNotes(c){
   var bits = [];
   if(!c.wildShape.own) bits.push("Your own hit points: " + c.wildShape.normal);
+  if(c.wildShape.polymorph) bits.push("You can't speak or cast spells, and your gear does nothing");
   if(hasPrimalStrike(c)) bits.push("Your attacks count as magical");
   if(moonConBonus(c)) bits.push("Improved Circle Forms: +" + moonConBonus(c) + " to CON saves, and radiant damage if you like");
   return bits.length ? bits.join(". ") + "." : "";
@@ -752,81 +776,10 @@ function breathEntry(c, b){
   return e;
 }
 
-/* Polymorph's card on Vitals (a transmuter's Shapechanger): the beast's
-   attacks, what it can't do, its stat block and the way back. */
-export function renderWildShapeCard(c){
-  var form = wildForm(c);
-  // (A transmuter's Shapechanger: the Polymorph spell, on this same card.)
-  var poly = !!c.wildShape.polymorph;
-  var card = makeCard(poly ? "Polymorph" : "Wild Shape");
-  var list = document.createElement("div");
-  list.className = "res-list";
-  var row = document.createElement("div");
-  row.className = "res-row fx-row on";
-  var info = document.createElement("div");
-  info.className = "res-info";
-  var name = document.createElement("div");
-  name.className = "res-name";
-  name.textContent = form.name;
-  var hours = poly ? 1 : wildShapeLimit(c).hours;
-  [["CR " + form.cr], ["Up to " + hours + (hours===1 ? " hour" : " hours")]].forEach(function(t){
-    var tag = document.createElement("span");
-    tag.className = "res-reset";
-    tag.textContent = t[0];
-    name.appendChild(tag);
-  });
-  info.appendChild(name);
-  var now = document.createElement("div");
-  now.className = "fx-now";
-  now.textContent = c.wildShape.own ? "You keep your own hit points" + (Number(c.hp.temp) ? ", with " + c.hp.temp + " temporary" : "") + (moonConBonus(c) ? ". Improved Circle Forms: +" + moonConBonus(c) + " to CON saves, and radiant damage if you like" : "")
-    : "Your own hit points: " + c.wildShape.normal + (poly ? " · You can't speak or cast spells, and your gear does nothing" : hasPrimalStrike(c) ? " · Your attacks count as magical" : "");
-  info.appendChild(now);
-  attackRows(c, form).forEach(function(r){ info.appendChild(r); });
-  if(hasCombatWildShape(c)){
-    var pick = healPicker(c);
-    if(pick) info.appendChild(pick);
-  }
-  var details = buttonRow();
-  details.appendChild(rollBtn("", "Stat block", "Everything this form can do", function(){ openFormSheet(form); }));
-  info.appendChild(details);
-  row.appendChild(info);
-
-  var ctrl = document.createElement("div");
-  ctrl.className = "res-ctrl";
-  var back = document.createElement("button");
-  back.type = "button"; back.className = "btn small";
-  back.textContent = "Turn back";
-  back.title = poly ? "End the spell (no action needed)" : "Bonus action on your turn";
-  back.setAttribute("aria-label", "Turn back from " + (poly ? "Polymorph" : "Wild Shape"));
-  back.addEventListener("click", function(){
-    endWildShape(c);
-    logRoll(poly ? "Polymorph" : "Wild Shape", "Back to your own shape.");
-    save(); renderAll();
-  });
-  ctrl.appendChild(back);
-  row.appendChild(ctrl);
-  list.appendChild(row);
-  card.appendChild(list);
-  return card;
-}
-function attackRows(c, form){
-  var roll = plainAttackRollMode(c);
-  return form.attacks.map(function(a){
-    var row = buttonRow();
-    var parts = a.dice ? a.dice.split("d") : null;
-    var hit = parts ? {qty: Number(parts[0]), die: Number(parts[1]), bonus: a.bonus, melee: a.melee, label: form.name + " " + a.name} : undefined;
-    var tag = roll.mode==="dis" ? " (Dis)" : roll.mode==="adv" ? " (Adv)" : "";
-    var atk = rollBtn(makeDiceSvg(), a.name + " " + fmtMod(a.toHit) + tag, roll.reason || a.text, function(){ rollAttack(c, a.toHit, roll.mode, form.name + ": " + a.name, hit); });
-    row.appendChild(atk);
-    var damage = (a.dice ? a.dice + (a.bonus ? fmtMod(a.bonus) : "") : a.bonus) + " " + a.damageType;
-    if(parts) row.appendChild(rollBtn(makeDicesSvg(), damage, a.text, function(){ performRoll(hit.die, hit.qty, a.bonus, "none", form.name + ": " + a.name + " (" + a.damageType + ")"); }));
-    else { var flat = document.createElement("span"); flat.className = "res-hint"; flat.textContent = damage; row.appendChild(flat); }
-    // (Primal Strike and Lunar Form add to a form's hit.)
-    formHitDice(c).forEach(function(d){
-      row.appendChild(rollBtn(makeDicesSvg(), d.text, d.title, function(){ performRoll(d.die, d.qty, 0, "none", form.name + ": " + d.label); }));
-    });
-    return row;
-  });
+/* Polymorph's card on Vitals (a transmuter's Shapechanger): the form's
+   card, drawn as on the Wild Shape tab. */
+export function renderPolymorphCard(c){
+  return renderFormCard(c);
 }
 /* Combat Wild Shape (Moon 2): 1d8 per level of the slot spent. */
 function healPicker(c){
@@ -846,33 +799,4 @@ function healPicker(c){
       }});
     }}));
   return wrap;
-}
-function openFormSheet(form){
-  var lines = function(body, title, list){
-    if(!list || !list.length) return;
-    var h = document.createElement("div");
-    h.className = "pal-sheet-head";
-    h.textContent = title;
-    body.appendChild(h);
-    list.forEach(function(x){
-      var p = document.createElement("p");
-      p.className = "res-hint";
-      var b = document.createElement("b");
-      b.textContent = x.name + ". ";
-      p.appendChild(b);
-      p.appendChild(document.createTextNode(x.text));
-      body.appendChild(p);
-    });
-  };
-  openBottomSheet(function(body, refresh, close){
-    sheetTop(body, form.name, close);
-    lead(body, form.size + ", CR " + form.cr + ", AC " + form.ac + ", " + form.hp + " HP (" + form.hd + "), speed " + speedText(form) +
-      ", STR " + form.str + ", DEX " + form.dex + ", CON " + form.con + ".");
-    var wards = [["Resistances", form.resist], ["Immunities", form.immune], ["Vulnerabilities", form.vulnerable]].filter(function(w){ return w[1]; })
-      .map(function(w){ return {name: w[0], text: w[1]}; });
-    lines(body, "", wards);
-    lines(body, "Traits", form.traits);
-    lines(body, "Actions", (form.actions||[]).concat(form.attacks.map(function(a){ return {name: a.name, text: a.text}; })));
-    lines(body, "Reactions", form.reactions);
-  });
 }

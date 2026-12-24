@@ -100,8 +100,10 @@ export function turnBack(c){
     endDragonShape(c);
     logRoll("Dragon Shape", "Back to your own shape." + (lost ? " The " + lost + " temporary HP left are gone." : ""));
   } else {
+    // (Polymorph, a transmuter's Shapechanger, ends its spell the same way.)
+    var poly = !!(c.wildShape && c.wildShape.polymorph);
     endWildShape(c);
-    logRoll("Wild Shape", "Back to your own shape.");
+    logRoll(poly ? "Polymorph" : "Wild Shape", "Back to your own shape.");
   }
   save(); renderAll();
 }

@@ -18,7 +18,7 @@ import { renderDeathSaves } from "./death-saves.js";
 import { renderEffectsCard } from "./effects.js";
 import { renderRemindCard } from "./reminders.js";
 import { druidResourceRow, wildCompanionButton } from "./druid.js";
-import { renderWildShapeCard } from "./wild-shape.js";
+import { renderPolymorphCard } from "./wild-shape.js";
 import { damageCharacter, healCharacter, flashHpNum } from "./hp-change.js";
 import { druidResistances } from "../../core/druid.js";
 import { bardResourceRow, songOfRestButton } from "./bard.js";
@@ -102,7 +102,7 @@ export function renderVitalsPanel(c){
   if(barbClass) panel.appendChild(renderRageCard(c, barbClass));
 
   // (A beast form's card is on the Wild Shape tab; Polymorph's stays here.)
-  if(c.wildShape && c.wildShape.polymorph) panel.appendChild(renderWildShapeCard(c));
+  if(c.wildShape && c.wildShape.polymorph) panel.appendChild(renderPolymorphCard(c));
 
   var effectsCard = renderEffectsCard(c);
   if(effectsCard) panel.appendChild(effectsCard);

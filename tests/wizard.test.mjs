@@ -432,3 +432,42 @@ test("Undead Thralls: Animate Dead's skeletons and zombies with the wizard level
   // The wizard level grows their hit points.
   assert.equal(characterCompanions(wiz("School of Necromancy", 11)).find((x) => x.def.id === "thrall_zombie").stats.hp, 33);
 });
+
+/* Shapechanger's Polymorph card on Vitals, drawn like a Wild Shape form's
+   card (2026-12-24): titled with the spell and the beast, a plain Max HP
+   tile (Vitals' HP box right above tracks the hit points), and Turn back
+   ending the spell and its concentration. */
+import { renderPolymorphCard } from "../js/render/panels/wild-shape.js";
+test("Shapechanger: the Polymorph card, laid out like a Wild Shape form's", (t) => {
+  const c = wiz("School of Transmutation", 10);
+  assert.ok(H.startShapechange(c, "Wolf"));
+  withFakeDom(t, (byId, made) => {
+    assert.ok(renderPolymorphCard(c));
+    const texts = made.map((e) => e.textContent).filter((x) => typeof x === "string");
+    assert.ok(texts.includes("Polymorph: Wolf"), "titled with the spell and the beast");
+    assert.ok(texts.includes("Polymorph · Medium beast · CR 1/4 · up to 1 hour"));
+    assert.ok(texts.some((x) => /^Your own hit points: \d+\. You can't speak or cast spells, and your gear does nothing\.$/.test(x)), texts.join(" | "));
+    assert.ok(made.some((e) => e.className === "comp-tile comp-tile-hp"), "a Max HP tile");
+    assert.ok(!made.some((e) => /\bws-hp\b/.test(e.className)), "no second hit point tracker on Vitals");
+    assert.equal(made.filter((e) => e.className === "btn small inv-roll-btn").length, 2, "the wolf's bite: Attack and Damage buttons");
+    const back = made.find((e) => e.title === "End the spell (no action needed)");
+    assert.ok(back, "Turn back ends the spell");
+    back.click();
+  });
+  assert.equal(c.wildShape, undefined);
+  assert.ok(!H.concentratingOn(c), "and Polymorph's concentration");
+});
+/* Polymorph replaces your statistics with the beast's (PHB p. 266): its
+   printed skill bonuses, none of your own proficiencies. */
+test("Shapechanger: the beast's own skill bonuses", () => {
+  const c = wiz("School of Transmutation", 10);
+  c.skillProfs = Object.assign({}, c.skillProfs, { Arcana: { prof: true, expertise: false }, Perception: { prof: true, expertise: false } });
+  assert.equal(H.skillCheck(c, "Perception").value, 5, "your own: WIS +1, proficiency +4");
+  assert.ok(H.startShapechange(c, "Wolf"));
+  assert.equal(H.skillCheck(c, "Perception").value, 3, "the wolf's Perception +3, not your proficiency");
+  assert.equal(H.skillCheck(c, "Stealth").value, 4, "the wolf's Stealth +4");
+  assert.equal(H.skillCheck(c, "Arcana").value, -4, "INT 3 and no proficiency of yours");
+  assert.equal(H.skillCheck(c, "Perception").breakdown, "Wolf's bonus (+3)");
+  H.endWildShape(c);
+  assert.equal(H.skillCheck(c, "Perception").value, 5, "back to your own");
+});
