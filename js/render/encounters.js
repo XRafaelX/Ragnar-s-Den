@@ -3,13 +3,14 @@ import { MONSTER_DATA } from "../data/monsters.js";
 import { ENCOUNTER_QUIPS } from "../data/encounter-quips.js";
 import { confirmDialog } from "../ui/confirm-modal.js";
 import { showActionToast } from "../ui/toast.js";
+import { digitsOnly } from "../ui/number-fields.js";
 import { playAdd, playDelete, playDiceRattle, playDiceLand, playCrit, playFail, playMonsterHit, playMonsterSlain, playNewRound, playVictory } from "../ui/sound.js";
 import { getDieSvg } from "../dice/dice.js";
 import { makeKebabSvg, STAR_SVG } from "../ui/svg-icons.js";
 import { conditionsButton, conditionChips, fitChips } from "./encounter-conditions.js";
 import {
   getEncounters, getEncounter, createEncounter, saveEncounter, deleteEncounter, duplicateEncounter,
-  encounterNameProblem, knownPlayerNames, forgetPlayerName, addMonster, getMonster, moveMonster, renameMonster, removeMonster, changeHp,
+  encounterNameProblem, knownPlayerNames, forgetPlayerName, addMonster, getMonster, moveMonster, renameMonster, removeMonster, changeHp, setTempHp,
   isDead, orderEntryFor, unplacedMonsters, addPlayer, hasPlayer, placeMonster, moveInOrder, removeFromOrder,
   currentEntry, nextTurn, previousTurn, resetEncounter, encounterStarted, monsterAc, monsterSpeed,
   MONSTER_COLORS, setMonsterColor, groupName, renameGroup, colorGroups, setFavourite, moveEncounter,
@@ -616,7 +617,10 @@ function monsterCard(enc, m, cur){
 
   top.appendChild(menu([
     { label: "Stat block", onClick: function(){ showStatBlock(m); } },
-    { label: "Rename", onClick: editName },
+    { label: "Rename", onClick: editName }
+  ].concat(dead ? [] : [
+    { label: "Temporary hit points", onClick: function(){ editTemp(); } }
+  ], [
     { el: colorRow(enc, m) },
     entry
       ? { label: "Take out of turn order", onClick: function(){ removeFromOrder(enc, entry.id); commit(enc); } }
@@ -626,13 +630,22 @@ function monsterCard(enc, m, cur){
       playDelete();
       commit(enc);
     } }
-  ], "Options for " + m.name));
+  ]), "Options for " + m.name));
   card.appendChild(top);
 
   var hp = ce("div", "enc-hp");
   var now = ce("div", "enc-hp-now");
   now.appendChild(ce("span", "enc-hp-cur", String(m.hp)));
-  now.appendChild(ce("span", "enc-hp-max", "/ " + m.maxHp + " HP"));
+  var most = ce("span", "enc-hp-max");
+  most.appendChild(ce("span", "enc-hp-of", "/ " + m.maxHp));
+  most.appendChild(document.createTextNode(" HP"));
+  now.appendChild(most);
+  if(m.tempHp){
+    var tag = button("enc-temp", "+" + m.tempHp + " temp", function(){ editTemp(); });
+    tag.title = "Temporary hit points. Damage takes these first. Tap to change them.";
+    tag.setAttribute("aria-label", m.tempHp + " temporary hit points. Change them");
+    now.appendChild(tag);
+  }
   if(dead) now.appendChild(ce("span", "enc-dead-tag", "Down"));
   var speedNow = monsterSpeed(m);
   var speed = ce("span", "enc-speed" + (speedNow.reasons.length ? " changed" : ""), speedNow.value + " ft");
@@ -650,6 +663,36 @@ function monsterCard(enc, m, cur){
     hp.appendChild(trail);
   }
   card.appendChild(hp);
+
+  // Types the temporary hit points in place, from the ⋯ menu or their
+  // tag, where the tag sits. Empty or 0 takes them away.
+  function editTemp(){
+    var old = now.querySelector(".enc-temp");
+    var input = ce("input", "enc-input enc-temp-input");
+    input.type = "text";
+    input.inputMode = "numeric";
+    input.maxLength = 4;
+    digitsOnly(input);
+    input.placeholder = "Temp";
+    input.value = m.tempHp ? String(m.tempHp) : "";
+    input.setAttribute("aria-label", "Temporary hit points for " + m.name);
+    var done = false;
+    function finish(keep){
+      if(done) return;
+      done = true;
+      var v = input.value.trim();
+      if(keep && /^\d*$/.test(v) && Number(v) !== m.tempHp){ setTempHp(enc, m.id, v); commit(enc); }
+      else render();
+    }
+    input.addEventListener("keydown", function(e){
+      if(e.key === "Enter"){ e.preventDefault(); finish(true); }
+      else if(e.key === "Escape"){ e.preventDefault(); finish(false); }
+    });
+    input.addEventListener("blur", function(){ finish(true); });
+    if(old) old.replaceWith(input); else now.insertBefore(input, speed);
+    input.focus();
+    input.select();
+  }
 
   var ctrl = ce("form", "enc-hp-ctrl");
   var amount = ce("input", "enc-input enc-amount");
@@ -669,8 +712,11 @@ function monsterCard(enc, m, cur){
       return;
     }
     var before = m.hp;
+    var soaked = sign < 0 ? Math.min(m.tempHp, n) : 0;
     var woke = changeHp(enc, m.id, sign * n);
     commit(enc);
+    // The jokes go by what got past the temporary hit points.
+    n -= soaked;
     vars.dmg = n; vars.left = before; vars.over = n - before; vars.hp = m.hp;
     if(sign > 0){
       if(!before) showActionToast(quip("revive", vars));
@@ -685,7 +731,7 @@ function monsterCard(enc, m, cur){
     }else{
       playMonsterHit(before - m.hp >= m.maxHp / 4);
       if(woke.length) showActionToast(m.name + " wakes up.");
-      else if(m.hp === 1) showActionToast(quip("low", vars));
+      else if(m.hp === 1 && before > 1) showActionToast(quip("low", vars));
       else if(m.hp >= 150 && chance(0.25)) showActionToast(quip("big", vars));
     }
   }
@@ -995,6 +1041,7 @@ function initBadge(enc, o, label, m){
     input.type = "text";
     input.inputMode = "numeric";
     input.maxLength = 3;
+    digitsOnly(input, true);
     input.value = value === null ? "" : String(value);
     input.setAttribute("aria-label", label + "'s initiative");
     var done = false;

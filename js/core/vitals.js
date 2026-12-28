@@ -450,10 +450,19 @@ export function computeInitiative(c){
 /* A saving throw: ability modifier (WIS for STR with the astral arms out), proficiency (ticked on the sheet or
    granted by a feature such as Diamond Soul) and feature bonuses such as
    Aura of Protection. `grantedBy` names the feature that makes the save
-   proficient, so the sheet can lock that box. */
+   proficient, so the sheet can lock that box. In Polymorph, `beast` names
+   the beast whose save it is. */
 export function computeSave(c, key){
   var ability = checkAbility(c, key);
   var abilityMod = ability.mod;
+  // Polymorph (a transmuter's Shapechanger): the beast's statistics replace
+  // yours (PHB p. 266). None of the beasts it can become has a save
+  // proficiency (Monster Manual), so a save is its ability modifier alone,
+  // with none of your proficiencies, features or items. `beast` names it.
+  if(c.wildShape && c.wildShape.polymorph){
+    return {value: abilityMod, prof: false, grantedBy: null, beast: c.wildShape.form,
+      breakdown: c.wildShape.form + "'s " + ability.label + " (" + fmtMod(abilityMod) + ")"};
+  }
   var grantedBy = null, bonuses = [];
   var unconscious = activeConditions(c).some(function(x){ return x.def.id==="unconscious"; });
   var incapacitated = activeConditions(c).some(function(x){ return x.def.incapacitated; });

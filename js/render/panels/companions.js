@@ -680,11 +680,13 @@ function openBeastForm(c, comp){
   openInfoModal(comp.def.name, function(body){
     var holder = ce("div", "beast-form");
     body.appendChild(holder);
-    function input(label, value, type, onInput, wide){
+    // `min` for a number that can't be below it (to hit and damage bonus can).
+    function input(label, value, type, onInput, wide, min){
       var f = ce("label", "beast-field" + (wide ? " wide" : ""));
       var span = ce("span"); span.textContent = label;
       var el = document.createElement(type==="area" ? "textarea" : "input");
       if(type!=="area") el.type = type || "text";
+      if(min!=null) el.min = min;
       el.value = value==null ? "" : value;
       el.setAttribute("aria-label", label);
       el.addEventListener("input", function(){ onInput(type==="number" ? Number(el.value) : el.value); });
@@ -706,13 +708,13 @@ function openBeastForm(c, comp){
       var grid = ce("div", "beast-grid");
       grid.appendChild(input("Name", draft.name, "text", function(v){ draft.name = v; }));
       grid.appendChild(input("Size", draft.size, "text", function(v){ draft.size = v; }));
-      grid.appendChild(input("AC", draft.ac, "number", function(v){ draft.ac = v; }));
-      grid.appendChild(input("Hit points", draft.hp, "number", function(v){ draft.hp = v; }));
+      grid.appendChild(input("AC", draft.ac, "number", function(v){ draft.ac = v; }, false, 0));
+      grid.appendChild(input("Hit points", draft.hp, "number", function(v){ draft.hp = v; }, false, 0));
       grid.appendChild(input("Speed", draft.speed, "text", function(v){ draft.speed = v; }, true));
       holder.appendChild(grid);
       var ab = ce("div", "beast-grid beast-abilities");
       Object.keys(ABILITY_LABELS).forEach(function(k){
-        ab.appendChild(input(ABILITY_LABELS[k], draft.abilities[k], "number", function(v){ draft.abilities[k] = v; }));
+        ab.appendChild(input(ABILITY_LABELS[k], draft.abilities[k], "number", function(v){ draft.abilities[k] = v; }, false, 0));
       });
       holder.appendChild(ab);
       var more = ce("div", "beast-grid");

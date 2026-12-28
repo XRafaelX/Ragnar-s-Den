@@ -1,5 +1,5 @@
 import { uid } from "./basics.js";
-import { clampMonsterStat } from "./custom-monsters.js";
+import { clampMonsterStat, MONSTER_LIMITS } from "./custom-monsters.js";
 import { CONDITIONS, SPELL_CONDITIONS } from "../data/conditions.js";
 import { MONSTER_DATA } from "../data/monsters.js";
 import { noteChange } from "./backup-status.js";
@@ -11,7 +11,7 @@ import { reportSaveError } from "./save-error.js";
 
    Encounter shape:
      { id, name, round, current, updated, fav,
-       monsters: [{ id, name, kind, ac, speed, dex, maxHp, hp, log, color, conditions, init }],
+       monsters: [{ id, name, kind, ac, speed, dex, maxHp, hp, tempHp, log, color, conditions, init }],
        order:    [{ id, type:"player", name, init } | { id, type:"monster", monsterId }],
        groupNames: { blue: "Archers", ... } }
 
@@ -20,6 +20,8 @@ import { reportSaveError } from "./save-error.js";
    Those are held to the homebrew limits (MONSTER_LIMITS) like the catalog.
    `log` is its hit point trail, oldest first, like the numbers a DM
    writes down a monster's box on paper (32, 20, 10, 4).
+   `tempHp` are temporary hit points: damage takes them first, healing
+   never touches them, and they stay out of the trail.
    `order` is the turn line, top goes first. Players only exist there (just
    a name); a monster can sit in the encounter before it is placed in it.
    `current` is the id of the order entry whose turn it is, not an index,
@@ -89,6 +91,7 @@ function clean(e){
       dex: m.dex == null ? null : Math.max(1, Math.min(30, int(m.dex, 10))),
       maxHp: maxHp,
       hp: hp,
+      tempHp: hp > 0 ? cleanTempHp(m.tempHp) : 0,
       log: log.length ? log : [hp],
       color: MONSTER_COLORS.indexOf(m.color) === -1 ? "" : m.color,
       conditions: hp > 0 ? cleanConditions(m.conditions) : [],
@@ -135,6 +138,10 @@ function clean(e){
 function cleanInit(v){
   var n = parseInt(v, 10);
   return isNaN(n) ? null : Math.max(-10, Math.min(99, n));
+}
+
+function cleanTempHp(v){
+  return Math.max(0, Math.min(MONSTER_LIMITS.hp[1], int(v, 0)));
 }
 
 /* Known ids once each, with a pick the condition offers or "". */
@@ -306,6 +313,7 @@ export function addMonster(e, kind, data){
     dex: data && data.dex != null ? Math.max(1, Math.min(30, int(data.dex, 10))) : null,
     maxHp: maxHp,
     hp: maxHp,
+    tempHp: 0,
     log: [maxHp],
     color: "",
     conditions: [],
@@ -371,20 +379,33 @@ export function removeMonster(e, monsterId){
 }
 
 /* Damage (negative) or healing (positive), kept between 0 and max.
-   Going down clears the monster's conditions. Damage wakes a sleeper:
+   Damage takes temporary hit points first and only the rest reaches the
+   hit points (PHB p. 198). Going down clears the monster's conditions.
+   Damage wakes a sleeper, even when temporary hit points take it all:
    returns the names of the conditions that ended that way. */
 export function changeHp(e, monsterId, delta){
   var m = getMonster(e, monsterId);
   if(!m || !delta) return [];
-  var hp = Math.max(0, Math.min(m.maxHp, m.hp + delta));
-  if(hp === m.hp) return [];
-  m.hp = hp;
-  m.log.push(hp);
+  var absorbed = delta < 0 ? Math.min(m.tempHp, -delta) : 0;
+  m.tempHp -= absorbed;
+  var hp = Math.max(0, Math.min(m.maxHp, m.hp + delta + absorbed));
+  if(hp === m.hp && !absorbed) return [];
+  if(hp !== m.hp){ m.hp = hp; m.log.push(hp); }
   if(!hp){ m.conditions = []; return []; }
   if(delta > 0) return [];
   var woke = monsterConditions(m).filter(function(x){ return x.def.wakes; });
   woke.forEach(function(x){ removeMonsterCondition(e, monsterId, x.def.id); });
   return woke.map(function(x){ return x.def.name; });
+}
+
+/* Sets the temporary hit points. They don't add up: the new number takes
+   the old one's place, and 0 takes them away. Not for a monster that is
+   down. Returns whether they were set. */
+export function setTempHp(e, monsterId, value){
+  var m = getMonster(e, monsterId);
+  if(!m || isDead(m)) return false;
+  m.tempHp = cleanTempHp(value);
+  return true;
 }
 
 export function isDead(m){ return !!m && m.hp <= 0; }
@@ -654,12 +675,13 @@ export function hasInitiative(e){
 }
 
 /* Ready to run again: every monster at full hit points with no
-   conditions, round 1, the top of the turn line goes first. The
+   temporary ones or conditions, round 1, the top of the turn line goes first. The
    monsters, players and order stay; the initiative numbers go, ready
    for the next roll. */
 export function resetEncounter(e){
   e.monsters.forEach(function(m){
     m.hp = m.maxHp;
+    m.tempHp = 0;
     m.log = [m.maxHp];
     m.conditions = [];
     m.init = null;
@@ -672,5 +694,5 @@ export function resetEncounter(e){
 /* Has anything happened since the encounter was set up or reset? */
 export function encounterStarted(e){
   return e.round > 1 || (e.order[0] && e.current !== e.order[0].id) ||
-    e.monsters.some(function(m){ return m.log.length > 1 || m.conditions.length; });
+    e.monsters.some(function(m){ return m.log.length > 1 || m.tempHp || m.conditions.length; });
 }

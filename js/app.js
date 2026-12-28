@@ -33,6 +33,7 @@ import { askToKeepData, isInstalled, keepDataNote } from "./core/keep-data.js";
 import { lastBackupText, storageUsed, storageNote } from "./core/backup-status.js";
 import { setupBackupReminder } from "./ui/backup-reminder.js";
 import { setupSaveErrors } from "./ui/save-error.js";
+import { setupNumberFields } from "./ui/number-fields.js";
 import { loadPictures } from "./core/picture-store.js";
 
 /* ---------------- Top-level actions ---------------- */
@@ -304,6 +305,7 @@ export function init(){
   applyPrivateContent();
   setupTopLevel();
   setupDiceTray();
+  setupNumberFields();
   setupPrivateEgg();
   setupMobileNav();
   setupHomeMenu();

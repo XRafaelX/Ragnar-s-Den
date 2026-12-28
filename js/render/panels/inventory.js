@@ -2108,7 +2108,7 @@ function openArmorSheet(c, item, idx){
     baseField.className = "field-inline";
     baseField.innerHTML = "<label>Base AC</label>";
     var baseInput = document.createElement("input");
-    baseInput.type = "number"; baseInput.className = "inv-baseac-input"; baseInput.value = item.baseAC;
+    baseInput.type = "number"; baseInput.min = "0"; baseInput.className = "inv-baseac-input"; baseInput.value = item.baseAC;
     baseInput.addEventListener("input", function(){ item.baseAC = Number(baseInput.value)||0; save(); renderAll(); });
     baseField.appendChild(baseInput);
     details.appendChild(baseField);

@@ -471,3 +471,22 @@ test("Shapechanger: the beast's own skill bonuses", () => {
   H.endWildShape(c);
   assert.equal(H.skillCheck(c, "Perception").value, 5, "back to your own");
 });
+
+/* Polymorph's saves are the beast's (PHB p. 266): none of the beasts it
+   can become has a save proficiency in the Monster Manual, so each save is
+   the beast's ability modifier, with none of the wizard's proficiencies. */
+test("Shapechanger: the beast's own saving throws", () => {
+  const c = wiz("School of Transmutation", 10);
+  c.saveProfs = Object.assign({}, c.saveProfs, { int: true, wis: true });   // (a wizard's, ticked when made in the app)
+  assert.equal(H.computeSave(c, "int").value, 8, "your own: INT +4, proficiency +4");
+  assert.equal(H.computeSave(c, "int").prof, true);
+  assert.ok(H.startShapechange(c, "Wolf"));
+  assert.deepEqual(["str", "dex", "con", "int", "wis", "cha"].map((k) => H.computeSave(c, k).value), [1, 2, 1, -4, 1, -2], "the wolf's modifiers");
+  const int = H.computeSave(c, "int");
+  assert.equal(int.prof, false, "no proficiency of yours");
+  assert.equal(int.beast, "Wolf");
+  assert.equal(int.breakdown, "Wolf's INT (-4)");
+  assert.equal(H.concentrationSaveRoll(c).bonus, 1, "Polymorph's concentration save uses the wolf's CON");
+  H.endWildShape(c);
+  assert.equal(H.computeSave(c, "int").value, 8, "back to your own");
+});

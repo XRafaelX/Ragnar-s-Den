@@ -163,6 +163,8 @@ function renderSavingThrowsCard(c){
     // A save a feature makes proficient (Diamond Soul) is locked on;
     // the player's own ticks are left as they are underneath.
     if(sv.grantedBy){ cb.disabled = true; cb.title = "Proficient from " + sv.grantedBy; }
+    // Polymorph: the beast's saves stand in for yours (your ticks stay for later).
+    if(sv.beast){ cb.disabled = true; cb.title = "In Polymorph you use the " + sv.beast.toLowerCase() + "'s saves"; cb.setAttribute("aria-label", cb.title); }
     cb.addEventListener("change", function(){ c.saveProfs[key]=cb.checked; save(); renderAll(); });
     var name = document.createElement("span");
     name.className = "row-name"; name.textContent = a[1];

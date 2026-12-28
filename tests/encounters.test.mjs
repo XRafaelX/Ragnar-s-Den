@@ -6,7 +6,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
   loadEncounters, getEncounters, getEncounter, createEncounter, saveEncounter, deleteEncounter, duplicateEncounter,
-  importEncounters, encounterNameProblem, knownPlayerNames, forgetPlayerName, addMonster, getMonster, moveMonster, removeMonster, changeHp,
+  importEncounters, encounterNameProblem, knownPlayerNames, forgetPlayerName, addMonster, getMonster, moveMonster, removeMonster, changeHp, setTempHp,
   isDead, orderEntryFor, unplacedMonsters, addPlayer, placeMonster, moveInOrder, removeFromOrder, currentEntry,
   nextTurn, previousTurn, resetEncounter, encounterStarted,
   setMonsterColor, groupName, renameGroup, colorGroups,
@@ -58,6 +58,49 @@ test("damage and healing stay between 0 and max and leave a trail like the paper
   changeHp(e, m.id, 100);
   assert.equal(m.hp, 32, "healing stops at max");
   assert.ok(!isDead(m));
+});
+
+test("temporary hit points take damage first, don't stack and aren't healed", () => {
+  fresh();
+  const e = createEncounter("Temp");
+  const m = addMonster(e, "Ogre", OGRE);
+  assert.equal(m.tempHp, 0);
+  setTempHp(e, m.id, 5);
+  setTempHp(e, m.id, 8);
+  assert.equal(m.tempHp, 8, "the new number takes the old one's place");
+  assert.ok(encounterStarted(e), "so Reset has something to clear");
+  addMonsterCondition(e, m.id, "asleep");
+  assert.deepEqual(changeHp(e, m.id, -3), ["Asleep"], "damage they absorb still wakes a sleeper");
+  assert.deepEqual([m.tempHp, m.hp, m.log], [5, 59, [59]], "nothing in the trail while they take it all");
+  changeHp(e, m.id, -12);
+  assert.deepEqual([m.tempHp, m.hp, m.log], [0, 52, [59, 52]], "the rest goes to the hit points");
+  setTempHp(e, m.id, 4);
+  changeHp(e, m.id, 3);
+  assert.deepEqual([m.tempHp, m.hp], [4, 55], "healing leaves them alone");
+  saveEncounter(e);
+  loadEncounters();
+  assert.equal(getEncounter(e.id).monsters[0].tempHp, 4, "kept in the save");
+  const back = getEncounter(e.id), b = back.monsters[0];
+  changeHp(back, b.id, -59);
+  assert.deepEqual([b.tempHp, b.hp], [0, 0]);
+  assert.equal(setTempHp(back, b.id, 5), false, "not on a monster that is down");
+  changeHp(back, b.id, 10);
+  setTempHp(back, b.id, 6);
+  resetEncounter(back);
+  assert.deepEqual([b.tempHp, b.hp], [0, 59], "Reset clears them");
+});
+
+test("an encounter saved before temporary hit points loads with none", () => {
+  fresh();
+  const e = createEncounter("Old");
+  const m = addMonster(e, "Ogre", OGRE);
+  delete m.tempHp;
+  saveEncounter(e);
+  loadEncounters();
+  const o = getEncounter(e.id).monsters[0];
+  assert.equal(o.tempHp, 0);
+  changeHp(getEncounter(e.id), o.id, -9);
+  assert.equal(o.hp, 50);
 });
 
 test("monsters are dragged into the line between players, and moved within it", () => {
