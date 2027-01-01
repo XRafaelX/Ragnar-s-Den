@@ -9,9 +9,9 @@
    Battle Medic (Healer (2024)): a healer's kit use, the creature spends a
    Hit Die and regains that roll plus your proficiency bonus; Healing
    Rerolls rolls a 1 again (the new roll stands). */
-import { usesRules2024, featDef } from "./feat-picks.js";
+import { usesRules2024, featDef, featRequiresReason } from "./feat-picks.js";
 import { hasFeat } from "./vitals.js";
-import { profBonus } from "./basics.js";
+import { profBonus, totalLevel } from "./basics.js";
 
 /* Whether the character plays by the 2024 character rules (kept with
    the Origin feat code in feat-picks.js). */
@@ -24,6 +24,12 @@ export function featOffered(def, rules2024){
 }
 
 /* ---- The 2024 General feats and Epic Boons ---- */
+/* Why the Compendium can't add this feat to the character ("" if it can):
+   an Epic Boon needs its character level there too, as at a level-up. The
+   other feats aren't checked, since a DM can hand one out. */
+export function giveFeatReason(c, def){
+  return def && def.book2024==="Epic Boon" ? featRequiresReason(def, {race: c.race, level: totalLevel(c)}) : "";
+}
 /* Durable (2024): advantage on death saving throws. */
 export function featDeathSaveAdvantage(c){
   return (c.feats||[]).some(function(f){ var d = featDef(f.name); return !!(d && d.deathSaveAdvantage); });

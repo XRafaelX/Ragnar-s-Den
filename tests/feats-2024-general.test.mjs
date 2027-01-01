@@ -8,7 +8,7 @@ import * as H from "../js/core/helpers.js";
 import * as FP from "../js/core/feat-picks.js";
 import { FEATS_CATALOG } from "../js/data/feats.js";
 import { PHB_2024_GENERAL_FEATS, PHB_2024_STYLE_FEATS, PHB_2024_BOONS } from "../js/data/feats/phb2024-general.js";
-import { featOffered, featDeathSaveAdvantage } from "../js/core/feats-2024.js";
+import { featOffered, featDeathSaveAdvantage, giveFeatReason } from "../js/core/feats-2024.js";
 import { computeSpeed, getCharacterSenses, maxHp, computeArmorClass, heavyArmorMasterActive, heavyArmorMasterAmount } from "../js/core/vitals.js";
 import { raceWards } from "../js/core/class-features.js";
 import { characterReminders } from "../js/core/reminders.js";
@@ -102,6 +102,19 @@ test("Keen Mind and Observant: proficiency, or expertise in a skill you know", (
   assert.equal(FP.featPicksProblem(FP.featDef("Observant (2024)"), { ...FP.emptyPicks(FP.featDef("Observant (2024)")), ability: "wis", skills: ["Insight"] }, { skillProfs: c.skillProfs }), "");
   FP.revertFeatPicks(c, keen);
   assert.equal(c.skillProfs.History.prof, false, "taken back");
+});
+
+test("the Compendium adds an Epic Boon only from character level 19, other feats at any level", () => {
+  const sorcerer = (level) => char([{ name: "Sorcerer", edition: "2024", subclass: "", level }]);
+  for(const def of PHB_2024_BOONS){
+    assert.equal(giveFeatReason(sorcerer(5), def), "needs level 19", def.name);
+    assert.equal(giveFeatReason(sorcerer(18), def), "needs level 19", def.name);
+    assert.equal(giveFeatReason(sorcerer(19), def), "", def.name);
+  }
+  const multiclass = char([{ name: "Sorcerer", subclass: "", level: 10 }, { name: "Fighter", subclass: "", level: 9 }]);
+  assert.equal(giveFeatReason(multiclass, FP.featDef("Boon of Fate")), "", "the character's level, not one class's");
+  assert.equal(giveFeatReason(sorcerer(1), FP.featDef("War Caster (2024)")), "", "a DM can hand out a General feat early");
+  assert.equal(giveFeatReason(sorcerer(1), FP.featDef("Tough")), "");
 });
 
 test("Epic Boons: a +1 up to 30, every skill, chosen resistances, 40 hit points, truesight, speed", () => {

@@ -16,6 +16,7 @@ import { escapeHtml, uid } from "../../core/helpers.js";
 import { facts, textField, homebrewShell, pickerField, previewCard } from "../../ui/homebrew-form.js";
 import { save } from "../../core/state.js";
 import { featHasPicks, featNeedsChoice, emptyPicks, applyFeatPicks } from "../../core/feat-picks.js";
+import { giveFeatReason } from "../../core/feats-2024.js";
 import { openFeatPicksModal } from "../../ui/feat-picks.js";
 import { session, block, closeInfo, closeCompendium, customBar } from "./shared.js";
 
@@ -115,8 +116,9 @@ function confirmDeleteCustom(kind, id){
     });
 }
 
-/* "Add to <character>" at the bottom of a detail view. */
-function giveRow(body, alreadyHas, onGive){
+/* "Add to <character>" at the bottom of a detail view. blocked: why it
+   can't be added ("needs level 19"), shown on the button instead. */
+function giveRow(body, alreadyHas, onGive, blocked){
   if(!session.giveTarget) return;
   var row = document.createElement("div");
   row.className = "cmp-give-row";
@@ -126,6 +128,9 @@ function giveRow(body, alreadyHas, onGive){
   if(alreadyHas){
     give.disabled = true;
     give.textContent = targetName()+" already has it";
+  } else if(blocked){
+    give.disabled = true;
+    give.textContent = targetName()+" "+blocked;
   } else {
     give.innerHTML = makePlusSvg()+"Add to "+escapeHtml(targetName());
     give.addEventListener("click", function(){ closeInfo(); onGive(); });
@@ -171,7 +176,7 @@ function showFeat(feat){
         }
       }
       gave(feat.name);
-    });
+    }, session.giveTarget && giveFeatReason(session.giveTarget, feat));
   });
 }
 
