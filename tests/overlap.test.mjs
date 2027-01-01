@@ -107,6 +107,90 @@ test("several given twice: one pick each, and nothing given twice means no grant
   assert.deepEqual(CP.overlapGrants(ensureShape(makeChar("Human", "Sage"))), []);
 });
 
+/* ---- A feat's own tool (2027-01-01) ---- */
+const KIT = "Poisoner's kit";
+const withFeat = (c, name) => { c.feats.push({ id: "f-" + name, name, picks: null }); return c; };
+const assassin = (bg, level = 4, edition) => ensureShape(makeChar("Human", bg, [Object.assign({ name: "Rogue", subclass: "Assassin", level }, edition && { edition })]));
+
+test("Poisoner gives a kit that is already there: another tool, whatever gave the first one", () => {
+  for(const [c, from] of [[assassin("Sage"), "Assassin"], [ensureShape(makeChar("Human", "Golgari Agent")), "Golgari Agent"], [ensureShape(makeChar("Naga", "Sage")), "Naga"]]){
+    assert.equal(twice(c, "tools"), undefined, from + ": once is enough");
+    withFeat(c, "Poisoner");
+    const g = twice(c, "tools");
+    assert.equal(g.name, KIT + " given twice", from);
+    assert.deepEqual(CP.proficiencySources(c).tools[KIT], [from, "Poisoner"]);
+    assert.ok(CP.pendingClassPicks(c).some((x) => x.key === g.key), "waits on the Feature choices card");
+    assert.ok(!open(c, g, 0).includes(KIT) && open(c, g, 0).includes("Herbalism kit"));
+    CP.applyClassPicks(c, g.cl, g, [["Herbalism kit"]]);
+    assert.ok(!CP.pendingClassPicks(c).some((x) => x.key === g.key));
+  }
+});
+
+test("the 2024 feats earn nothing for a tool already had: that book has no such rule", () => {
+  assert.equal(twice(withFeat(assassin("Sage"), "Poisoner (2024)"), "tools"), undefined);
+  const c = assassin("Sage", 4, "2024");
+  assert.equal(twice(withFeat(c, "Poisoner (2024)"), "tools"), undefined);
+});
+
+test("a second tool given twice is asked for too, and goes when the feat does", () => {
+  const c = assassin("Criminal");
+  let g = twice(c, "tools");
+  assert.equal(g.def.pick[0].count, 1, "thieves' tools, from Rogue and Criminal");
+  CP.applyClassPicks(c, g.cl, g, [["Navigator's tools"]]);
+  assert.equal(CP.overlapPicksLeft(g, CP.grantEntry(g.cl, g.key)), 0);
+  withFeat(c, "Poisoner");
+  g = twice(c, "tools");
+  assert.equal(g.def.pick[0].count, 2);
+  assert.equal(CP.overlapPicksLeft(g, CP.grantEntry(g.cl, g.key)), 1);
+  assert.ok(CP.pendingClassPicks(c).some((x) => x.key === g.key), "one more to choose");
+  CP.applyClassPicks(c, g.cl, g, [["Navigator's tools", "Herbalism kit"]]);
+  assert.ok(!CP.pendingClassPicks(c).some((x) => x.key === g.key));
+  c.feats = [];
+  assert.equal(CP.syncClassPicks(c), true);
+  assert.deepEqual(CP.overlapTools(c), ["Navigator's tools"], "the first one stays");
+  assert.equal(CP.syncClassPicks(c), false, "and nothing more to tidy");
+  // Marked as already on the sheet: left alone.
+  CP.markClassPicksManual(CP.overlapEntry(c), "overlap:tools");
+  withFeat(c, "Poisoner");
+  assert.equal(CP.syncClassPicks(c), false);
+  assert.ok(!CP.pendingClassPicks(c).some((x) => x.key === "overlap:tools"));
+});
+
+test("a replacement skill keeps its Expertise when the number given twice changes", () => {
+  const c = ensureShape(makeChar("Goliath", "Outlander", [{ name: "Rogue", subclass: "", level: 2 }]));
+  let g = twice(c, "skills");
+  CP.applyClassPicks(c, g.cl, g, [["Stealth"]]);
+  c.skillProfs.Stealth.expertise = true; // (the rogue's Expertise)
+  // A Scout's Survival is an Outlander's too: one more to choose.
+  Object.assign(c.classes[0], { level: 3, subclass: "Scout" });
+  CP.syncClassPicks(c);
+  g = twice(c, "skills");
+  assert.equal(CP.overlapPicksLeft(g, CP.grantEntry(g.cl, g.key)), 1);
+  CP.applyClassPicks(c, g.cl, g, [["Stealth", "Insight"]]);
+  assert.deepEqual([c.skillProfs.Stealth, c.skillProfs.Insight], [{ prof: true, expertise: true }, { prof: true, expertise: false }]);
+  // The level undone: Insight goes, Stealth stays as it was.
+  Object.assign(c.classes[0], { level: 2, subclass: "" });
+  CP.syncClassPicks(c);
+  assert.deepEqual([c.skillProfs.Stealth, c.skillProfs.Insight], [{ prof: true, expertise: true }, { prof: false, expertise: false }]);
+  // Another skill in its place doesn't inherit it.
+  g = twice(c, "skills");
+  CP.applyClassPicks(c, g.cl, g, [["Arcana"]]);
+  assert.deepEqual([c.skillProfs.Stealth, c.skillProfs.Arcana], [{ prof: false, expertise: false }, { prof: true, expertise: false }]);
+});
+
+test("expertise a feature gives with its own skill moves with the pick", () => {
+  const c = ensureShape(makeChar("Human", "Soldier", [{ name: "Cleric", subclass: "Knowledge Domain", level: 1 }]));
+  const g = CP.characterGrants(c).find((x) => (x.def.pick || []).some((p) => p.kind === "skill" && p.expertise));
+  const i = g.def.pick.findIndex((p) => p.kind === "skill" && p.expertise);
+  const pick = (skills) => CP.applyClassPicks(c, g.cl, g, g.def.pick.map((p, n) => n === i ? skills : []));
+  pick(["Arcana", "History"]);
+  assert.ok(c.skillProfs.Arcana.expertise && c.skillProfs.History.expertise);
+  pick(["Arcana", "Nature"]);
+  assert.deepEqual(["Arcana", "History", "Nature"].map((s) => c.skillProfs[s].expertise), [true, false, true]);
+  CP.revertClassPicks(c, g.cl, g.key);
+  assert.ok(["Arcana", "History", "Nature"].every((s) => !c.skillProfs[s].prof && !c.skillProfs[s].expertise), "and all of it comes off");
+});
+
 /* ---- Creation wizard ---- */
 function startWizard(choices){
   W.openWizard();
@@ -131,4 +215,50 @@ test("wizard: the Skills step asks for a skill in place of Perception; the new s
   assert.equal(c.skillProfs.History.prof, true);
   assert.deepEqual(c.overlapPicks.profPicks["overlap:skills"].slots, [["History"]]);
   assert.ok(!CP.pendingClassPicks(c).length);
+});
+
+const poisoner = (more) => Object.assign({ race: "Variant Human", background: "Golgari Agent", trackSupplies: true,
+  raceChoices: { abilities: ["dex", "con"], feat: "Poisoner", featPicks: { skills: [] }, profPicks: {} } }, more);
+
+test("wizard: a Golgari Agent taking Poisoner chooses another tool on the Feat step", (t) => {
+  inWizard(t, poisoner(), () => {
+    assert.match(W.validateStep("feat"), /^Choose a tool for Poisoner's kit given twice\.$/);
+    const [redo] = W.wizardFeatRedo();
+    assert.deepEqual([redo.tool, redo.grant.dups], ["", [KIT]]);
+    redo.slots[0] = ["Herbalism kit"];
+    assert.equal(W.validateStep("feat"), null);
+    W.finishWizard();
+    const c = state.characters[state.characters.length - 1];
+    assert.deepEqual(CP.overlapTools(c), ["Herbalism kit"]);
+    assert.ok(!CP.pendingClassPicks(c).some((g) => g.overlap));
+  });
+  // Another feat: nothing given twice, nothing asked.
+  const alert = poisoner(); alert.raceChoices.feat = "Alert";
+  assert.deepEqual(inWizard(t, alert, () => [W.validateStep("feat"), W.wizardFeatRedo().length, W.wizardOverlapGrants().length]), [null, 0, 0]);
+});
+
+test("wizard: with supplies not tracked the other tool is filled in", (t) => {
+  inWizard(t, poisoner({ trackSupplies: false }), () => {
+    assert.equal(W.validateStep("feat"), null);
+    assert.deepEqual(W.wizardFeatRedo(), []);
+    W.finishWizard();
+    const c = state.characters[state.characters.length - 1];
+    assert.equal(CP.overlapTools(c).length, 1);
+    assert.notEqual(CP.overlapTools(c)[0], KIT);
+    assert.ok(!CP.pendingClassPicks(c).some((g) => g.overlap));
+  });
+});
+
+test("wizard: a replacement for something no longer given twice doesn't count, and is there if it is again", (t) => {
+  const skilled = poisoner({ overlapPicks: { "overlap:tools": [["Herbalism kit"]] } });
+  Object.assign(skilled.raceChoices, { feat: "Skilled", featPicks: { skills: ["Herbalism kit", "Arcana", "History"] } });
+  inWizard(t, skilled, () => {
+    assert.equal(W.validateStep("featPicks"), null, "Skilled may take the tool picked for Poisoner before");
+    Object.assign(W.wizardState.raceChoices, { feat: "Poisoner", featPicks: { skills: [] } });
+    assert.equal(W.validateStep("feat"), null, "back to Poisoner: the pick still stands");
+  });
+  // The same for a skill: an elf's Perception, then a background without it.
+  const sage = { background: "Sage", bgPicks: {}, overlapPicks: { "overlap:skills": [["Insight"]] } };
+  assert.ok(!inWizard(t, sage, () => W.wizardSkillProfs()).Insight);
+  assert.ok(inWizard(t, { overlapPicks: sage.overlapPicks }, () => W.wizardSkillProfs()).Insight, "a Far Traveler still has it");
 });

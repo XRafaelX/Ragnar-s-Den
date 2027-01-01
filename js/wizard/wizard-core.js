@@ -293,23 +293,34 @@ export function wizardBackgroundPicksProblem(){
 /* ---- Given twice ----
    A skill or tool two sources give outright (an elf's Perception and a
    Far Traveler's) earns a pick of another (see overlapGrants), asked at
-   the bottom of the Skills step. Picks are kept in overlapPicks[key]. */
+   the bottom of the Skills step, or on the Feat step when the feat is one
+   of the two. Picks are kept in overlapPicks[key]. */
 function wizardStandIn(){
-  var w = wizardState, held = {}, raceHeld = {}, twice = {};
+  var w = wizardState, held = {}, raceHeld = {};
   Object.keys(w.bgPicks || {}).forEach(function(k){ held[k] = {slots: w.bgPicks[k]}; });
   Object.keys(w.raceChoices.profPicks || {}).forEach(function(k){ raceHeld[k] = {slots: w.raceChoices.profPicks[k]}; });
-  Object.keys(w.overlapPicks || {}).forEach(function(k){ twice[k] = {slots: w.overlapPicks[k]}; });
-  return {race: w.race, racePicks: {profPicks: raceHeld}, background: w.background, backgroundPicks: {profPicks: held}, overlapPicks: {profPicks: twice},
+  return {race: w.race, racePicks: {profPicks: raceHeld}, background: w.background, backgroundPicks: {profPicks: held}, overlapPicks: {profPicks: {}},
     classes: w.classId ? [wizardClassEntry()] : [], skillProfs: wizardSkillProfs(null, true), saveProfs: {},
     languages: (RACE_LANGUAGES[w.race] || RACE_LANGUAGES_FALLBACK).fixed.slice(), feats: [], inventory: [], spells: [], tashaOptional: !!w.tashaOptional};
 }
-export function wizardOverlapGrants(){ return wizardState && wizardState.classId ? overlapGrants(wizardStandIn()) : []; }
+export function wizardOverlapGrants(){ return wizardState && wizardState.classId ? overlapGrants(Object.assign(wizardStandIn(), {feats: wizardFeatsSoFar()})) : []; }
 export function wizardOverlapSlots(key){
   var all = wizardState.overlapPicks = wizardState.overlapPicks || {};
   return all[key] = all[key] || [];
 }
+/* The replacements that count, in the sheet's shape. Ones for something no
+   longer given twice (the feat or background was changed) stay in
+   overlapPicks, in case it's changed back, but the character doesn't have
+   them. */
+function wizardOverlapHeld(){
+  var made = wizardState.overlapPicks || {}, out = {};
+  wizardOverlapGrants().forEach(function(g){
+    if(made[g.key]) out[g.key] = {slots: g.def.pick.map(function(p, i){ return (made[g.key][i] || []).filter(Boolean).slice(0, p.count); })};
+  });
+  return {profPicks: out};
+}
 export function wizardOverlapContext(grant){
-  var standIn = Object.assign(wizardStandIn(), {feats: wizardFeatsSoFar()});
+  var standIn = Object.assign(wizardStandIn(), {feats: wizardFeatsSoFar(), overlapPicks: wizardOverlapHeld()});
   return classPickContext(standIn, standIn.overlapPicks, grant.key);
 }
 export function wizardOverlapProblem(){
@@ -352,16 +363,23 @@ function takeFeatTools(){
   });
   return took;
 }
-/* The Skills step's choices to make again because of the feat:
-   [{grant, slots, ctx, tool}], `tool` the one the feat gives. */
+/* The tools to choose because of the feat: [{grant, slots, ctx, tool}].
+   `tool` is one picked on the Skills step that the feat gives too; "" for
+   one the feat and something else both give outright (a Golgari Agent's
+   poisoner's kit, then Poisoner). */
 export function wizardFeatRedo(){
-  var seen = {}, out = [];
+  var seen = {}, out = [], feat = isStepApplicable("feat") && wizardFeat(), from = SKILLS_STEP_PICKS[1];
   takeFeatTools().forEach(function(t){
     var g = t.from.grants().find(function(x){ return x.key===t.key; });
     if(!g || seen[t.key] || isHiddenSlot(g, t.slot)) return;
     seen[t.key] = true;
     var ctx = t.from.ctxOf(g);
     out.push({grant: g, slots: fillSlots(g.def, t.from.slotsOf(t.key), ctx), ctx: ctx, tool: t.tool});
+  });
+  from.grants().forEach(function(g){
+    if(seen[g.key] || isHiddenSlot(g, 0) || !g.dups.some(function(d){ return ((feat && feat.tools) || []).indexOf(d)!==-1; })) return;
+    var ctx = from.ctxOf(g);
+    out.push({grant: g, slots: fillSlots(g.def, from.slotsOf(g.key), ctx), ctx: ctx, tool: ""});
   });
   return out;
 }
@@ -680,7 +698,7 @@ export function wizardSkillProfs(exceptRaceKey, noReplacements){
   var out = {};
   var raceSkills = wizardState.race ? wizardRaceSkills(exceptRaceKey) : [];
   // And skills picked in place of one given twice.
-  var instead = noReplacements ? [] : ((wizardState.overlapPicks || {})["overlap:skills"] || []).reduce(function(a, s){ return a.concat(s || []); }, []);
+  var instead = noReplacements ? [] : (wizardOverlapHeld().profPicks["overlap:skills"] || {slots: [[]]}).slots[0];
   wizardState.skillChoices.concat(wizardBackgroundSkills(), raceSkills, instead).forEach(function(sk){
     if(sk) out[sk] = {prof:true, expertise:false};
   });
@@ -830,7 +848,7 @@ function wizardFeatToolHeld(forBackgroundFeat){
   if(standIn.classes[0]) standIn.classes[0].profPicks = held(wizardClassGrants(), wizardPickSlots);
   standIn.racePicks = {profPicks: held(wizardRaceGrants(), wizardRaceSlots)};
   standIn.backgroundPicks = {profPicks: held(wizardBackgroundGrants(), wizardBgSlots)};
-  if(!tracked) standIn.overlapPicks = {profPicks: {}};
+  if(tracked) standIn.overlapPicks = wizardOverlapHeld();
   if(forBackgroundFeat && feat) standIn.feats = [{name: feat.name, picks: wizardState.raceChoices.featPicks || {}}];
   return classPickContext(standIn, null, "").hasTool;
 }

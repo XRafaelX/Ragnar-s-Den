@@ -7,7 +7,7 @@ import { OPTION_SETS, optionSetStart } from "../data/class-options.js";
 import { languagePickerGroups } from "../data/languages.js";
 import { WEAPON_DATA, WEAPON_GROUPS } from "../data/weapons.js";
 import { SPELL_DATA, spellDataForClass } from "../data/spells.js";
-import { featProficiencies } from "./feat-picks.js";
+import { featProficiencies, featDef } from "./feat-picks.js";
 import { TOOL_GROUPS } from "../data/classes.js";
 import { classCasterType, classFeaturesAt } from "./class-features.js";
 import { spellHeldBy } from "./spell-grants.js";
@@ -550,9 +550,13 @@ export function classPicksProblem(grant, slots, ctx){
 
 /* ---- Apply and take back ---- */
 /* Write a grant's picks onto the character; picks made before are taken
-   back first. */
+   back first. A skill picked again keeps the expertise something else gave
+   it (a rogue's Expertise in a replacement skill). */
 export function applyClassPicks(c, cl, grant, slots){
-  var def = grant.def;
+  var def = grant.def, before = (grantEntry(cl, grant.key) || {}).applied || {};
+  var expert = (before.skills||[]).filter(function(sk){
+    return (before.expertise||[]).indexOf(sk)===-1 && ((c.skillProfs||{})[sk] || {}).expertise;
+  });
   revertClassPicks(c, cl, grant.key);
   slots = (def.pick||[]).map(function(s, i){ return ((slots && slots[i]) || []).filter(Boolean).slice(0, s.count || 1); });
   var applied = {skills: [], expertise: [], languages: [], weaponItems: []};
@@ -580,6 +584,7 @@ export function applyClassPicks(c, cl, grant, slots){
     var e = c.skillProfs[sk];
     if(!e.expertise){ e.expertise = true; applied.expertise.push(sk); }
   });
+  expert.forEach(function(sk){ if(applied.skills.indexOf(sk)!==-1) c.skillProfs[sk].expertise = true; });
   if(!Array.isArray(c.languages)) c.languages = ["Common"];
   languages.forEach(function(lang){
     if(c.languages.some(function(x){ return lower(x)===lower(lang); })) return;
@@ -842,7 +847,8 @@ export function resolveBackgroundSkillFix(c, swap){
 
 /* ---- Proficiencies given twice ----
    Skills and tools two sources give outright (an elf's Perception and a
-   Far Traveler's; a rogue's thieves' tools and a Criminal's). Each one
+   Far Traveler's; a rogue's thieves' tools and a Criminal's; an
+   Assassin's poisoner's kit and the Poisoner feat's). Each one
    given twice earns a pick of another of that kind, by the same Basic
    Rules line as above. The picks are kept on c.overlapPicks, which stands
    in for a class entry like c.racePicks does. */
@@ -875,6 +881,12 @@ export function proficiencySources(c){
       if(chosen) add("tools", tbc.tools[chosen], c.background);
     });
   }
+  // A feat's own tool. Not a 2024 feat's: that book has no such rule, and
+  // its Chef gives the tool only "if you don't already have it".
+  (c.feats||[]).forEach(function(f){
+    var def = featDef(f.name);
+    if(def && !def.book2024) add("tools", def.tools, f.name);
+  });
   return out;
 }
 /* Tools picked in place of ones given twice (skills go straight onto the
@@ -906,6 +918,14 @@ export function overlapGrants(c){
         pick: [{kind: k[1], count: count, label: "Choose " + (count > 1 ? count + " other " + k[1] + "s" : "another " + k[1])}]}});
   });
   return out;
+}
+
+/* How many replacements are still to choose once some were: a rogue who
+   swapped the thieves' tools a Criminal gives too, then became an
+   Assassin with the Poisoner feat, has one more. */
+export function overlapPicksLeft(grant, entry){
+  if(!grant.overlap || !entry || entry.manual) return 0;
+  return Math.max(0, grant.def.pick[0].count - ((entry.slots && entry.slots[0]) || []).filter(Boolean).length);
 }
 
 /* "Your picks: ..." for the background on the Features tab ("" for none). */
@@ -976,8 +996,10 @@ export function syncClassPicks(c){
   // A replacement for something given twice that no longer is comes off.
   var twice = overlapEntry(c), og = overlapGrants(c);
   Object.keys(twice.profPicks).forEach(function(key){
-    if(og.some(function(g){ return g.key===key; })) return;
-    revertClassPicks(c, twice, key); changed = true;
+    var g = og.find(function(x){ return x.key===key; }), entry = twice.profPicks[key];
+    if(!g){ revertClassPicks(c, twice, key); changed = true; return; }
+    // (Fewer given twice than before, a feat removed: the last picks go.)
+    if(!entry.manual && ((entry.slots && entry.slots[0]) || []).length > g.def.pick[0].count){ applyClassPicks(c, twice, g, entry.slots); changed = true; }
   });
   // And the background's (its tools are read from the data; picks for a
   // background it no longer has come off).
@@ -990,7 +1012,10 @@ export function syncClassPicks(c){
 }
 /* Choices not made yet, each grant with its class entry. */
 export function pendingClassPicks(c){
-  return characterGrants(c).filter(function(g){ return grantHasChoices(g.def) && !grantEntry(g.cl, g.key); });
+  return characterGrants(c).filter(function(g){
+    var entry = grantEntry(g.cl, g.key);
+    return grantHasChoices(g.def) && (!entry || overlapPicksLeft(g, entry) > 0);
+  });
 }
 
 /* ---- What the picks give ---- */

@@ -332,11 +332,12 @@ export function wizardStepFeat(container){
     if(!f) return;
     chosenBox.appendChild(featSummaryBox(f, featPrereqReason(f), featListLabel(f, !!wizardRules2024())));
     // A tool picked on the Skills step that the feat gives too (a Folk
-    // Hero's cook's utensils, then Chef): another one in its place.
+    // Hero's cook's utensils, then Chef), or one the background gives
+    // outright (a Golgari Agent's poisoner's kit): another in its place.
     wizardFeatRedo().forEach(function(r){
       var head = pickLabel("");
       head.style.marginTop = "16px";
-      head.innerHTML = "<b>" + escapeHtml(f.name) + " already gives you " + escapeHtml(r.tool.toLowerCase()) + ".</b> You picked that tool on the Skills step too, so choose another one in its place.";
+      head.innerHTML = !r.tool ? "<b>Given twice:</b> " + escapeHtml(r.grant.dups.join(", ")) : "<b>" + escapeHtml(f.name) + " already gives you " + escapeHtml(r.tool.toLowerCase()) + ".</b> You picked that tool on the Skills step too, so choose another one in its place.";
       chosenBox.appendChild(head);
       chosenBox.appendChild(renderClassPicks(r.grant, r.slots, r.ctx, function(meta){
         if(meta && meta.typing) return;

@@ -10,7 +10,7 @@ import { SPELL_LEVEL_LABELS, spellLevelLabel, SPELL_DATA, catalogSpellName } fro
 import { openSpellPicker, addCatalogSpell } from "./spell-picker.js";
 import { renderSpellChoiceOptions } from "../../ui/spell-choice.js";
 import { sheetHeader } from "./inventory.js";
-import { makeStatArrowSvg, STAR_SVG } from "../../ui/svg-icons.js";
+import { makeStatArrowSvg, makePurposeSvg, STAR_SVG } from "../../ui/svg-icons.js";
 import { showActionToast } from "../../ui/toast.js";
 import { pipChanged, pipsRefilled } from "../../ui/fx.js";
 import { themedPicker } from "../../ui/themed-picker.js";
@@ -20,6 +20,8 @@ import { spellScalingLine, spellRangeText, healingNote, circleSpellNote } from "
 import { spellcastingStats } from "../../core/sheet-numbers.js";
 import { renderSmitesCard } from "./smite-spells.js";
 import { characterSmiteSpells } from "../../core/smites.js";
+import { SPELL_PURPOSES } from "../../data/spell-purpose.js";
+import { spellPurpose, catalogPurpose, purposeDef, spellShortLine, spellTiming } from "../../core/spell-purpose.js";
 
 
 var SCHOOLS = ["Abjuration","Conjuration","Divination","Enchantment","Evocation","Illusion","Necromancy","Transmutation"];
@@ -28,18 +30,17 @@ function spellSubtitle(sp, c){
   return [sp.school, sp.castingTime, c ? spellRangeText(c, sp.name, sp.range) : sp.range, sp.components, sp.duration].filter(Boolean).join(" · ");
 }
 
-/* Card header: name + concentration/ritual badges, then the one control
-   a card keeps: a Prepared switch (only for spells of a class that
-   prepares: cantrips and a bard's, sorcerer's, warlock's or ranger's
-   spells are always ready) or a patron spell's Learn button. Edit and
-   Remove live in the details sheet, which a tap anywhere on the card
-   opens. */
+/* Row header: the name, when it's cast if that isn't an ordinary action
+   ("Bonus action", "Reaction", "10 minutes"), the concentration and ritual
+   badges, then the spell's level (`showLevel`: the heading above doesn't
+   say it) and the favourite star. Everything else about a spell is in the
+   details sheet, which a tap anywhere on the row opens. */
 /* A concentration spell: its own flag, or the catalog's when a saved
    entry doesn't say (an older or hand-made one). */
 function needsConcentration(name, d){
   return d.concentration!=null ? !!d.concentration : !!(SPELL_DATA[catalogSpellName(name)] || {}).concentration;
 }
-function spellHeader(c, name, d){
+function spellHeader(c, name, d, level, showLevel){
   var header = document.createElement("div");
   header.className = "inv-card-header";
   var titleGroup = document.createElement("div");
@@ -48,6 +49,13 @@ function spellHeader(c, name, d){
   nameSpan.className = "inv-name-inline";
   nameSpan.textContent = name || "Unnamed spell";
   titleGroup.appendChild(nameSpan);
+  var timing = spellTiming(d.castingTime);
+  if(timing){
+    var when = ce("span", "spell-when spell-when-" + timing.when);
+    when.textContent = timing.label;
+    when.title = "Casting time: " + d.castingTime;
+    titleGroup.appendChild(when);
+  }
   var held = concentratingOn(c);
   [[needsConcentration(name, d), "C", "Concentration"], [d.ritual, "R", "Ritual"]].forEach(function(t){
     if(!t[0]) return;
@@ -61,15 +69,21 @@ function spellHeader(c, name, d){
   header.appendChild(titleGroup);
   var actions = document.createElement("div");
   actions.className = "inv-card-header-actions";
+  if(showLevel){
+    var lvl = ce("span", "spell-row-level");
+    lvl.textContent = level ? ordinal(level) : "Cantrip";
+    lvl.title = level ? spellLevelLabel(level) : "A cantrip costs no spell slot";
+    actions.appendChild(lvl);
+  }
   actions.appendChild(favStar(c, name));
   header.appendChild(actions);
   return header;
 }
 
 /* ---- Favourites ----
-   A star on each card. Starred spells come first in their level (and on
-   the Cantrips card), and the "★" chip shows only them. Kept by name in
-   c.favSpells, so a feature's spell can be starred too. */
+   A star on each row. Starred spells come first in their group, and the
+   "★" chip shows only them. Kept by name in c.favSpells, so a feature's
+   spell can be starred too. */
 function favKey(name){ return (name||"").trim().toLowerCase(); }
 function isFav(c, name){ return (c.favSpells||[]).indexOf(favKey(name)) >= 0; }
 function favStar(c, name){
@@ -90,7 +104,9 @@ function favStar(c, name){
   return b;
 }
 
-function preparedSwitch(c, sp){
+/* `after` runs once it changed (the details sheet redraws itself). */
+function preparedSwitch(c, sp, after){
+  function done(){ save(); renderAll(); if(after) after(); }
   var prepLbl = document.createElement("label"); prepLbl.className = "inv-eq-pill";
   // The switch sits on a card that opens the details sheet when tapped.
   prepLbl.addEventListener("click", function(e){ e.stopPropagation(); });
@@ -101,12 +117,12 @@ function preparedSwitch(c, sp){
     // Over the class's daily limit only with the DM's approval.
     if(prepCb.checked && prepareNeedsDm(c, sp)){
       prepCb.checked = false;
-      askToPrepare(c, sp, function(){ save(); renderAll(); });
+      askToPrepare(c, sp, done);
       return;
     }
     var why = prepCb.checked && prepareProblem(c, sp);
     if(why){ prepCb.checked = false; showActionToast(why, true); return; }
-    sp.prepared = prepCb.checked; save(); renderAll();
+    sp.prepared = prepCb.checked; done();
   });
   prepLbl.appendChild(prepCb);
   prepLbl.appendChild(document.createTextNode("Prepared"));
@@ -119,19 +135,23 @@ function askToPrepare(c, sp, done){
   askDm("Prepare more than your limit?", prepareProblem(c, sp), function(){ prepareWithDm(c, sp); done(); });
 }
 
-/* One quiet line saying where a spell comes from ("Oath of Vengeance ·
-   Always prepared"), in place of the old header pills. */
+/* One quiet line on a granted spell that's cast in its own way ("Fey
+   Touched · Free 1/long rest"). Plainly known or always prepared needs no
+   line: the details sheet says where it comes from. */
+function castsItsOwnWay(fs){
+  return fs.level > 0 && (!!fs.kindLabel || ["prepared", "known", "expanded"].indexOf(fs.kind) < 0);
+}
 function grantKindLabel(fs){
   return fs.level === 0 ? "Cantrip" : fs.kindLabel || KIND_LABELS[fs.kind] || KIND_LABELS.prepared;
 }
-function sourceLine(fs, patron){
+function sourceLine(fs){
   var p = ce("div", "spell-source");
   var name = ce("span", "spell-source-name");
   name.textContent = fs.source;
   name.title = "From " + fs.feature;
   var kind = ce("span", "spell-source-kind");
-  kind.textContent = patron ? "Patron spell" : grantKindLabel(fs);
-  if(!patron && fs.tip) kind.title = fs.tip;
+  kind.textContent = grantKindLabel(fs);
+  if(fs.tip) kind.title = fs.tip;
   p.appendChild(name);
   p.appendChild(document.createTextNode(" · "));
   p.appendChild(kind);
@@ -164,37 +184,24 @@ function makeCardOpen(card, name, open, blocked){
   });
 }
 
-/* The parts every spell card shares: header, source line, meta line,
-   the summary (two lines, the rest is in the details sheet) and the
-   at-your-level lines. Returns the header's actions box. */
-function fillSpellCard(card, c, name, d, src, isPatron, lines, note){
-  var header = spellHeader(c, name, d);
+/* The parts every spell row shares: the header, one short line saying what
+   the spell does, and how a feature lets you cast it. Returns the header's
+   actions box. */
+function fillSpellRow(card, c, name, d, level, src, showLevel){
+  card.classList.add("spell-row");
+  var header = spellHeader(c, name, d, level, showLevel);
   card.appendChild(header);
-  if(src) card.appendChild(sourceLine(src, isPatron));
-  var sub = spellSubtitle(d, c);
-  if(sub){
-    var subEl = document.createElement("div");
-    subEl.className = "inv-card-subtitle";
-    subEl.textContent = sub;
-    card.appendChild(subEl);
+  var line = spellShortLine(name, d);
+  if(line){
+    var p = ce("p", "spell-row-line");
+    p.textContent = line;
+    card.appendChild(p);
   }
-  if(d.summary){
-    var summaryP = document.createElement("p");
-    summaryP.className = "inv-armor-note spell-card-summary";
-    summaryP.textContent = d.summary;
-    card.appendChild(summaryP);
-  }
-  lines.forEach(function(t){ appendScaling(card, t); });
-  if(note){
-    var noteP = document.createElement("p");
-    noteP.className = "inv-armor-note feature-spell-note";
-    noteP.textContent = note;
-    card.appendChild(noteP);
-  }
+  if(src && castsItsOwnWay(src)) card.appendChild(sourceLine(src));
   return header.querySelector(".inv-card-header-actions");
 }
 
-/* The at-your-level lines of a sheet spell's card and details. */
+/* The at-your-level lines of a sheet spell's details. */
 function spellCardLines(c, sp){
   var owner = spellOwner(c, sp);
   return [
@@ -216,18 +223,18 @@ function featureSpellLines(c, fs){
   ].filter(Boolean);
 }
 
-function renderSpellCard(c, sp, idx, patron, granted){
+function renderSpellCard(c, sp, patron, granted, showLevel){
   var card = document.createElement("div");
   card.className = "ff-item-card inv-item-card" + (granted ? " feature-spell-card" : "");
-  var lines = spellCardLines(c, sp);
-  // A spell a feature also grants (a domain spell, Fey Touched's Hex on
-  // a warlock) says so, and a domain spell's Always prepared needs no
-  // Prepared switch.
-  var actions = fillSpellCard(card, c, sp.name, sp, granted || patron, !granted && !!patron, lines, granted && granted.note);
-  if(spellNeedsPreparing(c, sp)) actions.appendChild(preparedSwitch(c, sp));
+  var actions = fillSpellRow(card, c, sp.name, sp, sp.level||0, granted, showLevel);
+  // What's listed is ready to cast, so only a spell that isn't prepared
+  // shows the switch. A prepared one is switched off in its details, or
+  // in Prepare today. (A feature's own way to cast a spell, such as Spell
+  // Mastery, can still leave it to prepare.)
+  if(!sp.prepared && spellNeedsPreparing(c, sp)) actions.insertBefore(preparedSwitch(c, sp), actions.lastChild);
   var blocked = dragonShapeCastProblem(c, sp);
   makeCardOpen(card, sp.name, function(){
-    openSpellDetails(c, {sp: sp, fs: granted, patron: !granted && patron, lines: lines, blocked: blocked});
+    openSpellDetails(c, {sp: sp, fs: granted, patron: !granted && patron, lines: spellCardLines(c, sp), blocked: blocked});
   }, blocked);
   return card;
 }
@@ -262,6 +269,7 @@ function openSpellDetails(c, o){
     var subtitle = ce("p", "bs-subtitle");
     subtitle.textContent = kind;
     body.appendChild(subtitle);
+    if(sp && spellNeedsPreparing(c, sp)) body.appendChild(preparedSwitch(c, sp, refresh));
     if(o.blocked){
       var warn = ce("div", "fx-note warn spell-shape-warn");
       warn.textContent = o.blocked;
@@ -422,6 +430,21 @@ function openSpellSheet(c, sp){
       onPick:function(v){ sp.school = v; save(); renderAll(); }
     }));
     details.appendChild(schoolField);
+
+    // Where it goes on the Spells tab. Kept on the spell only when it isn't
+    // the catalog's own answer.
+    var purposeField = ce("div", "field-inline spell-field");
+    purposeField.innerHTML = "<label>Purpose</label>";
+    purposeField.appendChild(themedPicker({
+      variant:"field", search:false,
+      groups:{"":SPELL_PURPOSES.map(function(p){ return {value:p.id, label:p.label}; })},
+      value:spellPurpose(sp.name, sp), ariaLabel:"What the spell is for",
+      onPick:function(v){
+        if(v===(catalogPurpose(sp.name) || {purpose:"other"}).purpose) delete sp.purpose; else sp.purpose = v;
+        save(); renderAll();
+      }
+    }));
+    details.appendChild(purposeField);
 
     textField("Casting time", "castingTime");
     textField("Range", "range");
@@ -683,7 +706,7 @@ function slotsLeftText(c, lvl){
    Read-only: they come from the character's class and subclass features
    (featureSpells), so they follow level-ups and can't be removed here.
    They're listed with the known spells; one already on the sheet shows
-   once, as the sheet's card with the feature's tags. */
+   once, as the sheet's row, with the feature named in its details. */
 var KIND_LABELS = { prepared: "Always prepared", known: "Always known", spellbook: "In your spellbook", ritual: "Ritual only",
   free: "Free 1/long rest", atwill: "At will" };
 
@@ -695,15 +718,13 @@ function knowsSpell(c, fs){
   return (c.spells||[]).some(function(sp){ return isFeatureSpell(fs, sp); });
 }
 
-function renderFeatureSpellCard(c, fs, canLearn){
+function renderFeatureSpellCard(c, fs, canLearn, showLevel){
   var d = fs.data || {};
   var card = document.createElement("div");
   card.className = "ff-item-card inv-item-card feature-spell-card";
   var lines = featureSpellLines(c, fs);
-  // The Patron spells card already says where these come from, so a
-  // patron spell has no source line, only its Learn button.
   var patron = fs.kind==="expanded";
-  var actions = fillSpellCard(card, c, fs.name, d, patron ? null : fs, false, lines, fs.note);
+  var actions = fillSpellRow(card, c, fs.name, d, fs.level, fs, showLevel);
   // A patron spell isn't free: "Learn" adds it to the spells you know,
   // offered while the warlock has spells left to learn this level.
   var catalogName = catalogSpellName(fs.name);
@@ -757,18 +778,17 @@ function appendFeatureSpellGroups(c, card, list, canLearn){
       label.textContent = spellLevelLabel(fs.level);
       card.appendChild(label);
       group = document.createElement("div");
-      group.className = "ff-items-list inv-items-list";
+      group.className = "ff-items-list inv-items-list spell-rows";
       card.appendChild(group);
     }
-    group.appendChild(renderFeatureSpellCard(c, fs, canLearn));
+    group.appendChild(renderFeatureSpellCard(c, fs, canLearn, false));
   });
 }
 
 /* ---- Patron spells ----
    A warlock patron's expanded list. A learned one is an ordinary known
-   spell (listed under Known spells with the patron's tag), so here it is
-   only a checked chip; the ones still to learn get full cards with a
-   Learn button. */
+   spell in the list (its details name the patron), so here it is only a
+   checked chip; the ones still to learn get rows with a Learn button. */
 function renderPatronSpellsCard(c, list){
   var card = makeCard("Patron spells");
   var learned = list.filter(function(fs){ return knowsSpell(c, fs); });
@@ -780,7 +800,7 @@ function renderPatronSpellsCard(c, list){
   var room = warlockSpellRoom(c);
   var intro = ce("p", "feature-spells-intro");
   intro.textContent = !toLearn.length
-    ? "You know every " + patron + " spell open to you at this level. They're under Known spells, marked " + patron + "."
+    ? "You know every " + patron + " spell open to you at this level. You'll find them under Known spells."
     : patron + " adds these to the warlock spells you can learn. You pick them like any other warlock spell when you level up (the New spells step), and each one counts as one of your spells known." +
       (room > 0 ? " You still have " + room + " spell" + (room===1 ? "" : "s") + " to learn, so you can take " + (room===1 ? "one" : "them") + " here."
         : room===0 ? " You know all the warlock spells your level allows. When you gain a warlock level, you can swap one for a patron spell: remove one of yours, then learn the patron spell here." : "");
@@ -867,10 +887,8 @@ function renderSpellChoicesCard(c){
 /* "Warlock: Spells 6 of 6 · Cantrips 3 of 3" per spellcasting class, so
    a player can see what's left to learn (or prepare) and when they're
    over. */
-/* The per-class counts: "cantrips" for the Cantrips card, "spells"
-   (Spells known, Prepared today) for the spells card. */
-function renderSpellCounts(c, which){
-  var rows = spellCounts(c).filter(function(r){ return which==="cantrips" ? r.cantrips : r.spells || r.prepared; });
+function renderSpellCounts(c){
+  var rows = spellCounts(c).filter(function(r){ return r.cantrips || r.spells || r.prepared; });
   if(!rows.length) return null;
   var wrap = ce("div", "spell-counts");
   rows.forEach(function(r){
@@ -878,7 +896,7 @@ function renderSpellCounts(c, which){
     var name = ce("span", "spell-count-class");
     name.textContent = r.className;
     row.appendChild(name);
-    (which==="cantrips" ? [["Cantrips", r.cantrips]] : [["Spells known", r.spells], ["Prepared today", r.prepared]]).forEach(function(x){
+    [["Cantrips", r.cantrips], ["Spells known", r.spells], ["Prepared today", r.prepared]].forEach(function(x){
       if(!x[1]) return;
       var pill = ce("span", "spell-count " + countState(x[1]));
       pill.textContent = x[0] + " " + x[1].have + " of " + x[1].max;
@@ -1032,20 +1050,62 @@ export function openPrepareSheet(c, onlyWithChoices){
 }
 
 /* ---- Known spells list ----
-   Level chips (★ favourites, All, 1st, 2nd...) narrow the list, and
-   a preparing class's unprepared spells fold away under "Not prepared
-   today". Both are kept per character for this session only. */
-var levelFilter = {};
+   Cantrips and spells in one list, grouped by what the player wants to do
+   (Attack, Heal...) or, for a player who thinks in slots, by level. The
+   choice is the character's (c.spellView, "level" or nothing for purpose)
+   and the rows look the same either way. Chips (★ favourites, All, one
+   per group) narrow the list, and a preparing class's unprepared spells
+   fold away under "Not prepared today". Those two are kept per character
+   for this session only. */
+var listFilter = {};
 var showUnprepared = {};
+// Fewer spells than this fit at a glance: no switch, no chips.
+var TOOLS_FROM = 5;
 
 function isUnprepared(c, entry){
   return !entry.granted && spellNeedsPreparing(c, entry.sp) && !entry.sp.prepared;
 }
+function byLevel(c){ return c.spellView==="level"; }
+function groupOf(c, entry){ return byLevel(c) ? entry.level : entry.purpose; }
+function sortEntries(c, entries){
+  var order = SPELL_PURPOSES.map(function(p){ return p.id; });
+  entries.sort(function(a, b){
+    return (byLevel(c) ? a.level - b.level : order.indexOf(a.purpose) - order.indexOf(b.purpose))
+      || (b.fav - a.fav) || a.level - b.level || a.name.localeCompare(b.name);
+  });
+}
 
-function renderLevelChips(c, entries, levels, filter, favCount){
+/* "Group by: Purpose | Level". */
+function renderViewSwitch(c){
+  var row = ce("div", "spell-view");
+  row.setAttribute("role", "group");
+  row.setAttribute("aria-label", "Group spells by");
+  var label = ce("span", "spell-view-label");
+  label.textContent = "Group by";
+  row.appendChild(label);
+  var seg = ce("div", "spell-view-seg");
+  [["Purpose", false], ["Level", true]].forEach(function(o){
+    var on = byLevel(c)===o[1];
+    var b = ce("button", "spell-view-btn" + (on ? " active" : ""));
+    b.type = "button";
+    b.textContent = o[0];
+    b.setAttribute("aria-pressed", on ? "true" : "false");
+    b.addEventListener("click", function(){
+      if(on) return;
+      if(o[1]) c.spellView = "level"; else delete c.spellView;
+      if(listFilter[c.id]!=="fav") delete listFilter[c.id];
+      save(); renderAll();
+    });
+    seg.appendChild(b);
+  });
+  row.appendChild(seg);
+  return row;
+}
+
+function renderSpellChips(c, entries, groups, filter, favCount){
   var row = ce("div", "spell-level-chips");
   row.setAttribute("role", "group");
-  row.setAttribute("aria-label", "Show spells of one level");
+  row.setAttribute("aria-label", byLevel(c) ? "Show spells of one level" : "Show spells for one purpose");
   function chip(label, value, count){
     var b = ce("button", "ff-pill" + (value===filter ? " active" : ""));
     b.type = "button";
@@ -1054,7 +1114,7 @@ function renderLevelChips(c, entries, levels, filter, favCount){
     var n = ce("span", "spell-chip-count");
     n.textContent = count;
     b.appendChild(n);
-    b.addEventListener("click", function(){ levelFilter[c.id] = value; renderAll(); });
+    b.addEventListener("click", function(){ listFilter[c.id] = value; renderAll(); });
     row.appendChild(b);
   }
   if(favCount){
@@ -1065,8 +1125,9 @@ function renderLevelChips(c, entries, levels, filter, favCount){
     favChip.setAttribute("aria-label", "Favourites, " + favCount);
   }
   chip("All", null, entries.length);
-  levels.forEach(function(l){
-    chip(ordinal(l), l, entries.filter(function(e){ return e.level===l; }).length);
+  groups.forEach(function(g){
+    chip(!byLevel(c) ? purposeDef(g).label : g ? ordinal(g) : "Cantrips", g,
+      entries.filter(function(e){ return groupOf(c, e)===g; }).length);
   });
   // A phone can't fit every chip: the row scrolls sideways, fading at the
   // edge while more lie beyond it, with the picked chip brought into view.
@@ -1080,22 +1141,35 @@ function renderLevelChips(c, entries, levels, filter, favCount){
   return row;
 }
 
-/* Cards under a heading per level; slotsLeft adds "3 of 4 slots left". */
-function appendLevelGroups(c, parent, entries, card, slotsLeft){
-  var currentLevel = null, list = null;
+/* A group's heading: the purpose with its icon, or the level with the
+   slots left for it (not when `plain`: the fold has the same headings
+   again). */
+function groupHeading(c, group, plain){
+  var label = ce("div", "spell-level-label");
+  if(byLevel(c)){
+    label.textContent = group ? spellLevelLabel(group) : "Cantrips";
+    var leftTxt = plain ? "" : slotsLeftText(c, group);
+    if(leftTxt){
+      var leftEl = ce("span", "spell-level-slots");
+      leftEl.textContent = leftTxt;
+      label.appendChild(leftEl);
+    }
+    return label;
+  }
+  label.classList.add("spell-purpose-label");
+  label.setAttribute("data-purpose", group);
+  label.innerHTML = "<span class='spell-purpose-icon'>" + makePurposeSvg(group) + "</span><b></b>";
+  label.querySelector("b").textContent = purposeDef(group).label;
+  return label;
+}
+function appendSpellGroups(c, parent, entries, card, plain){
+  var current = null, list = null;
   entries.forEach(function(entry){
-    if(entry.level !== currentLevel){
-      currentLevel = entry.level;
-      var label = ce("div", "spell-level-label");
-      label.textContent = spellLevelLabel(currentLevel);
-      var leftTxt = slotsLeft && slotsLeftText(c, currentLevel);
-      if(leftTxt){
-        var leftEl = ce("span", "spell-level-slots");
-        leftEl.textContent = leftTxt;
-        label.appendChild(leftEl);
-      }
-      parent.appendChild(label);
-      list = ce("div", "ff-items-list inv-items-list");
+    var group = groupOf(c, entry);
+    if(group !== current){
+      current = group;
+      parent.appendChild(groupHeading(c, group, plain));
+      list = ce("div", "ff-items-list inv-items-list spell-rows");
       parent.appendChild(list);
     }
     list.appendChild(card(entry));
@@ -1147,53 +1221,26 @@ export function renderSpellsPanel(c){
   if(smites) panel.appendChild(smites);
 
   var spells = c.spells || [];
-  // Granted spells not on the sheet join the lists as read-only cards.
-  // idx stays the position in c.spells so removal hits the right entry.
+  // Granted spells not on the sheet join the list as read-only rows.
   var extra = granted.filter(function(fs){ return !knowsSpell(c, fs); });
-  var entries = spells.map(function(sp, idx){ return {sp:sp, idx:idx, level:sp.level||0, name:sp.name||""}; })
+  var entries = spells.map(function(sp){ return {sp:sp, level:sp.level||0, name:sp.name||""}; })
     .concat(extra.map(function(fs){ return {fs:fs, level:fs.level, name:fs.name}; }));
   entries.forEach(function(e){
     e.fav = isFav(c, e.name);
+    e.purpose = spellPurpose(e.name, e.sp);
     // A feature's spell can be cast whatever the Prepared switch says.
     e.granted = !e.sp || !!featureSpellFor(granted, e.sp);
   });
   entries = entries.filter(function(e){ return smiteNames.indexOf(e.name) < 0 || (e.sp && isUnprepared(c, e)); });
-  entries.sort(function(a, b){ return a.level - b.level || (b.fav - a.fav) || a.name.localeCompare(b.name); });
-  function card(entry){
-    return entry.fs ? renderFeatureSpellCard(c, entry.fs)
-      : renderSpellCard(c, entry.sp, entry.idx, featureSpellFor(expanded, entry.sp), featureSpellFor(granted, entry.sp));
-  }
-  // Cantrips get their own card: cast at will, no slots, never prepared.
-  var cantrips = entries.filter(function(e){ return e.level===0; });
-  var leveled = entries.filter(function(e){ return e.level > 0; });
-  var cantripCounts = renderSpellCounts(c, "cantrips");
-  var levelCounts = renderSpellCounts(c, "spells");
-  var showSpells = characterIsCaster(c) || leveled.length || !cantrips.length;
+  sortEntries(c, entries);
+  panel.appendChild(renderSpellList(c, entries, granted, expanded, smiteNames));
+  return panel;
+}
 
-  var addSpellBtn = document.createElement("button");
-  addSpellBtn.className = "btn small primary"; addSpellBtn.style.marginTop = "12px";
-  addSpellBtn.textContent = "+ Add Spell";
-  addSpellBtn.addEventListener("click", function(){ openSpellPicker(c); });
-
-  if(cantrips.length || cantripCounts){
-    var cantripCard = makeCard("Cantrips");
-    if(cantripCounts) cantripCard.appendChild(cantripCounts);
-    if(cantrips.length){
-      var cList = ce("div", "ff-items-list inv-items-list spell-cantrip-list");
-      cantrips.forEach(function(e){ cList.appendChild(card(e)); });
-      cantripCard.appendChild(cList);
-    } else {
-      var noCantrips = ce("p", "spell-list-empty");
-      noCantrips.textContent = "No cantrips yet.";
-      cantripCard.appendChild(noCantrips);
-    }
-    if(!showSpells) cantripCard.appendChild(addSpellBtn);
-    panel.appendChild(cantripCard);
-  }
-  if(!showSpells) return panel;
-
+/* The one card with every spell and cantrip. */
+function renderSpellList(c, entries, granted, expanded, smiteNames){
   var prepares = (c.classes||[]).some(function(cl){ return classPrepares(c, cl.name); });
-  var spellCard = makeCard(prepares ? "Known / prepared spells" : "Known spells");
+  var box = makeCard(prepares ? "Known / prepared spells" : "Known spells");
   if(preparingClasses(c).length){
     var prepBtn = ce("button", "btn small ghost");
     prepBtn.type = "button"; prepBtn.textContent = "Prepare today";
@@ -1201,34 +1248,45 @@ export function renderSpellsPanel(c){
     prepBtn.addEventListener("click", function(){ openPrepareSheet(c); });
     var tools = ce("div", "slot-tools");
     tools.appendChild(prepBtn);
-    spellCard.querySelector("h3").appendChild(tools);
+    box.querySelector("h3").appendChild(tools);
   }
-  if(levelCounts) spellCard.appendChild(levelCounts);
-  if(!leveled.length){
-    var empty = ce("p", "spell-list-empty");
-    empty.textContent = smiteNames.length ? "Only your smites so far: they're on the Smites card." : "No spells yet.";
-    spellCard.appendChild(empty);
-  } else {
-    var levels = [];
-    leveled.forEach(function(e){ if(levels.indexOf(e.level) < 0) levels.push(e.level); });
-    var favCount = leveled.filter(function(e){ return e.fav; }).length;
-    var filter = levelFilter[c.id];
-    if(filter==="fav" ? !favCount : levels.indexOf(filter) < 0) filter = null;
-    if(levels.length > 1 || favCount) spellCard.appendChild(renderLevelChips(c, leveled, levels, filter, favCount));
-    var shown = filter==null ? leveled
-      : leveled.filter(function(e){ return filter==="fav" ? e.fav : e.level===filter; });
+  var counts = renderSpellCounts(c);
+  if(counts) box.appendChild(counts);
+
+  function row(entry){
+    return entry.fs ? renderFeatureSpellCard(c, entry.fs, false, !byLevel(c))
+      : renderSpellCard(c, entry.sp, featureSpellFor(expanded, entry.sp), featureSpellFor(granted, entry.sp), !byLevel(c));
+  }
+  function note(text){
+    var p = ce("p", "spell-list-empty");
+    p.textContent = text;
+    box.appendChild(p);
+  }
+  if(!entries.length) note(smiteNames.length ? "Only your smites so far: they're on the Smites card." : "No spells yet.");
+  else {
+    var groups = [];
+    entries.forEach(function(e){ var g = groupOf(c, e); if(groups.indexOf(g) < 0) groups.push(g); });
+    var favCount = entries.filter(function(e){ return e.fav; }).length;
+    var showTools = entries.length >= TOOLS_FROM || favCount > 0;
+    var filter = showTools ? listFilter[c.id] : null;
+    if(filter==="fav" ? !favCount : groups.indexOf(filter) < 0) filter = null;
+    if(showTools){
+      box.appendChild(renderViewSwitch(c));
+      if(groups.length > 1 || favCount) box.appendChild(renderSpellChips(c, entries, groups, filter, favCount));
+    }
+    var shown = filter==null ? entries
+      : entries.filter(function(e){ return filter==="fav" ? e.fav : groupOf(c, e)===filter; });
     // A spell of a preparing class that isn't prepared today folds away
     // at the end: the list is what can be cast now.
     var ready = shown.filter(function(e){ return !isUnprepared(c, e); });
     var later = shown.filter(function(e){ return isUnprepared(c, e); });
-    if(ready.length) appendLevelGroups(c, spellCard, ready, card, true);
-    else {
-      var none = ce("p", "spell-list-empty");
-      none.textContent = filter==null ? "No spells prepared today."
+    if(later.length && (!ready.length || (filter==null && !ready.some(function(e){ return e.level > 0; })))){
+      note(filter==null ? "No spells prepared today."
         : filter==="fav" ? "None of your favourites are prepared today."
-        : "None of your " + spellLevelLabel(filter).toLowerCase() + " spells are prepared today.";
-      spellCard.appendChild(none);
+        : byLevel(c) ? "None of your " + spellLevelLabel(filter).toLowerCase() + " spells are prepared today."
+        : "None of your " + purposeDef(filter).label + " spells are prepared today.");
     }
+    appendSpellGroups(c, box, ready, row);
     if(later.length){
       var open = !!showUnprepared[c.id];
       var fold = ce("button", "spell-fold" + (open ? " open" : ""));
@@ -1237,16 +1295,18 @@ export function renderSpellsPanel(c){
       fold.innerHTML = "<span class='spell-fold-chev' aria-hidden='true'>›</span>";
       fold.appendChild(document.createTextNode("Not prepared today (" + later.length + ")"));
       fold.addEventListener("click", function(){ showUnprepared[c.id] = !open; renderAll(); });
-      spellCard.appendChild(fold);
+      box.appendChild(fold);
       if(open){
-        var box = ce("div", "spell-fold-body");
-        appendLevelGroups(c, box, later, card, false);
-        spellCard.appendChild(box);
+        var inner = ce("div", "spell-fold-body");
+        appendSpellGroups(c, inner, later, row, true);
+        box.appendChild(inner);
       }
     }
   }
-  spellCard.appendChild(addSpellBtn);
-  panel.appendChild(spellCard);
-
-  return panel;
+  var addSpellBtn = document.createElement("button");
+  addSpellBtn.className = "btn small primary"; addSpellBtn.style.marginTop = "12px";
+  addSpellBtn.textContent = "+ Add Spell";
+  addSpellBtn.addEventListener("click", function(){ openSpellPicker(c); });
+  box.appendChild(addSpellBtn);
+  return box;
 }

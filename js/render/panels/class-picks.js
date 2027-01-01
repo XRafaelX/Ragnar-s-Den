@@ -1,5 +1,5 @@
 import { save } from "../../core/state.js";
-import { characterGrants, grantHasChoices, grantEntry, classPicksSummary, classPicksDetails, setClassVariant, backgroundSkillFix, resolveBackgroundSkillFix, darkvisionCoveredBy } from "../../core/class-picks.js";
+import { characterGrants, grantHasChoices, grantEntry, classPicksSummary, classPicksDetails, overlapPicksLeft, setClassVariant, backgroundSkillFix, resolveBackgroundSkillFix, darkvisionCoveredBy } from "../../core/class-picks.js";
 import { BACKGROUND_INFO } from "../../data/backgrounds.js";
 import { RACE_DATA } from "../../data/race-data.js";
 import { classVariantSwaps, usesVariant, classFeatureList } from "../../core/helpers.js";
@@ -79,9 +79,10 @@ export function renderClassPicksCard(c){
   card.appendChild(hint("Skills, tools, languages, spells and other things your race, background and class features let you choose. The sheet adds what you pick."));
   if(skillFix) card.appendChild(skillFixEntry(c, skillFix));
   grants.forEach(function(g){
-    var entry = grantEntry(g.cl, g.key);
+    // (Another tool given twice since the last one was replaced.)
+    var entry = grantEntry(g.cl, g.key), left = overlapPicksLeft(g, entry);
     var box = document.createElement("div");
-    box.className = "inf-entry eli-entry" + (entry ? " is-on" : " cpk-pending");
+    box.className = "inf-entry eli-entry" + (entry && !left ? " is-on" : " cpk-pending");
     var head = document.createElement("div");
     head.className = "inf-entry-head";
     var title = document.createElement("span");
@@ -90,8 +91,8 @@ export function renderClassPicksCard(c){
     head.appendChild(title);
     var btn = document.createElement("button");
     btn.type = "button";
-    btn.className = "btn small " + (entry && !entry.manual ? "ghost" : "primary");
-    btn.textContent = entry && !entry.manual ? "Change" : "Choose";
+    btn.className = "btn small " + (entry && !entry.manual && !left ? "ghost" : "primary");
+    btn.textContent = entry && !entry.manual && !left ? "Change" : "Choose";
     btn.setAttribute("aria-label", btn.textContent + " " + g.name);
     btn.addEventListener("click", function(){
       openClassPicksModal(c, g.cl, g, function(){ save(); renderAll(); playAdd(); });
@@ -110,6 +111,7 @@ export function renderClassPicksCard(c){
     text.className = "inf-text" + (entry && !entry.manual && picked ? " cpk-picked" : "");
     text.textContent = !entry ? "Not chosen yet."
       : entry.manual ? "Marked as already on your sheet."
+      : left ? (picked ? picked + ". " : "") + (left > 1 ? left + " more to choose." : "One more to choose.")
       : picked ? picked
       : "Nothing to add: you already had everything it offers.";
     box.appendChild(text);

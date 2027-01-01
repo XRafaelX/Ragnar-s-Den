@@ -77,17 +77,39 @@
 }
 .spell-textarea:focus{outline:none;border-color:var(--brass);}
 
-/* Spell cards: the whole card opens the details sheet. The summary
-   shows two lines, the rest is in the sheet. */
+/* Spell rows: the whole row opens the details sheet. The name with its
+   tags, and one short line (js/data/spell-purpose.js). */
 .feature-spells-intro{font-size:12px;color:var(--text-on-parch-dim);margin:0 0 6px;line-height:1.45;}
 .spell-card{cursor:pointer;transition:border-color .15s ease, background-color .15s ease;}
 @media (hover:hover){ .spell-card:hover{border-color:color-mix(in srgb, var(--brass) 60%, transparent);} }
 .spell-card:active{background:color-mix(in srgb, var(--brass) 6%, transparent);}
 .spell-card:focus-visible{outline:2px solid var(--brass-bright);outline-offset:2px;}
 .spell-card .inv-card-header{cursor:inherit;}
-.spell-source{font-size:11.5px;color:var(--brass-bright);margin-top:-4px;}
+/* Two columns where there's room, one on a phone. */
+.ff-items-list.spell-rows{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,340px),1fr));}
+.ff-item-card.spell-row{gap:1px;padding:6px 8px 9px 12px;}
+.spell-row .inv-card-title-group{flex-wrap:wrap;gap:3px 7px;}
+.spell-row .inv-name-inline{flex:0 1 auto;white-space:normal;padding:0;line-height:1.3;}
+.spell-row .inv-card-header-actions{gap:4px;}
+.spell-row-line{
+  margin:0;padding-right:6px;font-size:13px;line-height:1.4;color:var(--text-on-parch-dim);
+  display:-webkit-box;-webkit-line-clamp:2;line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;
+}
+.spell-row-level{font-size:11.5px;color:var(--text-on-parch-dim);white-space:nowrap;}
+/* When it's cast, if not as an ordinary action: the Remember card's amber
+   for bonus actions and blue for reactions, quiet for anything too slow
+   for a fight. */
+.spell-when{
+  --when:var(--text-on-parch-dim);
+  flex:none;padding:1px 7px;border-radius:10px;font-size:10.5px;font-weight:600;white-space:nowrap;
+  color:color-mix(in srgb, var(--when) 88%, white);
+  background:color-mix(in srgb, var(--when) 15%, transparent);border:1px solid color-mix(in srgb, var(--when) 38%, transparent);
+}
+.spell-when-bonus{--when:#f2b544;}
+.spell-when-reaction{--when:#5fb4ee;}
+.spell-when-long{font-weight:normal;color:var(--text-on-parch-dim);}
+.spell-source{font-size:11.5px;color:var(--brass-bright);margin-top:2px;}
 .spell-card-summary{display:-webkit-box;-webkit-line-clamp:2;line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;}
-.feature-spell-note{font-style:normal;margin-top:4px;color:var(--text-on-parch);}
 
 /* Spell details sheet (read-only, Edit spell opens the editor). */
 .spell-detail-tags{display:flex;flex-wrap:wrap;gap:6px;margin:-6px 0 12px;}
@@ -107,6 +129,8 @@
 .spell-conc .spell-conc-ends{color:var(--text-on-parch-dim);}
 .spell-detail-text{margin:0 0 8px;font-size:14px;line-height:1.55;color:var(--text-on-parch);}
 #bottom-sheet .spell-scaling{font-size:13px;margin:6px 0 0;}
+/* Prepared, under the details sheet's title. */
+#bottom-sheet .bs-subtitle + .inv-eq-pill{width:max-content;margin:-4px 0 12px;font-size:13px;color:var(--text-on-parch);}
 .spell-detail-note{margin:6px 0 0;font-size:12.5px;line-height:1.45;color:var(--text-on-parch-dim);}
 .spell-detail-actions{display:flex;justify-content:space-between;gap:8px;margin-top:16px;}
 
@@ -159,8 +183,22 @@
 .prep-later{font-size:10.5px;padding:1px 7px;border-radius:10px;border:1px solid var(--rule);color:var(--text-on-parch-dim);white-space:nowrap;}
 .prep-actions{display:flex;justify-content:flex-end;gap:8px;margin-top:18px;}
 
-/* Known spells: level chips (one line that scrolls sideways on a phone)
-   and the "Not prepared today" fold at the end of the list. */
+/* Known spells: the "Group by" switch, the chips (one line that scrolls
+   sideways on a phone), a purpose's heading, and the "Not prepared today"
+   fold at the end of the list. */
+.spell-view{display:flex;align-items:center;gap:10px;margin:10px 0 8px;}
+.spell-view-label{font-size:12px;color:var(--text-on-parch-dim);}
+.spell-view-seg{display:inline-flex;padding:2px;border:1px solid var(--rule);border-radius:9px;background:rgba(0,0,0,.15);}
+.spell-view-btn{
+  border:0;border-radius:7px;background:transparent;color:var(--text-on-parch-dim);
+  font:inherit;font-size:12px;padding:5px 14px;cursor:pointer;transition:background-color .15s ease, color .15s ease;
+}
+@media (hover:hover){ .spell-view-btn:not(.active):hover{color:var(--text-on-parch);background:color-mix(in srgb, var(--brass) 14%, transparent);} }
+.spell-view-btn.active{background:color-mix(in srgb, var(--brass) 30%, transparent);color:var(--text-on-parch);font-weight:600;}
+.spell-view-btn:focus-visible{outline:2px solid var(--brass-bright);outline-offset:1px;}
+.spell-purpose-label{justify-content:flex-start;align-items:center;gap:7px;}
+.spell-purpose-label b{font-weight:700;color:var(--text-on-parch);}
+.spell-purpose-icon{display:inline-flex;color:var(--brass-bright);}
 .spell-level-chips{
   display:flex;gap:6px;overflow-x:auto;scrollbar-width:none;margin:2px 0 0;padding:2px 0;
 }

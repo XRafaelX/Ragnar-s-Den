@@ -1,5 +1,6 @@
 import { featListLabel } from "../../ui/feat-list.js";
 import { save } from "../../core/state.js";
+import { syncClassPicks } from "../../core/class-picks.js";
 import { getAllCharacterFeatures, unseenUnlockCount, maxHp, fmtMod, giveFeatPicks, takeFeatBack, featHpBack } from "../../core/helpers.js";
 import { performRoll } from "../../dice/dice.js";
 import { makeCard, renderAll } from "../sheet.js";
@@ -394,6 +395,7 @@ function featureSheetActions(c, item){
           (takesBack ? " This also takes back " + takesBack + "." : ""), function(){
           takeFeatBack(c, item.featObj);
           c.feats = c.feats.filter(function(f){ return f !== item.featObj; });
+          syncClassPicks(c); // (a tool chosen because the feat gave one twice goes too)
           // Without Tough the max may drop below current HP.
           c.hp.current = Math.min(Number(c.hp.current)||0, maxHp(c));
           save();
