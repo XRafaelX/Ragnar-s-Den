@@ -13,6 +13,7 @@ import { optionsKnownAt } from "../data/class-options.js";
 import { availableInvocations, resolveSpellPick } from "../core/invocations.js";
 import { renderPactBoonOptions, renderInvocationPicker, renderSpellPickPickers, renderHiddenNotes } from "../ui/invocation-picks.js";
 import { themedPicker } from "../ui/themed-picker.js";
+import { searchBox } from "../ui/search-box.js";
 import { planSlots, planContext, availableOptions } from "../core/class-options.js";
 import { styleFeatures, styleNeedsPicks, stylePickChoices, styleSwapsEachLevel } from "../core/fighting-styles.js";
 import { renderStyleOptions, renderStylePicks } from "../ui/style-picks.js";
@@ -404,7 +405,7 @@ export function stepAsi(container){
   var search = document.createElement("input");
   search.type = "text"; search.className = "wiz-spell-search";
   search.placeholder = "Search feats…"; search.value = lu.featQuery;
-  card.appendChild(search);
+  card.appendChild(searchBox(search, {label: "Search feats", className: "wiz-search-field", first: function(){ return list.querySelector(".wiz-pick-row:not(.disabled), .search-miss-names button"); }}));
   var list = ce("div","wiz-spell-list");
   card.appendChild(list);
   // Under the list: a line saying the feat's own picks come next (they
@@ -424,7 +425,7 @@ export function stepAsi(container){
     fillFeatList(list, {
       // (The 2024 Origin feats only for a character on the 2024 rules.)
       feats: FEATS_CATALOG.filter(function(f){ return featOffered(f, usesRules2024(c)) && (f.repeatable || !(c.feats||[]).some(function(x){ return x.name===f.name; })); }),
-      query: lu.featQuery, selected: lu.featName, reason: function(f){ return featRequiresReason(f, who); }, rules2024: usesRules2024(c),
+      query: lu.featQuery, onQuery: searchFeats, selected: lu.featName, reason: function(f){ return featRequiresReason(f, who); }, rules2024: usesRules2024(c),
       open: lu.featBlockedOpen,
       onToggle: function(){ lu.featBlockedOpen = !lu.featBlockedOpen; fill(); },
       onPick: function(f){
@@ -434,7 +435,9 @@ export function stepAsi(container){
       }
     });
   }
-  search.addEventListener("input", function(){ lu.featQuery = search.value; fill(); });
+  // (Each new search starts at the top of the list.)
+  function searchFeats(text){ search.value = lu.featQuery = text; fill(); list.scrollTop = 0; }
+  search.addEventListener("input", function(){ searchFeats(search.value); });
   fill();
   drawNext();
 }

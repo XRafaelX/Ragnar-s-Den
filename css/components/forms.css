@@ -19,3 +19,32 @@
   background:var(--field-bg);border:1px solid var(--rule);border-radius:4px;color:var(--text-on-parch);padding:5px 8px;font-size:13px;color-scheme:dark;
 }
 .field-inline input:focus, .field-inline select:focus{outline:none;border-color:var(--brass);}
+
+/* ---- Search boxes (js/ui/search-box.js) ----
+   The input fills its wrapper; the × and the number of results sit inside
+   its right end while there's text. */
+.search-field{position:relative;display:flex;align-items:center;flex:1 1 auto;min-width:0;}
+.search-field > input{flex:1 1 auto;width:100%;min-width:0;margin:0;text-overflow:ellipsis;}
+.search-field > input::-webkit-search-cancel-button{display:none;}
+.search-field > input:not(:placeholder-shown){padding-right:36px;}
+.search-field.has-count > input:not(:placeholder-shown){padding-right:66px;}
+.search-clear{
+  position:absolute;right:3px;top:0;bottom:0;width:32px;padding:0;border:none;background:none;
+  display:flex;align-items:center;justify-content:center;color:var(--text-on-parch-dim);cursor:pointer;
+}
+.search-clear svg{width:14px;height:14px;}
+.search-clear:focus-visible{outline:2px solid var(--brass-bright);outline-offset:-4px;border-radius:8px;}
+@media (hover:hover){ .search-clear:hover{color:var(--text-on-parch);} }
+.search-field > input:placeholder-shown ~ .search-clear,.search-field > input:placeholder-shown ~ .search-count{display:none;}
+.search-count{position:absolute;right:35px;font-size:12px;color:var(--text-on-parch-dim);pointer-events:none;font-variant-numeric:tabular-nums;}
+/* An iPhone zooms the page in when a box with smaller text gets the focus. */
+@media (pointer:coarse){ .search-field > input, #catalog-header #catalog-search, .tp .tp-menu .tp-search{font-size:16px;} }
+
+/* A search no name matches (js/ui/search-miss.js): a line saying so and
+   the names it was close to, to tap. */
+.search-miss{padding:14px 8px;text-align:center;color:var(--text-on-parch-dim);font-size:13px;}
+.search-miss p{margin:0;}
+.search-miss-names{display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:center;margin-top:10px;}
+.search-miss-names .ff-pill{font-size:13px;padding:7px 14px;border-radius:18px;color:var(--text-on-parch);}
+.search-miss-names + p{margin-top:12px;}
+.wiz-spell-empty .search-miss{padding:0;}

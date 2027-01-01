@@ -486,7 +486,7 @@ function weaponSection(){
   // A Gunslinger class character's Firearms are the class's own guns.
   var catalog = weaponCatalogFor(target);
   return {
-    key: "weapons", label: "Weapons", searchPlaceholder: "Search all weapons…",
+    key: "weapons", label: "Weapons", noun: "weapon", searchPlaceholder: "Search all weapons…",
     groups: catalog.groups, data: catalog.data, // Homebrew is merged in (and kept current) by custom-items.js
     renderSub: function(name, d){ return d.properties || ""; },
     renderRight: function(name, d){ return [d.damageDice||"", d.damageType||""]; },
@@ -499,12 +499,14 @@ function weaponSection(){
 
 function armorSection(){
   return {
-    key: "armor", label: "Armor", searchPlaceholder: "Search all armor…",
+    key: "armor", label: "Armor", noun: "armor", searchPlaceholder: "Search all armor…",
     groups: ARMOR_GROUPS, data: ARMOR_DATA,
     renderSub: function(name, d){ return d.stealthDisadvantage ? "Disadvantage on Stealth checks" : ""; },
     renderRight: function(name, d){
       return [armorAcText(d), ARMOR_CATEGORY_LABEL[d.category]||""];
     },
+    // The list says "Plate" and "Leather"; people type "plate armor".
+    aliases: function(name, d){ return d.category==="shield" ? [] : [name + " armor"]; },
     searchText: function(name, d){ return name+" "+(ARMOR_CATEGORY_LABEL[d.category]||"")+(d.custom ? " custom homebrew" : ""); },
     onAdd: onAddFor("armor"),
     rowActions: customActions("armor"),
@@ -514,7 +516,7 @@ function armorSection(){
 
 function gearSection(){
   return {
-    key: "gear", label: "Gear", searchPlaceholder: "Search all gear…",
+    key: "gear", label: "Gear", noun: "gear", searchPlaceholder: "Search all gear…",
     groups: GEAR_GROUPS, data: GEAR_DATA,
     // A pack's contents, or how many a purchase is (20 arrows).
     renderSub: function(name, d){ return d.qty ? "Comes as " + d.qty : d.notes && d.notes!=="spellcasting focus" ? d.notes : ""; },
@@ -541,7 +543,7 @@ function magicSection(only){
   }
   return {
     key: kind ? kind.key : "magic", label: kind ? kind.label : "Magic items",
-    searchPlaceholder: "Search " + (kind ? kind.label.toLowerCase() : "magic items") + "…",
+    noun: "magic item", searchPlaceholder: "Search " + (kind ? kind.label.toLowerCase() : "magic items") + "…",
     groups: groups, data: MAGIC_ITEM_DATA,
     renderSub: function(name, d){ return d.kind + (d.attunement ? " (requires attunement" + (d.attuneBy ? " by " + d.attuneBy : "") + ")" : ""); },
     renderRight: function(name, d){ return [d.rarity]; },

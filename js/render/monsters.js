@@ -156,7 +156,7 @@ function monsterSection(){
   return {
     key: "monsters",
     label: "Monsters",
-    searchPlaceholder: "Search monsters…",
+    noun: "monster", searchPlaceholder: "Search monsters…",
     groups: MONSTER_GROUPS,
     data: MONSTER_DATA,
 
@@ -167,7 +167,7 @@ function monsterSection(){
       return ["CR " + (d.cr || "0"), d.hp ? d.hp + " hp" : ""];
     },
     searchText: function(name, d){
-      return name + " " + (d.type || "") + " " + (d.cr || "") + " " + (d.size || "") + " " + (d.alignment || "") + " " + (d.notes || "");
+      return name + " " + (d.type || "") + " CR " + (d.cr || "0") + " " + (d.size || "") + " " + (d.alignment || "") + " " + (d.notes || "");
     },
     onAdd: function(name, d){
       openMonsterDetail(name, d);

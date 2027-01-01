@@ -38,6 +38,8 @@
    Tab closes (Escape stops there, so a bottom sheet or dialog around the
    picker stays open); a click outside closes. */
 
+import { searchFor, bestFirst, closestNames } from "../core/search.js";
+
 var customOpen = {};
 export function resetThemedPickers(){ customOpen = {}; }
 
@@ -148,10 +150,8 @@ export function themedPicker(opts){
   function buildList(){
     list.innerHTML = "";
     entries = [];
-    var q = search ? search.value.trim().toLowerCase() : "";
-    groups.forEach(function(g){
-      var items = g.items.filter(function(i){ return !q || i.label.toLowerCase().indexOf(q)!==-1; });
-      if(!items.length) return;
+    var find = searchFor(search ? search.value : "");
+    function addGroup(g){
       if(g.label){
         var head = document.createElement("li");
         head.className = "tp-group";
@@ -159,23 +159,30 @@ export function themedPicker(opts){
         head.textContent = g.label;
         list.appendChild(head);
       }
-      items.forEach(function(i){
+      g.items.forEach(function(i){
         var reason = reasonFor(i.value);
         addEntry({kind:"item", value:i.value, label:i.label + (reason ? " ("+reason+")" : ""), disabled:!!reason,
           selected:!isCustom && i.value===value, extraClass:i.muted ? "tp-muted" : "", detail:detailFor(i.value)});
       });
-    });
+    }
+    var hits = find.empty ? groups.filter(function(g){ return g.items.length; }) : bestFirst(groups, function(i){ return find.rank(i.label); });
+    hits.forEach(addGroup);
     if(opts.homebrew){
       var typed = search ? search.value.trim() : "";
       var exact = typed && all.some(function(i){ return i.label.toLowerCase()===typed.toLowerCase(); });
       if(typed && !exact) addEntry({kind:"use", value:typed, label:"Use “"+typed+"”", extraClass:"tp-homebrew"});
       if(!typed) addEntry({kind:"homebrew", label:"Custom / homebrew…", extraClass:"tp-homebrew", selected:isCustom});
     }
-    if(!entries.length){
-      var empty = document.createElement("li");
-      empty.className = "tp-empty";
-      empty.textContent = "No matches";
-      list.appendChild(empty);
+    if(!hits.length){
+      if(!entries.length){
+        var empty = document.createElement("li");
+        empty.className = "tp-empty";
+        empty.textContent = "No matches";
+        list.appendChild(empty);
+      }
+      // Close to something on the list (after `Use "..."`, so Enter still takes what was typed).
+      var near = closestNames(all.map(function(i){ return i.label; }), search ? search.value : "");
+      if(near.length) addGroup({label: "Did you mean", items: near.map(function(l){ return all.find(function(i){ return i.label===l; }); })});
     }
     var sel = entries.findIndex(function(e){ return e.selected; });
     active = -1;

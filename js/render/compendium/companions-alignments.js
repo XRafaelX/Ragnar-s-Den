@@ -122,7 +122,7 @@ export function companionSection(){
     data[e.key] = e;
   });
   return {
-    key:"companions", label:"Companions", searchPlaceholder:"Search companions…",
+    key:"companions", label:"Companions", noun:"companion", searchPlaceholder:"Search companions…",
     groups:groups, data:data,
     renderSub:function(name, e){ return e.group ? (e.chain ? "Pact of the Chain familiar" : "Find Familiar form") : e.def.source || e.def.subclass; },
     renderRight:function(name, e){ return [e.group ? (e.chain ? "Warlock 3+" : "Spell") : e.def.cls + " " + e.def.level + "+", ""]; },
@@ -140,7 +140,7 @@ export function alignmentSection(){
     data[n] = {text:ALIGNMENT_INFO[n]||"", d:d};
   });
   return {
-    key:"alignments", label:"Alignments", searchPlaceholder:"Search alignments…",
+    key:"alignments", label:"Alignments", noun:"alignment", searchPlaceholder:"Search alignments…",
     groups:groups, data:data,
     renderSub:function(name, x){ return x.text; },
     renderRight:function(name, x){

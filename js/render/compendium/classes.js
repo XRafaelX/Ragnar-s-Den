@@ -134,7 +134,7 @@ export function classSection(){
     groups[g].forEach(function(n){ data[n] = CLASSES_INFO[n] || {}; });
   });
   return {
-    key:"classes", label:"Classes", searchPlaceholder:"Search classes…",
+    key:"classes", label:"Classes", noun:"class", searchPlaceholder:"Search classes…",
     groups:groups, data:data,
     renderSub:function(name, d){ return d.blurb || ""; },
     renderRight:function(name, d){ return ["d"+(HIT_DICE_BY_CLASS[name]||8), d.primaryAbilityLabel ? d.primaryAbilityLabel.split(" (")[0] : (ABILITY_NAME[d.primaryAbility]||"")]; },
@@ -164,7 +164,7 @@ function fillSubclassSection(section){
 var subclassSectionRef = null;
 export function subclassSection(){
   var section = {
-    key:"subclasses", label:"Subclasses", searchPlaceholder:"Search subclasses…",
+    key:"subclasses", label:"Subclasses", noun:"subclass", searchPlaceholder:"Search subclasses…",
     renderSub:function(name, d){ return d.sub.blurb || ""; },
     renderRight:function(name, d){
       var prog = CLASS_PROGRESSION[d.cls] || {};

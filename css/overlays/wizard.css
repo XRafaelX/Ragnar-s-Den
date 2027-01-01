@@ -230,6 +230,7 @@
   color:var(--text-on-parch);padding:7px 10px;font-size:13px;margin-bottom:8px;
 }
 .wiz-spell-search:focus{outline:none;border-color:var(--brass);}
+.wiz-search-field{margin-bottom:8px;}
 /* Still used by the level-up feat list. */
 .wiz-spell-list{max-height:340px;overflow-y:auto;border:1px solid var(--rule);border-radius:6px;}
 .wiz-spell-row{display:flex;align-items:flex-start;gap:10px;border-bottom:1px dashed var(--rule);}

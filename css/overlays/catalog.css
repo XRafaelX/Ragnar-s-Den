@@ -26,6 +26,7 @@
   flex:1;min-width:0;background:var(--field-bg);border:1px solid var(--rule);border-radius:20px;color:var(--text-on-parch);padding:8px 14px;font-size:14px;
 }
 #catalog-search:focus{outline:none;border-color:var(--brass);}
+#catalog-search:not(:placeholder-shown){padding-right:66px;} /* (the × and the number of results) */
 /* The Spellbook's "2014 | 2024" switch, beside the search. */
 .catalog-edition{display:flex;gap:4px;flex:none;}
 #catalog-tabs{
@@ -82,6 +83,9 @@
 @media (hover:hover){ .catalog-row:hover{background:color-mix(in srgb, var(--brass) 8%, transparent);} }
 .catalog-row:active{background:color-mix(in srgb, var(--brass) 12%, transparent);}
 .catalog-row:last-child{border-bottom:none;}
+/* The keyboard is on the row's left part; the whole row shows it. */
+.catalog-row-left:focus{outline:none;}
+.catalog-row:has(> .catalog-row-left:focus-visible){outline:2px solid var(--brass-bright);outline-offset:-2px;border-radius:6px;}
 .catalog-row.added{background:rgba(90,164,105,0.15);}
 /* Already on the character (a spell known, or from a feat): dimmed, with a tag. */
 .catalog-row.is-held .catalog-row-left,.catalog-row.is-held .catalog-row-right{opacity:.55;}
@@ -186,7 +190,7 @@
 #catalog-overlay.custom-mode #catalog-fab{display:none;}
 #catalog-overlay.custom-mode #catalog-custom-view{display:flex;}
 /* A tab that draws its own page (the Tier list): no search, no category pills. */
-#catalog-overlay.body-mode #catalog-search{visibility:hidden;}
+#catalog-overlay.body-mode #catalog-header .search-field{visibility:hidden;}
 #catalog-overlay.body-mode #catalog-pills{display:none;}
 
 @media (max-width:640px){

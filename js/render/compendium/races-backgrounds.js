@@ -65,7 +65,7 @@ function showBackground(name){
 
 export function raceSection(){
   return {
-    key:"races", label:"Races", searchPlaceholder:"Search races…",
+    key:"races", label:"Races", noun:"race", searchPlaceholder:"Search races…",
     groups:RACES, data:RACE_DATA,
     renderSub:function(name, d){ return (d.traits||[]).map(function(t){ return t.name; }).join(", "); },
     // Row: the ability score increase, with speed/darkvision underneath.
@@ -91,7 +91,7 @@ function fillBackgroundSection(section){
 var backgroundSectionRef = null;
 export function backgroundSection(){
   var section = {
-    key:"backgrounds", label:"Backgrounds", searchPlaceholder:"Search backgrounds…",
+    key:"backgrounds", label:"Backgrounds", noun:"background", searchPlaceholder:"Search backgrounds…",
     groups:BACKGROUNDS,
     renderSub:function(name, d){ return d.blurb || BACKGROUND_INFO_FALLBACK; },
     // Row: the fixed skills, with a short note when there's a pick to make.

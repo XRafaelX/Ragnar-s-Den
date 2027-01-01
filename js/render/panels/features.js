@@ -23,6 +23,8 @@ import { openBottomSheet } from "../../ui/bottom-sheet.js";
 import { makeChevronRightSvg } from "../../ui/svg-icons.js";
 import { openStyleChangeSheet } from "./style-change.js";
 import { openFeatSpellChangeSheet } from "./feat-spell-change.js";
+import { searchFor } from "../../core/search.js";
+import { searchBox } from "../../ui/search-box.js";
 
 /* ---- Features & Feats panel ----
    One list for everything the character has: class, subclass, racial and
@@ -34,6 +36,7 @@ import { openFeatSpellChangeSheet } from "./feat-spell-change.js";
    description); a tap opens the full text, with Edit and Remove. */
 var featureCategoryFilter = "all";
 var featureSearchQuery = "";
+var featureFilterFor = null; // the character they were set on: another one starts with everything shown
 
 /* A feature's or feat's full description, in a bottom sheet: its name,
    its source, the whole text, and Edit / Remove where it has them. */
@@ -125,6 +128,7 @@ export function renderFeaturesPanel(c){
    Everything the character can do: a search, filter pills, and a card
    for each feature or feat. */
 function renderFeatureDirectoryCard(c){
+  if(featureFilterFor !== c.id){ featureFilterFor = c.id; featureCategoryFilter = "all"; featureSearchQuery = ""; }
   var allFeatures = getAllCharacterFeatures(c);
   var featDirCard = makeCard("Features & feats (" + allFeatures.length + ")");
 
@@ -155,7 +159,7 @@ function renderFeatureDirectoryCard(c){
     featureSearchQuery = searchInput.value;
     updateFeatureList();
   });
-  searchBar.appendChild(searchInput);
+  searchBar.appendChild(searchBox(searchInput, {label: "Search features and feats"}));
   featDirCard.appendChild(searchBar);
 
   // Filter pills
@@ -191,7 +195,7 @@ function renderFeatureDirectoryCard(c){
 
   function updateFeatureList(){
     featListContainer.innerHTML = "";
-    var q = (featureSearchQuery || "").toLowerCase().trim();
+    var find = searchFor(featureSearchQuery);
     var filtered = allFeatures.filter(function(item){
       // Category filter
       if(featureCategoryFilter !== "all"){
@@ -201,18 +205,12 @@ function renderFeatureDirectoryCard(c){
           return false;
         }
       }
-      // Search filter
-      if(q){
-        var matchName = (item.name || "").toLowerCase().indexOf(q) !== -1;
-        var matchText = (item.text || "").toLowerCase().indexOf(q) !== -1;
-        var matchSource = (item.source || "").toLowerCase().indexOf(q) !== -1;
-        if(!matchName && !matchText && !matchSource) return false;
-      }
-      return true;
+      // The search reads the whole text: these are all the character's own.
+      return find.hasWords([item.name, item.text, item.source].join(" "));
     });
 
     if(filtered.length === 0){
-      featListContainer.appendChild(featureListEmpty(c, q));
+      featListContainer.appendChild(featureListEmpty(c, find.empty ? "" : featureSearchQuery.trim()));
       return;
     }
     filtered.forEach(function(item){ featListContainer.appendChild(featureItemCard(c, item)); });

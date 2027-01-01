@@ -28,6 +28,9 @@ import { damageCharacter, healCharacter } from "./hp-change.js";
 import { sheetTop } from "./paladin.js";
 import { buttonRow, rollBtn, turnBack } from "./druid.js";
 import { unarmedButtons } from "./inventory.js";
+import { searchFor } from "../../core/search.js";
+import { searchMiss } from "../../ui/search-miss.js";
+import { searchBox } from "../../ui/search-box.js";
 
 export function renderWildShapePanel(c){
   var panel = document.createElement("div");
@@ -116,7 +119,7 @@ function renderFormsCard(c){
     g.take.forEach(function(x){ gallery.appendChild(groupBox(c, x, "take")); tiles += x.forms.length; });
   }
   var body = ce("div", "ws-forms-body");
-  if(tiles > SEARCH_OVER) body.appendChild(searchBox(gallery));
+  if(tiles > SEARCH_OVER) body.appendChild(formSearch(gallery));
   body.appendChild(gallery);
   if(inAForm(c)){
     var open = !!changeOpen[c.id];
@@ -205,7 +208,7 @@ function formTile(c, f, kind){
   var t = document.createElement("button");
   t.type = "button";
   t.className = "ws-tile" + (now ? " is-now" : "") + (off ? " is-off" : "");
-  t.dataset.name = f.name.toLowerCase();
+  t.dataset.name = f.name;
   var name = ce("span", "ws-tile-name");
   name.textContent = f.name;
   if(now) name.appendChild(tileTag("Now"));
@@ -225,18 +228,28 @@ function tileTag(text){
 }
 /* Past 12 forms: a search box that hides the others (and empty groups)
    in place. */
-function searchBox(gallery){
+function formSearch(gallery){
   var input = document.createElement("input");
   input.type = "search";
   input.className = "ws-search";
   input.placeholder = "Search forms";
-  input.setAttribute("aria-label", "Search forms");
-  input.addEventListener("input", function(){
-    var q = input.value.trim().toLowerCase();
-    gallery.querySelectorAll(".ws-tile").forEach(function(t){ t.hidden = !!q && t.dataset.name.indexOf(q)===-1; });
+  var miss = null;
+  function narrow(){
+    var find = searchFor(input.value), names = [], any = false;
+    gallery.querySelectorAll(".ws-tile").forEach(function(t){
+      names.push(t.dataset.name);
+      t.hidden = find.rank(t.dataset.name)===-1;
+      if(!t.hidden) any = true;
+    });
     gallery.querySelectorAll(".ws-group").forEach(function(g){ g.hidden = !g.querySelector(".ws-tile:not([hidden])"); });
-  });
-  return input;
+    if(miss) miss.remove();
+    miss = any ? null : searchMiss("No form with that name.", names, input.value, function(name){ input.value = name; narrow(); });
+    if(miss) gallery.appendChild(miss);
+  }
+  input.addEventListener("input", narrow);
+  return searchBox(input, {label: "Search forms", className: "ws-search-field", first: function(){
+    return gallery.querySelector(".ws-tile:not([hidden]), .search-miss-names button");
+  }});
 }
 /* A form's whole stat block in a bottom sheet (its printed numbers, your
    own INT, WIS and CHA), with what can be done: Transform (or change to
@@ -553,7 +566,7 @@ function dragonTile(c, d){
   var t = document.createElement("button");
   t.type = "button";
   t.className = "ws-tile ws-dragon-tile" + (now ? " is-now" : "") + (off ? " is-off" : "");
-  t.dataset.name = d.name.toLowerCase();
+  t.dataset.name = d.name;
   var name = ce("span", "ws-tile-name");
   name.textContent = d.name;
   if(now) name.appendChild(tileTag("Now"));

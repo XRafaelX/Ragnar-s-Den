@@ -6,10 +6,14 @@
    always shows its matches, so a feat looked for is never missing. */
 import { escapeHtml, ce } from "../core/helpers.js";
 import { featDef } from "../core/feat-picks.js";
+import { searchFor } from "../core/search.js";
+import { searchMiss } from "./search-miss.js";
 
 /* Fills `list` (a .wiz-spell-list). opts:
      feats       the feats on offer
-     query       the search text (matched against name and summary)
+     query       the search text: matched against the names, and against
+                 the summaries only when no name fits
+     onQuery(t)  a suggested name was tapped: search for it instead
      selected    the picked feat's name
      reason(f)   why this character can't take it, "" when they can
      onPick(f)   an open feat was tapped
@@ -30,13 +34,25 @@ export function featListLabel(f, rules2024){
 }
 export function fillFeatList(list, opts){
   list.innerHTML = "";
-  var q = (opts.query||"").toLowerCase().trim();
+  var find = searchFor(opts.query), q = !find.empty;
   var rules2024 = !!opts.rules2024;
   var label = function(f){ return featListLabel(f, rules2024); };
   var open = [], older = [], blocked = [];
-  opts.feats.filter(function(f){
-    return !q || f.name.toLowerCase().indexOf(q)!==-1 || label(f).toLowerCase().indexOf(q)!==-1 || (f.summary||"").toLowerCase().indexOf(q)!==-1;
-  }).sort(function(a, b){ return label(a).localeCompare(label(b)); }).forEach(function(f){
+  var rankOf = function(f){ return find.rank([f.name, label(f)]); };
+  var shownFeats = opts.feats.filter(function(f){ return rankOf(f)!==-1; });
+  if(q && !shownFeats.length){
+    shownFeats = opts.feats.filter(function(f){ return find.mentions(f.summary); });
+    var typed = opts.query.trim();
+    var miss = searchMiss(shownFeats.length ? "No feat with that name." : "No feats match “"+typed+"”.", opts.feats.map(label), typed, opts.onQuery);
+    miss.classList.add("wiz-spell-empty");
+    if(shownFeats.length){
+      var also = document.createElement("p");
+      also.textContent = "These mention “"+typed+"”:";
+      miss.appendChild(also);
+    }
+    list.appendChild(miss);
+  }
+  shownFeats.sort(function(a, b){ return rankOf(a) - rankOf(b) || label(a).localeCompare(label(b)); }).forEach(function(f){
     var why = opts.reason(f);
     (why ? blocked : rules2024 && hasNewer(f) ? older : open).push({feat: f, why: why});
   });
@@ -68,7 +84,7 @@ export function fillFeatList(list, opts){
   if(blocked.length){
     // A search shows its greyed matches, and so does a pick that has
     // since become unavailable; then there's nothing to fold.
-    var forced = !!q || blocked.some(function(e){ return e.feat.name===opts.selected; });
+    var forced = q || blocked.some(function(e){ return e.feat.name===opts.selected; });
     var shown = forced || !!opts.open;
     var head = document.createElement(forced ? "div" : "button");
     head.className = "wiz-feat-group";
@@ -85,10 +101,5 @@ export function fillFeatList(list, opts){
     }
     list.appendChild(head);
     if(shown) blocked.forEach(row);
-  }
-  if(!open.length && !older.length && !blocked.length){
-    var none = ce("p","wiz-spell-empty");
-    none.textContent = "No feats match “"+opts.query+"”.";
-    list.appendChild(none);
   }
 }

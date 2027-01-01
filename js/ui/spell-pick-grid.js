@@ -1,6 +1,6 @@
 /* A spell pick list: a counter that turns into a green pill once the
    list is full, a tray of picked spells (one slot per pick, the round ×
-   drops one), search, school and spell-level filters, and a grid of
+   drops one), a search by name, school and spell-level filters, and a grid of
    spell cards to tick. Used by the creation wizard's Cantrips and Spells
    steps and the level-up's New spells step.
 
@@ -24,6 +24,9 @@ import { SPELL_DATA, SPELL_SOURCES, spellLevelLabel } from "../data/spells.js";
 import { escapeHtml, ce } from "../core/helpers.js";
 import { makeCheckSvg, makeXSvg } from "./svg-icons.js";
 import { newerSpellOf } from "../core/spell-edition.js";
+import { searchFor } from "../core/search.js";
+import { searchMiss, tapRow, matchesText } from "./search-miss.js";
+import { searchBox } from "./search-box.js";
 
 /* After a list fills up: the next spell list on the same screen that still
    needs picks slides into view (its numbered step heading for a feat's
@@ -87,8 +90,9 @@ export function spellPickGrid(opts){
   search.type = "search"; search.className = "wiz-spell-search";
   var lowered = title.charAt(0).toLowerCase() + title.slice(1);
   search.placeholder = "Search " + lowered + "…";
-  search.setAttribute("aria-label", "Search " + lowered);
-  bar.appendChild(search);
+  bar.appendChild(searchBox(search, {label: "Search " + lowered, className: "wiz-search-field", first: function(){
+    return wrap.querySelector(".wiz-spell-card:not([hidden]) .wiz-spell-check:not(:disabled), .search-miss-names button");
+  }}));
   wrap.appendChild(bar);
 
   // Filters, only for the schools and levels this list has.
@@ -155,8 +159,7 @@ export function spellPickGrid(opts){
   });
   wrap.appendChild(grid);
 
-  var empty = ce("p","wiz-spell-empty");
-  empty.textContent = "No spells match. Try another search or filter.";
+  var empty = ce("div","wiz-spell-empty");
   wrap.appendChild(empty);
 
   var shownInTray = chosen.slice();
@@ -201,15 +204,31 @@ export function spellPickGrid(opts){
     shownInTray = chosen.slice();
   }
 
+  // The search looks at names only, and the best match comes first.
+  var sorted = false;
   function applyFilter(){
-    var q = search.value.toLowerCase().trim();
-    var shown = 0;
+    var find = searchFor(search.value);
+    var shown = 0, named = 0;
     entries.forEach(function(e){
-      var hay = (e.name + " " + e.d.school + " " + e.d.summary + (e.d.concentration ? " concentration" : "") + (e.d.ritual ? " ritual" : "") + " " + (tags[e.name]||[]).join(" ")).toLowerCase();
-      var ok = (!q || hay.indexOf(q) !== -1) && (!school || e.d.school === school) && (level===-1 || e.d.level===level);
+      e.rank = find.rank(e.name);
+      if(e.rank !== -1) named++;
+      var ok = e.rank !== -1 && (!school || e.d.school === school) && (level===-1 || e.d.level===level);
       e.card.hidden = !ok;
       if(ok) shown++;
     });
+    if(!find.empty || sorted){
+      var order = find.empty ? entries : entries.slice().sort(function(a, b){ return a.rank - b.rank; });
+      order.forEach(function(e){ grid.appendChild(e.card); });
+      sorted = !find.empty;
+    }
+    empty.innerHTML = "";
+    function unfiltered(name){ if(name) search.value = name; school = ""; level = -1; applyFilter(); }
+    if(!shown && named && !find.empty){
+      // The filters hide what was typed: one tap shows it.
+      empty.appendChild(searchMiss("No matches with these filters.", [], ""));
+      empty.firstChild.appendChild(tapRow([{text: "Show " + matchesText(named), onClick: function(){ unfiltered(); }}]));
+    } else if(!shown) empty.appendChild(named ? searchMiss("No spells match. Try another search or filter.", [], "")
+      : searchMiss("No spell with that name in this list.", names, search.value, unfiltered));
     schoolRow.btns.forEach(function(f){
       f.btn.classList.toggle("active", f.value === school);
       f.btn.setAttribute("aria-pressed", f.value === school ? "true" : "false");
@@ -221,7 +240,16 @@ export function spellPickGrid(opts){
     empty.hidden = shown > 0;
   }
 
-  search.addEventListener("input", applyFilter);
+  /* The box stays pinned while the cards scroll under it, so a new search
+     scrolls back up to its first match. */
+  function showFirstMatch(){
+    var hidden = bar.getBoundingClientRect().bottom - grid.getBoundingClientRect().top;
+    if(hidden <= 0) return;
+    var box = wrap.parentElement;
+    while(box && !(box.scrollHeight > box.clientHeight && /auto|scroll/.test(getComputedStyle(box).overflowY))) box = box.parentElement;
+    if(box) box.scrollTop -= hidden;
+  }
+  search.addEventListener("input", function(){ applyFilter(); showFirstMatch(); });
   refresh();
   applyFilter();
   wrap.refresh = refresh;

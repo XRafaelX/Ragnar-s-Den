@@ -667,7 +667,8 @@
 .ws-form-note{margin:-4px 0 12px;font-size:12.5px;line-height:1.45;color:var(--text-on-parch);}
 /* The Forms card's gallery: every form as a small card by challenge
    rating (a 2024 druid's known forms first), a search box past 12. */
-.ws-search{display:block;width:100%;box-sizing:border-box;margin:12px 0 2px;padding:8px 12px;border-radius:8px;border:1px solid var(--rule);
+.ws-search-field{margin:12px 0 2px;}
+.ws-search{display:block;width:100%;box-sizing:border-box;padding:8px 12px;border-radius:8px;border:1px solid var(--rule);
   background:rgba(0,0,0,.18);color:var(--text-on-parch);font:inherit;font-size:13.5px;}
 .ws-search:focus{outline:none;border-color:var(--brass);}
 .ws-gallery{display:flex;flex-direction:column;}

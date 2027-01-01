@@ -67,7 +67,7 @@ function fillFeatSection(section){
 
 export function featSection(){
   var section = {
-    key:"feats", label:"Feats", searchPlaceholder:"Search feats and custom features…",
+    key:"feats", label:"Feats", noun:"feat or feature", searchPlaceholder:"Search feats and custom features…",
     renderSub:function(name, d){ return d.kind==="feat" ? d.entry.summary||"" : d.entry.text||""; },
     renderRight:function(name, d){
       var e = d.entry;

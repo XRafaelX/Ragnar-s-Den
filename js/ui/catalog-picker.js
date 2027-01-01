@@ -5,6 +5,9 @@
    both as switchable sections/tabs). */
 import { makeCheckCheckSvg } from "./svg-icons.js";
 import { themedPicker } from "./themed-picker.js";
+import { searchFor, bestFirst } from "../core/search.js";
+import { searchMiss, tapRow, matchesText } from "./search-miss.js";
+import { searchBox, clearSearch, showCount, hasKeyboard } from "./search-box.js";
 
 var state = null;
 
@@ -18,15 +21,72 @@ function makePill(label, active, onClick){
   return b;
 }
 
-/* A section can supply searchText(name, d) to control what its search box
-   matches against (spells search school/classes/summary, say); the default
-   covers weapon/armor fields. */
-function matchesQuery(section, name, d, q){
-  if(!q) return true;
-  var text = section.searchText
-    ? section.searchText(name, d)
-    : name + " " + (d.properties||"") + " " + (d.damageType||"");
-  return text.toLowerCase().indexOf(q) !== -1;
+/* ---- What the search finds ----
+   Names only, so a search for "fly" isn't every spell that mentions
+   flying. When no name on the page fits, the names it was close to are
+   offered, and a section with searchText(name, d) also lists the entries
+   whose details mention every word ("stealth": the backgrounds that teach
+   it). Spells leave searchText out: they're only ever found by name.
+   A section can add aliases(name, d), other names an entry goes by
+   ("Plate armor"), and noun, for "No spell with that name."
+   Returns the groups to draw (the best match first), and `miss` when no
+   name fits: {elsewhere}, the other categories where one does, as
+   [{label, count}]. */
+function findEntries(section, groups){
+  var find = searchFor(state.query);
+  if(find.empty) return {groups: groups, miss: null};
+  function rankOf(name){
+    return find.rank([name].concat(section.aliases ? section.aliases(name, section.data[name]||{}) : []));
+  }
+  var hits = bestFirst(groups, rankOf);
+  if(hits.length) return {groups: hits, miss: null};
+  var elsewhere = Object.keys(section.groups).map(function(g){
+    return {label: g, count: section.groups[g].filter(function(name){ return rankOf(name)!==-1; }).length};
+  }).filter(function(g){ return g.count; });
+  return {
+    groups: elsewhere.length || !section.searchText ? [] : bestFirst(groups, function(name){
+      return find.mentions(section.searchText(name, section.data[name]||{})) ? 0 : -1;
+    }),
+    miss: {elsewhere: elsewhere}
+  };
+}
+
+/* The lines over the list (or in its place) when no name fits. */
+function missBox(section, found){
+  var typed = state.query.trim();
+  var there = found.miss.elsewhere, box;
+  if(there.length){
+    // The category picked hides them: one tap to where they are, or to
+    // all of them when they're spread over more than three.
+    box = searchMiss("No matches in " + state.activeGroup + ".", [], typed);
+    box.appendChild(tapRow(there.length > 3
+      ? [{text: "Show all " + there.reduce(function(sum, g){ return sum + g.count; }, 0) + " matches", onClick: function(){ pickGroup("all"); }}]
+      : there.map(function(g){ return {text: matchesText(g.count) + " in " + g.label, onClick: function(){ pickGroup(g.label); }}; })));
+    return box;
+  }
+  var all = [];
+  Object.keys(section.groups).forEach(function(g){ all = all.concat(section.groups[g]); });
+  // (The text stays from tab to tab, so say that it's this one's list.)
+  box = searchMiss("No " + (section.noun || "entry") + " with that name" + (state.sections.length > 1 ? " on this tab." : "."), all, typed, function(name){
+    document.getElementById("catalog-search").value = state.query = name;
+    // (It may be in another category than the one picked.)
+    if(state.activeGroup!=="all" && section.groups[state.activeGroup].indexOf(name)===-1) state.activeGroup = "all";
+    renderPills();
+    renderListFromTop();
+  });
+  if(found.groups.length){
+    var also = document.createElement("p");
+    also.textContent = "These mention \u201c" + typed + "\u201d:";
+    box.appendChild(also);
+  }
+  return box;
+}
+
+/* A new search, category or tab starts at the top of its list; without
+   this it opened wherever the last one was scrolled to. */
+function renderListFromTop(){
+  renderList();
+  document.getElementById("catalog-list").scrollTop = 0;
 }
 
 function renderSectionTabs(){
@@ -45,13 +105,12 @@ function renderSectionTabs(){
       if(state.activeSectionIndex===i) return;
       state.activeSectionIndex = i;
       state.activeGroup = "all";
-      state.query = "";
-      document.getElementById("catalog-search").value = "";
+      // (What was typed stays: the next tab is searched for the same thing.)
       document.getElementById("catalog-search").placeholder = section.searchPlaceholder || "Search…";
       renderCustomForm();
       renderSectionTabs();
       renderPills();
-      renderList();
+      renderListFromTop();
     });
     tabsEl.appendChild(b);
   });
@@ -66,7 +125,7 @@ var pillObserver = null;
 function pickGroup(g){
   state.activeGroup = g;
   renderPills();
-  renderList();
+  renderListFromTop();
 }
 
 function updatePillOverflow(){
@@ -133,12 +192,35 @@ function renderPills(){
   }
 }
 
+/* A tap anywhere else closes an open ⋯ row menu. (One listener for the
+   page, while it's open: one per row piled up with every letter typed.) */
+function closeRowMenus(){
+  document.querySelectorAll(".catalog-row-dropdown.open").forEach(function(el){ el.classList.remove("open"); });
+}
+
+/* Enter or Space taps the row; the arrows go from row to row, and up from
+   the first one back to the search. */
+function onRowKey(e){
+  if(e.key==="Enter" || e.key===" "){ e.preventDefault(); e.currentTarget.click(); return; }
+  if(e.key!=="ArrowDown" && e.key!=="ArrowUp") return;
+  e.preventDefault();
+  var rows = Array.prototype.slice.call(document.querySelectorAll("#catalog-list .catalog-row-left"));
+  var to = rows[rows.indexOf(e.currentTarget) + (e.key==="ArrowDown" ? 1 : -1)];
+  if(to) to.focus();
+  else if(e.key==="ArrowUp") document.getElementById("catalog-search").focus();
+}
+
 function renderRow(section, name, d){
   var row = document.createElement("div");
   row.className = "catalog-row";
 
+  // The left part is the row's button for a keyboard (the ⋯ menu is one of
+  // its own); a tap anywhere on the row does the same.
   var left = document.createElement("div");
   left.className = "catalog-row-left";
+  left.setAttribute("role", "button");
+  left.tabIndex = 0;
+  left.addEventListener("keydown", onRowKey);
   var nameEl = document.createElement("div");
   nameEl.className = "catalog-row-name";
   nameEl.textContent = name;
@@ -219,17 +301,9 @@ function renderRow(section, name, d){
     menuBtn.addEventListener("click", function(e){
       e.stopPropagation();
       var isOpen = dropdown.classList.contains("open");
-      // Close any other open dropdowns
-      document.querySelectorAll(".catalog-row-dropdown.open").forEach(function(el){
-        el.classList.remove("open");
-      });
+      closeRowMenus(); // (any other open one)
       if(!isOpen) dropdown.classList.add("open");
     });
-
-    // Close on outside click
-    document.addEventListener("click", function closeMenu(){
-      dropdown.classList.remove("open");
-    }, {once: false, capture: false});
 
     menuWrap.appendChild(menuBtn);
     menuWrap.appendChild(dropdown);
@@ -272,6 +346,7 @@ function renderList(){
   document.getElementById("catalog-overlay").classList.toggle("body-mode", !!section.renderBody);
   listEl.classList.toggle("custom-body", !!section.renderBody);
   if(section.renderBody){
+    showCount(document.getElementById("catalog-search"), null);
     listEl.classList.remove("long-right");
     section.renderBody(listEl);
     return;
@@ -286,26 +361,26 @@ function renderList(){
       return section.renderRight(name, section.data[name]||{}).filter(Boolean).join(" ").length > 28;
     });
   }));
-  var q = (state.query||"").toLowerCase().trim();
-  var groupNames = Object.keys(section.groups).filter(function(g){
+  var found = findEntries(section, Object.keys(section.groups).filter(function(g){
     return state.activeGroup==="all" || state.activeGroup===g;
-  });
+  }).map(function(g){ return {label: g, items: section.groups[g]}; }));
+  if(found.miss) listEl.appendChild(missBox(section, found));
   var any = false;
-  groupNames.forEach(function(g){
-    var names = section.groups[g].filter(function(name){
-      return matchesQuery(section, name, section.data[name]||{}, q);
-    });
-    if(!names.length) return;
+  found.groups.forEach(function(g){
+    if(!g.items.length) return;
     any = true;
     var label = document.createElement("div");
     label.className = "catalog-group-label";
-    label.textContent = g;
+    label.textContent = g.label;
     listEl.appendChild(label);
-    names.forEach(function(name){
+    g.items.forEach(function(name){
       listEl.appendChild(renderRow(section, name, section.data[name]||{}));
     });
   });
-  if(!any){
+  // How many, in the search box, while something is typed.
+  var shown = found.groups.reduce(function(sum, g){ return sum + g.items.length; }, 0);
+  showCount(document.getElementById("catalog-search"), !shown || searchFor(state.query).empty ? null : shown);
+  if(!any && !found.miss){
     var empty = document.createElement("div");
     empty.className = "catalog-empty";
     empty.textContent = "No matches.";
@@ -331,6 +406,7 @@ function renderCustomForm(){
 export function showCatalogCustomView(){
   if(!state) return;
   renderCustomForm();
+  document.getElementById("catalog-search").blur(); // (behind the form)
   document.getElementById("catalog-overlay").classList.add("custom-mode");
 }
 /* Rebuild the list, pills and custom form after the section's data
@@ -354,6 +430,9 @@ export function openCatalogPicker(config){
   overlay.classList.remove("custom-mode");
 
   var searchInput = document.getElementById("catalog-search");
+  // (The input is in index.html: dressed up the first time it's shown.)
+  if(!searchInput.closest(".search-field")) searchBox(searchInput, {label: "Search this list", count: true,
+    first: function(){ return document.querySelector("#catalog-list .catalog-row-left, #catalog-list .search-miss-names button"); }});
   searchInput.value = "";
   searchInput.placeholder = activeSection().searchPlaceholder || "Search…";
 
@@ -373,15 +452,28 @@ export function openCatalogPicker(config){
   renderList();
   overlay.classList.add("open");
 
-  function onSearchInput(){ state.query = searchInput.value; renderList(); }
+  function onSearchInput(){ state.query = searchInput.value; renderListFromTop(); }
   function onFab(){ overlay.classList.add("custom-mode"); }
   // Leaving the custom view resets its form, so an Edit that was opened
   // (pre-filled) doesn't linger for the next "+".
   function onCustomBack(){ renderCustomForm(); }
+  // Escape closes one thing at a time: an entry's details, a row's menu,
+  // then the search, then the page. A form being filled in stays.
+  function onKey(e){
+    if(e.key!=="Escape" || e.defaultPrevented) return;
+    var dialogs = document.querySelectorAll(".rd-backdrop.open");
+    if(dialogs.length===1 && dialogs[0].id==="info-modal") document.getElementById("info-modal-close").click();
+    if(dialogs.length || document.querySelector("#bottom-sheet.open, #tutorial") || overlay.classList.contains("custom-mode")) return;
+    if(document.querySelector(".catalog-row-dropdown.open")) closeRowMenus();
+    else if(searchInput.value && !overlay.classList.contains("body-mode")) clearSearch(searchInput);
+    else onBack();
+  }
   function onBack(){
     overlay.classList.remove("open");
     overlay.classList.remove("custom-mode");
     searchInput.removeEventListener("input", onSearchInput);
+    document.removeEventListener("click", closeRowMenus);
+    document.removeEventListener("keydown", onKey);
     backBtn.removeEventListener("click", onBack);
     fab.removeEventListener("click", onFab);
     customBackBtn.removeEventListener("click", onCustomBack);
@@ -394,7 +486,11 @@ export function openCatalogPicker(config){
   var customBackBtn = document.getElementById("catalog-custom-back");
 
   searchInput.addEventListener("input", onSearchInput);
+  document.addEventListener("click", closeRowMenus);
+  document.addEventListener("keydown", onKey);
   backBtn.addEventListener("click", onBack);
   fab.addEventListener("click", onFab);
   customBackBtn.addEventListener("click", onCustomBack);
+  // Straight to typing with a keyboard; a phone keeps its own down.
+  if(hasKeyboard()) searchInput.focus();
 }

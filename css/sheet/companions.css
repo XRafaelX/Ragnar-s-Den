@@ -24,7 +24,8 @@
 .comp-change-opt[hidden],.comp-change-section[hidden]{display:none;}
 .comp-change-section + .comp-change-section{margin-top:14px;}
 /* A long list's search box stays at the top while the tiles scroll under it. */
-.comp-change-search{position:sticky;top:0;z-index:1;display:block;width:100%;box-sizing:border-box;margin-bottom:12px;
+.comp-change-field{position:sticky;top:0;z-index:1;margin-bottom:12px;}
+.comp-change-search{display:block;width:100%;box-sizing:border-box;
   padding:9px 12px;font:inherit;font-size:13.5px;color:var(--text-on-parch);
   background:var(--parchment-dim);border:1px solid var(--rule);border-radius:8px;
   box-shadow:0 6px 10px -6px var(--parchment-dim);}

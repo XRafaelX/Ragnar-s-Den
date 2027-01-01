@@ -16,6 +16,7 @@
    The list keeps one height in every mode, so nothing moves. */
 import { ce } from "../../core/helpers.js";
 import { openBottomSheet } from "../../ui/bottom-sheet.js";
+import { searchBox } from "../../ui/search-box.js";
 import { makePlusSvg } from "../../ui/svg-icons.js";
 import { ALIGNMENT_NAMES } from "../../data/deities.js";
 import { DEITY_ICONS } from "../../data/deity-icons.js";
@@ -67,9 +68,7 @@ export function openFaithSheet(c, onChange){
     var input = ce("input", "faith-search-input");
     input.type = "search";
     input.placeholder = "Search gods, domains or symbols";
-    input.setAttribute("aria-label", "Search the gods");
-    input.autocomplete = "off";
-    field.appendChild(input);
+    field.appendChild(searchBox(input, {label: "Search the gods", first: function(){ return list.querySelector(".faith-god, .faith-empty button"); }}));
     bar.appendChild(field);
     var add = ce("button", "faith-add");
     add.type = "button";

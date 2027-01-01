@@ -244,12 +244,9 @@ export function spellSection(key, label, groups, data, onAdd, onCustomSaved, lis
     key: key,
     label: label,
     searchPlaceholder: "Search spells…",
+    noun: "spell", // (No searchText: a spell is only found by its name.)
     groups: groups,
     data: data,
-    searchText: function(name, d){
-      return [name, d.school, (d.classes||[]).concat(d.tashaClasses||[]).join(" "), d.summary,
-              d.concentration ? "concentration" : "", d.ritual ? "ritual" : "", SPELL_SOURCES[d.source] || ""].join(" ");
-    },
     renderSub: function(name, d){
       // A spell from a campaign book says which, so a table can skip it.
       return (d.school || "") + " · " + (d.castingTime || "") + " · " + (d.range || "") + (listClass && tashaAddsSpell(d, listClass) ? " · Tasha's optional" : "") +

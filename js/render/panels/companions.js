@@ -11,6 +11,9 @@ import { makeDiceSvg, makeStatArrowSvg, makeChevronRightSvg } from "../../ui/svg
 import { openBottomSheet } from "../../ui/bottom-sheet.js";
 import { cardMenu } from "../../ui/card-menu.js";
 import { openImageCropper } from "../../ui/avatar-crop.js";
+import { searchFor } from "../../core/search.js";
+import { searchMiss } from "../../ui/search-miss.js";
+import { searchBox } from "../../ui/search-box.js";
 
 /* ---- Companion cards (Companions tab) ----
    One stat card per companion (js/data/companions.js): a header with the
@@ -517,23 +520,25 @@ function openChangeDialog(c, comp){
       search = document.createElement("input");
       search.type = "search"; search.className = "comp-change-search";
       search.placeholder = "Search…";
-      search.setAttribute("aria-label", "Search " + ch.label.toLowerCase() + "s");
-      body.appendChild(search);
+      body.appendChild(searchBox(search, {label: "Search " + ch.label.toLowerCase() + "s", className: "comp-change-field", first: function(){
+        // (One match left: Enter picks it, below.)
+        var left = body.querySelectorAll(".comp-change-opt:not([hidden]), .search-miss-names button");
+        return left.length > 1 || (left[0] && !left[0].classList.contains("comp-change-opt")) ? left[0] : null;
+      }}));
     }
     var chain = options.filter(function(o){ return chainOnly.indexOf(o)!==-1; });
     section(chain.length ? ch.label + "s" : "", options.filter(function(o){ return chainOnly.indexOf(o)===-1; }));
     section("Pact of the Chain", chain);
     if(!search) return;
-    none = ce("p", "comp-change-none");
-    none.textContent = "No match.";
+    none = ce("div", "comp-change-none");
     none.hidden = true;
     body.appendChild(none);
-    search.addEventListener("input", function(){
-      var q = search.value.trim().toLowerCase(), any = false;
+    function narrow(){
+      var find = searchFor(search.value), any = false;
       sections.forEach(function(box){
         var shown = 0;
         box.querySelectorAll(".comp-change-opt").forEach(function(b){
-          var hit = !q || b.textContent.toLowerCase().indexOf(q)!==-1;
+          var hit = find.rank(b.textContent)!==-1;
           b.hidden = !hit;
           if(hit) shown++;
         });
@@ -541,7 +546,10 @@ function openChangeDialog(c, comp){
         if(shown) any = true;
       });
       none.hidden = any;
-    });
+      none.innerHTML = "";
+      if(!any) none.appendChild(searchMiss("No match.", options, search.value, function(name){ search.value = name; narrow(); }));
+    }
+    search.addEventListener("input", narrow);
     // Enter picks the only match left.
     search.addEventListener("keydown", function(e){
       if(e.key!=="Enter") return;

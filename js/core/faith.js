@@ -9,6 +9,7 @@
 import { DEITY_GROUPS, ALIGNMENT_NAMES } from "../data/deities.js";
 import { DEITY_ICONS } from "../data/deity-icons.js";
 import { storyShape } from "./background-story.js";
+import { searchFor } from "./search.js";
 
 /* The domains a god of your own can suggest: every cleric domain. */
 export var FAITH_DOMAINS = ["Arcana", "Death", "Forge", "Grave", "Knowledge", "Life", "Light", "Nature",
@@ -135,14 +136,10 @@ export function godsForDomains(domains, c){
    tabs' ("Your gods", "Forgotten Realms", "Exandria: Prime Deities"...),
    empty ones left out. */
 export function searchGods(query, c){
-  var words = String(query || "").toLowerCase().split(/\s+/).filter(Boolean);
-  if(!words.length) return [];
-  // Accents don't count (selune finds Selûne), and Vaatniδ's δ is a d.
-  function plain(t){ return t.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/δ/g, "d"); }
-  function hit(g){
-    var hay = plain([g.name, g.title, g.about, g.alignmentName, g.domains.join(" "), g.symbol].join(" "));
-    return words.every(function(w){ return hay.indexOf(plain(w)) !== -1; });
-  }
+  var find = searchFor(query);
+  if(find.empty) return [];
+  // (Accents don't count: selune finds Selûne.)
+  function hit(g){ return find.hasWords([g.name, g.title, g.about, g.alignmentName, g.domains.join(" "), g.symbol].join(" ")); }
   var out = [{label: "Your gods", gods: customGods(c).filter(hit)}];
   faithTabs().forEach(function(t){
     t.sections.forEach(function(s){ out.push({label: s.label ? t.label + ": " + s.label : t.label, gods: s.gods.filter(hit)}); });

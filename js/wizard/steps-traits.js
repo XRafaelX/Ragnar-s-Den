@@ -6,6 +6,7 @@ import { BACKGROUND_INFO } from "../data/backgrounds.js";
 import { RACE_DATA } from "../data/race-data.js";
 import { mod, fmtMod, escapeHtml, ce } from "../core/helpers.js";
 import { themedPicker } from "../ui/themed-picker.js";
+import { searchBox } from "../ui/search-box.js";
 import { wizardBgScoreRule, wizardRules2024, wizardRace2024 } from "./wizard-core.js";
 import { featOffered } from "../core/feats-2024.js";
 import { currentClassInfo, wizardState, renderWizard, abilityFullName, subclassChoice, subclassesThatGive, raceChoiceDef, raceAbilityAmounts, raceAbilityIncreases, raceAbilityPicksNeeded, featPrereqReason, wizardFeatContext, wizardBackgroundFeat, wizardBackgroundFeatPicks, wizardBackgroundSkills, refreshWizardProgress,
@@ -318,8 +319,7 @@ export function wizardStepFeat(container){
   var search = document.createElement("input");
   search.type = "text"; search.className = "wiz-spell-search";
   search.placeholder = "Search feats…"; search.value = wizardState.featQuery || "";
-  search.setAttribute("aria-label", "Search feats");
-  card.appendChild(search);
+  card.appendChild(searchBox(search, {label: "Search feats", className: "wiz-search-field", first: function(){ return list.querySelector(".wiz-pick-row:not(.disabled), .search-miss-names button"); }}));
   var list = ce("div","wiz-spell-list");
   card.appendChild(list);
   var chosenBox = ce("div");
@@ -349,7 +349,7 @@ export function wizardStepFeat(container){
   function fill(){
     fillFeatList(list, {
       // (The 2024 Origin feats only under the 2024 rules.)
-      feats: FEATS_CATALOG.filter(function(f){ return originOnly ? f.origin : featOffered(f, wizardRules2024()); }), query: wizardState.featQuery, selected: rc.feat, reason: featPrereqReason, rules2024: !!wizardRules2024(),
+      feats: FEATS_CATALOG.filter(function(f){ return originOnly ? f.origin : featOffered(f, wizardRules2024()); }), query: wizardState.featQuery, onQuery: searchFeats, selected: rc.feat, reason: featPrereqReason, rules2024: !!wizardRules2024(),
       open: !!wizardState.featBlockedOpen,
       onToggle: function(){ wizardState.featBlockedOpen = !wizardState.featBlockedOpen; fill(); },
       onPick: function(f){
@@ -360,7 +360,9 @@ export function wizardStepFeat(container){
       }
     });
   }
-  search.addEventListener("input", function(){ wizardState.featQuery = search.value; fill(); });
+  // (Each new search starts at the top of the list.)
+  function searchFeats(text){ search.value = wizardState.featQuery = text; fill(); list.scrollTop = 0; }
+  search.addEventListener("input", function(){ searchFeats(search.value); });
   fill();
   drawChosen();
   container.appendChild(card);
