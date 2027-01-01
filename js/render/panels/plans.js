@@ -160,7 +160,7 @@ function finishMaking(c, k, base){
   logRoll("Replicate Magic Item", "Made " + item.name + "." + (going.length ? " " + going.join(", ") + " vanished." : ""));
   save(); renderAll(); playAdd();
   var d = MAGIC_ITEM_DATA[item.magicItem];
-  showActionToast(item.name + " is in your inventory" + (d && d.attunement ? (item.attuned ? " and attuned." : ", but you're at your attunement limit: end one, then attune to it.") : ".") +
+  showActionToast(item.name + " is in your inventory" + (d && d.attunement ? (item.attuned ? " and attuned." : ", but you're at your attunement limit. End one there first, or attune to this too if your DM allows it.") : ".") +
     (going.length ? " " + going.join(", ") + " vanished." : ""));
 }
 function makeForm(c, k){

@@ -109,7 +109,7 @@ test("attunement: 3 items, 4 to 6 for an artificer, never two copies", () => {
     const fourth = item("Test Ring", false);
     fourth.magicItem = "Test Ring 2"; MAGIC_ITEM_DATA["Test Ring 2"] = MAGIC_ITEM_DATA["Test Ring"];
     c.inventory.push(fourth);
-    assert.match(MI.attuneProblem(c, fourth), /attuned to 3 of 3 items/, "a fourth is over the limit");
+    assert.equal(MI.attuneProblem(c, fourth), "The rules let you attune to 3 magic items at once, and you already have 3.", "a fourth is over the limit");
     assert.equal(MI.attuneProblem(c, cloak), null, "ending an attunement is always allowed");
     c.classes = [{ name: "Artificer", level: 10 }];
     assert.equal(MI.attuneProblem(c, fourth), null, "an artificer 10 can take a fourth");
@@ -288,6 +288,31 @@ test("Duality: the boons on the sheet (AC, attack rolls, next ability check, ext
   assert.equal(MI.chooseBoon(c, coin, "demon_damage", "Necrotic"), true);
   assert.deepEqual(MI.nextAttackDamage(c).map((n) => n.type), ["Necrotic"]);
   assert.deepEqual(MI.activeBoons(c).map((b) => MI.boonLabel(b)), ["resistance to fire", "next attack +2d8 necrotic"]);
+});
+
+test("attunement past the limit: the DM approves once and it's remembered, never a second copy", () => {
+  const names = ["A", "B", "C", "D", "E"].map((x) => "Test Charm " + x);
+  names.forEach((n) => { MAGIC_ITEM_DATA[n] = { kind: "Wondrous item", rarity: "Rare", attunement: true, text: "x" }; });
+  try{
+    const item = (name, attuned) => ({ name, type: "gear", magicItem: name, qty: 1, attuned });
+    const c = { classes: [{ name: "Rogue", level: 10 }], inventory: names.map((n, i) => item(n, i < 3)) };
+    const [a, , , d, e] = c.inventory;
+    assert.equal(MI.attuneNeedsDm(c, a), false, "already attuned");
+    assert.equal(MI.attuneNeedsDm(c, d), true, "a fourth can be approved");
+    const copy = item(names[0], false);
+    c.inventory.push(copy);
+    assert.equal(MI.attuneNeedsDm(c, copy), false, "a second copy can't");
+    assert.match(MI.attuneProblem(c, copy), /two copies/);
+
+    MI.attuneWithDm(c, d);
+    assert.deepEqual([d.attuned, MI.magicItemActive(d), c.dmApproved], [true, true, { attune: true }]);
+    assert.equal(MI.attunementLimit(c), 3, "the rules' limit is the same");
+    const back = JSON.parse(JSON.stringify(c));
+    assert.deepEqual([MI.attuneNeedsDm(back, back.inventory[4]), MI.attuneProblem(back, back.inventory[4])], [false, null], "a fifth isn't asked about, also after a save and a load");
+    e.attuned = true;
+    assert.equal(MI.attunedItems(c).length, 5);
+    assert.match(MI.attuneProblem(c, copy), /two copies/, "a second copy still can't");
+  } finally { names.forEach((n) => { delete MAGIC_ITEM_DATA[n]; }); }
 });
 
 test("Dragon Wing Bow: a rare bow from another book, listed with the SRD's rare items", () => {

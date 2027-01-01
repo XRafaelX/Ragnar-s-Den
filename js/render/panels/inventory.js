@@ -24,13 +24,13 @@ import { gunRoundRow, bulletsmithCard, pressureButton, openEnchantSheet } from "
 import { openBottomSheet } from "../../ui/bottom-sheet.js";
 import { themedPicker } from "../../ui/themed-picker.js";
 import { playAdd, playDelete } from "../../ui/sound.js";
-import { confirmDialog } from "../../ui/confirm-modal.js";
+import { confirmDialog, askDm } from "../../ui/confirm-modal.js";
 import { renderCurrencyCard } from "./coin-purse.js";
 import { renderBackgroundKitCard } from "./background-kit.js";
 import { propulsionGauntlets, infusionWornProblem } from "../../core/infusion-effects.js";
 import { infusionOn, infusionWorks, activeInfusionData, infusionCharges, useInfusionCharge, refuelLevels, refuelSlot, endInfusion, syncInfusions } from "../../core/artificer.js";
 import { itemCharges, spendCharges, potionHealing, drinkPotion, isMagicGear } from "../../core/magic-items.js";
-import { magicItemDef, magicItemActive, ringRefuelLevels, ringRefuel, needsAttunement, holsterKnives, attuneProblem, coinCharges, flipCoin, restoreCoin, boonProblem, chooseBoon, closeEmptyFlip, endBoon, activeBoons, boonLabel, weaponFlames, flamesOn, weaponBlade, bladeOn, bladeProblem, bladeLight, stepBladeLight, bowBreath, breathTypesFor, breathArrowsOn } from "../../core/magic-items.js";
+import { magicItemDef, magicItemActive, ringRefuelLevels, ringRefuel, needsAttunement, holsterKnives, attuneProblem, attuneNeedsDm, attuneWithDm, coinCharges, flipCoin, restoreCoin, boonProblem, chooseBoon, closeEmptyFlip, endBoon, activeBoons, boonLabel, weaponFlames, flamesOn, weaponBlade, bladeOn, bladeProblem, bladeLight, stepBladeLight, bowBreath, breathTypesFor, breathArrowsOn } from "../../core/magic-items.js";
 import { pipChanged, pipsRefilled, flash } from "../../ui/fx.js";
 import { abilityScore } from "../../core/ability-scores.js";
 import { weaponDataOf } from "../../data/weapons.js";
@@ -64,8 +64,9 @@ function cardTop(idx){
 }
 
 /* A magic item's attunement, in its ⋯ menu: "Attune" or "End
-   attunement". At the attunement limit, or for a second copy, the entry
-   is greyed out and a tap says why. Null for an item without it. An
+   attunement". At the attunement limit a tap asks once if the DM approves
+   more. For a second copy the entry is greyed out and a tap says why.
+   Null for an item without it. An
    infused item that needs attunement has it too, and its infusion's
    bonus follows it. */
 /* Dedicated Weapon (Tasha's, monk 2): make this the weapon that counts
@@ -130,13 +131,17 @@ function enchantEntry(c, item, idx){
 }
 function attuneEntry(c, item, idx){
   if(!needsAttunement(c, item)) return null;
-  var problem = attuneProblem(c, item);
+  var ask = attuneNeedsDm(c, item), problem = ask ? "" : attuneProblem(c, item);
   return {
     label: item.attuned ? "End attunement" : "Attune",
     blocked: problem,
-    title: problem || (item.attuned ? "Its magic stops working until you attune again" : "Attune to it (a short rest spent with it) so its magic works"),
+    title: problem || (ask ? "You're at your attunement limit. Going past it needs your DM's approval" : item.attuned ? "Its magic stops working until you attune again" : "Attune to it (a short rest spent with it) so its magic works"),
     onClick: function(){
       if(problem){ showActionToast(problem, true); return; }
+      if(ask){
+        askDm("Attune to more than your limit?", attuneProblem(c, item), function(){ attuneWithDm(c, item); syncInfusions(c); redrawKeeping(idx); });
+        return;
+      }
       item.attuned = !item.attuned;
       syncInfusions(c);
       redrawKeeping(idx);

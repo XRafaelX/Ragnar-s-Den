@@ -403,7 +403,7 @@ function infuseForm(c, known, data, maxActive){
     if(!entry){ showActionToast("That item can't take an infusion.", true); return; }
     infusingId = ""; infuseTarget = ""; infuseChoice = "";
     save(); renderAll(); playAdd();
-    if(entry.attunement && !attunedNow(c, entry)) showActionToast("Infused, but you're at your attunement limit: end one on the Inventory tab, then attune to this.");
+    if(entry.attunement && !attunedNow(c, entry)) showActionToast("Infused, but you're at your attunement limit. On the Inventory tab, end one first or attune to this too if your DM allows it.");
   });
   wrap.appendChild(btn);
 

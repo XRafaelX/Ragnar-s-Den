@@ -8,6 +8,7 @@
    Duality coin keeps its charges and boons on the row (`coin`). */
 import { MAGIC_ITEM_DATA } from "../data/magic-items.js";
 import { classFeatureList } from "./class-features.js";
+import { dmApproved, approveByDm } from "./basics.js";
 
 export function magicItemDef(item){
   return item && item.magicItem ? MAGIC_ITEM_DATA[item.magicItem] || null : null;
@@ -112,14 +113,29 @@ export function attunementLimit(c){
 export function attunedItems(c){
   return (c.inventory||[]).filter(function(i){ return i.attuned && needsAttunement(c, i); });
 }
-/* Why this item can't be attuned to now, or null if it can (or already is). */
+/* Why this item can't be attuned to now, or null if it can (or already
+   is): a second copy, or the limit when the DM hasn't approved more. */
+function copyProblem(c, item){
+  return item.magicItem && attunedItems(c).some(function(i){ return i.magicItem===item.magicItem; })
+    ? "You're already attuned to a " + item.magicItem + ". You can't attune to two copies of the same item." : null;
+}
 export function attuneProblem(c, item){
   if(item.attuned) return null;
-  var attuned = attunedItems(c);
-  if(item.magicItem && attuned.some(function(i){ return i.magicItem===item.magicItem; })) return "You're already attuned to a " + item.magicItem + ". You can't attune to two copies of the same item.";
-  var limit = attunementLimit(c);
-  if(attuned.length >= limit) return "You're attuned to " + limit + " of " + limit + " items, your limit. End the attunement to one of them first.";
-  return null;
+  var copy = copyProblem(c, item);
+  if(copy) return copy;
+  var have = attunedItems(c).length, limit = attunementLimit(c);
+  return have < limit || dmApproved(c, "attune") ? null
+    : "The rules let you attune to " + limit + " magic items at once, and you already have " + have + ".";
+}
+/* Only the limit is in the way, so the DM can approve going past it. */
+export function attuneNeedsDm(c, item){
+  return !!attuneProblem(c, item) && !copyProblem(c, item);
+}
+/* Attune past the limit: the DM approved it, for this item and every one
+   after it, so the character isn't asked again. */
+export function attuneWithDm(c, item){
+  approveByDm(c, "attune");
+  item.attuned = true;
 }
 
 /* ---- Charges (a wand, a staff, a ring) ----

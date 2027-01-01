@@ -305,7 +305,7 @@ test("prepared limit (2024 table): a cleric 1 prepares 4, even with WIS 8; untic
   assert.equal(SK.preparingClassFor(c, c.spells[0]), "", "cantrips need no preparing");
   assert.deepEqual(SK.preparedState(c, "Cleric"), { have: 0, max: 4 });
   [1, 2, 3, 4].forEach((i) => { c.spells[i].prepared = true; });
-  assert.equal(SK.prepareProblem(c, c.spells[5]), "You can prepare 4 cleric spells today. Untick one first.");
+  assert.equal(SK.prepareProblem(c, c.spells[5]), "The rules let you prepare 4 cleric spells a day, and you already have 4.");
   assert.equal(SK.prepareProblem(c, c.spells[1]), null, "unticking a prepared one");
   c.spells[2].prepared = false;
   assert.equal(SK.prepareProblem(c, c.spells[5]), null);
@@ -313,6 +313,36 @@ test("prepared limit (2024 table): a cleric 1 prepares 4, even with WIS 8; untic
   const lock = makeChar([{ name: "Warlock", subclass: "The Fiend", level: 1 }], ["Hex"]);
   assert.equal(SK.prepareProblem(lock, lock.spells[0]), null);
   assert.equal(SK.preparedState(lock, "Warlock"), null);
+});
+
+test("prepared past the limit: the DM approves once and it's remembered, never a spell of too high a level", () => {
+  const c = makeChar([{ name: "Cleric", subclass: "Life Domain", level: 1, edition: "2024" }],
+    ["Bane", "Command", "Guiding Bolt", "Healing Word", "Sanctuary", "Shield of Faith", "Lesser Restoration"]);
+  const [bane, , , , sanctuary, shield, lesser] = c.spells;
+  c.spells.slice(0, 4).forEach((sp) => { sp.prepared = true; });
+  assert.deepEqual([bane, sanctuary, lesser].map((sp) => SK.prepareNeedsDm(c, sp)), [false, true, false], "prepared, over the limit, too high a level");
+  SK.prepareWithDm(c, sanctuary);
+  assert.deepEqual([sanctuary.prepared, c.dmApproved], [true, { prepare: true }]);
+  assert.deepEqual(SK.preparedState(c, "Cleric"), { have: 5, max: 4, approved: true });
+  assert.deepEqual(SK.spellCounts(c)[0].prepared, { have: 5, max: 4, approved: true }, "the Spells tab's count too");
+  // Kept through a save and a load, and not asked again.
+  const back = JSON.parse(JSON.stringify(c));
+  assert.deepEqual([SK.prepareNeedsDm(back, back.spells[5]), SK.prepareProblem(back, back.spells[5])], [false, null], "a sixth isn't asked about");
+  shield.prepared = true;
+  assert.deepEqual(SK.preparedState(c, "Cleric"), { have: 6, max: 4, approved: true });
+  assert.match(SK.prepareProblem(c, lesser), /clerics prepare those from cleric level 3/, "still too high a level");
+  bane.prepared = sanctuary.prepared = shield.prepared = false;
+  assert.deepEqual(SK.preparedState(c, "Cleric"), { have: 3, max: 4 }, "under the limit it's an ordinary count");
+  // Asked once for the character, whichever of its classes it was for.
+  const two = makeChar([{ name: "Cleric", subclass: "", level: 1, edition: "2024" }, { name: "Druid", subclass: "", level: 1, edition: "2024" }], []);
+  ["Entangle", "Goodberry", "Longstrider", "Jump"].forEach((n) => two.spells.push(Object.assign(spellFromCatalog(n, SPELL_DATA[n]), { prepared: true, learnedBy: "Druid" })));
+  const fog = Object.assign(spellFromCatalog("Fog Cloud", SPELL_DATA["Fog Cloud"]), { learnedBy: "Druid" });
+  two.spells.push(fog);
+  assert.equal(SK.prepareNeedsDm(two, fog), true);
+  two.dmApproved = { prepare: true };
+  assert.equal(SK.prepareProblem(two, fog), null);
+  // Attunement is its own question.
+  assert.equal(SK.prepareNeedsDm({ ...two, dmApproved: { attune: true } }, fog), true);
 });
 
 test("prepared limit (2014 rules): ability modifier + level, by the class's edition", () => {

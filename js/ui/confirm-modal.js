@@ -34,3 +34,10 @@ export function confirmDialog(title, body, onConfirm, extra, labels){
   okBtn.addEventListener("click", onOk);
   cancelBtn.addEventListener("click", onCancel);
 }
+
+/* Going past a limit in the rules, which is the DM's call: `why` says
+   what the limit is, and "My DM approves" goes ahead. The caller has the
+   character remember it (approveByDm), so each limit asks one time. */
+export function askDm(title, why, onApproved){
+  confirmDialog(title, why + " Some DMs allow more. Only go over the limit if yours agrees. You'll only be asked once for this character.", onApproved, null, {ok: "My DM approves", safe: true});
+}

@@ -26,6 +26,7 @@ import { spellFromCatalog } from "./spell-edition.js";
 import { CLASS_PROGRESSION } from "../data/progression.js";
 import { originListSpells } from "./spell-grants.js";
 import { abilityScores } from "./ability-scores.js";
+import { dmApproved, approveByDm } from "./basics.js";
 
 /* The casting rules for a class (or its casting subclass, or its edition), or null. */
 export function casterDef(className, subclass, edition){
@@ -489,7 +490,7 @@ export function swapCantripFormula(c, out, inName){
 
 /* The Spells tab's count for each spellcasting class: [{className,
    spells: {have, max}|null, cantrips: {have, max}|null, prepared:
-   {have, max}|null}]. Counts that can't be told apart are left out. */
+   see preparedCount|null}]. Counts that can't be told apart are left out. */
 export function spellCounts(c){
   var out = [];
   (c.classes||[]).forEach(function(cl){
@@ -503,7 +504,7 @@ export function spellCounts(c){
       if(def.spells && def.spells[lv]) row.spells = {have: known.spells.length, max: def.spells[lv]};
     }
     var max = preparedMax(c, cl);
-    if(max && known.certain) row.prepared = {have: known.spells.filter(function(sp){ return sp.prepared; }).length, max: max};
+    if(max && known.certain) row.prepared = preparedCount(c, known, max);
     if(row.spells || row.cantrips || row.prepared) out.push(row);
   });
   return out;
@@ -541,14 +542,21 @@ export function preparingClassFor(c, sp){
   var preparing = (c.classes||[]).filter(function(cl){ return classPrepares(c, cl.name); });
   return preparing.length===1 ? preparing[0].name : "";
 }
-/* {have, max} prepared today for a preparing class, or null. */
+/* {have, max}, with `approved` when it's past the limit and the DM
+   approved that. */
+function preparedCount(c, known, max){
+  var out = {have: known.spells.filter(function(sp){ return sp.prepared; }).length, max: max};
+  if(out.have > max && dmApproved(c, "prepare")) out.approved = true;
+  return out;
+}
+/* The day's prepared spells for a preparing class (preparedCount), or null. */
 export function preparedState(c, className){
   var cl = classEntryOf(c, className);
   var max = cl ? preparedMax(c, cl) : 0;
   if(!max) return null;
   var known = classKnownSpells(c, className);
   if(!known.certain) return null;
-  return {have: known.spells.filter(function(sp){ return sp.prepared; }).length, max: max};
+  return preparedCount(c, known, max);
 }
 /* The feature that keeps a sheet spell always prepared (a domain spell
    also on the spell list), or null. */
@@ -572,13 +580,24 @@ export function prepareLevelProblem(c, sp){
     (from ? " from " + cls.toLowerCase() + " level " + from + "." : " at higher levels.");
 }
 /* Why `sp` can't be prepared now (too high a level, or its class is at
-   its daily limit), or null. Unpreparing is always fine. */
+   its daily limit and the DM hasn't approved more), or null.
+   Unpreparing is always fine. */
 export function prepareProblem(c, sp){
   if(sp.prepared) return null;
   var tooHigh = prepareLevelProblem(c, sp);
   if(tooHigh) return tooHigh;
   var cls = preparingClassFor(c, sp);
   var st = cls && preparedState(c, cls);
-  if(!st || st.have < st.max) return null;
-  return "You can prepare " + st.max + " " + cls.toLowerCase() + " spell" + (st.max===1 ? "" : "s") + " today. Untick one first.";
+  if(!st || st.have < st.max || dmApproved(c, "prepare")) return null;
+  return "The rules let you prepare " + st.max + " " + cls.toLowerCase() + " spell" + (st.max===1 ? "" : "s") + " a day, and you already have " + st.have + ".";
+}
+/* Only the daily limit is in the way, so the DM can approve going past it. */
+export function prepareNeedsDm(c, sp){
+  return !!prepareProblem(c, sp) && !prepareLevelProblem(c, sp);
+}
+/* Prepare past the limit: the DM approved it, for this spell and every
+   one after it, so the character isn't asked again. */
+export function prepareWithDm(c, sp){
+  approveByDm(c, "prepare");
+  sp.prepared = true;
 }

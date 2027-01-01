@@ -56,6 +56,16 @@ export function escapeHtml(s){
     return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c];
   });
 }
+/* Past a rule's limit, with the DM's approval: some DMs let a character
+   attune to more magic items or prepare more spells than the rules do.
+   The sheet asks one time for each ("My DM approves", askDm in
+   js/ui/confirm-modal.js), and the character remembers it in
+   c.dmApproved: {attune: true, prepare: true}. */
+export function dmApproved(c, what){ return !!(c.dmApproved && c.dmApproved[what]); }
+export function approveByDm(c, what){
+  if(!c.dmApproved) c.dmApproved = {};
+  c.dmApproved[what] = true;
+}
 export function ordinal(n){ var s=n%100; var t=s>=11&&s<=13?"th":[,"st","nd","rd"][n%10]||"th"; return n+t; }
 export function nowStamp(){
   var d = new Date();

@@ -7,6 +7,8 @@
   padding:env(safe-area-inset-top, 0px) env(safe-area-inset-right, 0px) env(safe-area-inset-bottom, 0px) env(safe-area-inset-left, 0px);
 }
 .rd-backdrop.open{display:flex;}
+/* A question asked from a bottom sheet (1150) shows over it. */
+#confirm-modal{z-index:1160;}
 .rd-modal{
   position:relative;
   background:var(--parchment-dim);color:var(--text-on-parch);

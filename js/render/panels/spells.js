@@ -4,7 +4,7 @@ import { logRoll } from "../../dice/dice.js";
 import { makeCard, renderAll } from "../sheet.js";
 import { rollAttack } from "./sheet-rolls.js";
 import { playDelete } from "../../ui/sound.js";
-import { confirmDialog } from "../../ui/confirm-modal.js";
+import { confirmDialog, askDm } from "../../ui/confirm-modal.js";
 import { openBottomSheet } from "../../ui/bottom-sheet.js";
 import { SPELL_LEVEL_LABELS, spellLevelLabel, SPELL_DATA, catalogSpellName } from "../../data/spells.js";
 import { openSpellPicker, addCatalogSpell } from "./spell-picker.js";
@@ -14,7 +14,7 @@ import { makeStatArrowSvg, STAR_SVG } from "../../ui/svg-icons.js";
 import { showActionToast } from "../../ui/toast.js";
 import { pipChanged, pipsRefilled } from "../../ui/fx.js";
 import { themedPicker } from "../../ui/themed-picker.js";
-import { spellCounts, spellNeedsPreparing, classKnownSpells, casterDef, preparingClassFor, preparedState, prepareProblem, prepareLevelProblem, spellOwner, cantripFormulas, swapCantripFormula } from "../../core/spells-known.js";
+import { spellCounts, spellNeedsPreparing, classKnownSpells, casterDef, preparingClassFor, preparedState, prepareProblem, prepareNeedsDm, prepareWithDm, prepareLevelProblem, spellOwner, cantripFormulas, swapCantripFormula } from "../../core/spells-known.js";
 import { classPrepares } from "../../core/spells-known.js";
 import { spellScalingLine, spellRangeText, healingNote, circleSpellNote } from "../../core/spell-scaling.js";
 import { spellcastingStats } from "../../core/sheet-numbers.js";
@@ -98,7 +98,12 @@ function preparedSwitch(c, sp){
   prepCb.checked = !!sp.prepared;
   prepCb.addEventListener("click", function(e){ e.stopPropagation(); });
   prepCb.addEventListener("change", function(){
-    // A preparing class can't go over its daily limit.
+    // Over the class's daily limit only with the DM's approval.
+    if(prepCb.checked && prepareNeedsDm(c, sp)){
+      prepCb.checked = false;
+      askToPrepare(c, sp, function(){ save(); renderAll(); });
+      return;
+    }
     var why = prepCb.checked && prepareProblem(c, sp);
     if(why){ prepCb.checked = false; showActionToast(why, true); return; }
     sp.prepared = prepCb.checked; save(); renderAll();
@@ -106,6 +111,12 @@ function preparedSwitch(c, sp){
   prepLbl.appendChild(prepCb);
   prepLbl.appendChild(document.createTextNode("Prepared"));
   return prepLbl;
+}
+
+/* A spell past the daily limit: prepared once the DM approves. Asked one
+   time for the character, and remembered. */
+function askToPrepare(c, sp, done){
+  askDm("Prepare more than your limit?", prepareProblem(c, sp), function(){ prepareWithDm(c, sp); done(); });
 }
 
 /* One quiet line saying where a spell comes from ("Oath of Vengeance ·
@@ -869,9 +880,9 @@ function renderSpellCounts(c, which){
     row.appendChild(name);
     (which==="cantrips" ? [["Cantrips", r.cantrips]] : [["Spells known", r.spells], ["Prepared today", r.prepared]]).forEach(function(x){
       if(!x[1]) return;
-      var pill = ce("span", "spell-count" + (x[1].have > x[1].max ? " over" : x[1].have < x[1].max ? " under" : " full"));
+      var pill = ce("span", "spell-count " + countState(x[1]));
       pill.textContent = x[0] + " " + x[1].have + " of " + x[1].max;
-      pill.title = x[1].have > x[1].max ? (x[1].have - x[1].max) + " more than your level allows"
+      pill.title = x[1].have > x[1].max ? (x[1].have - x[1].max) + " more than " + (x[1].approved ? "the rules allow, approved by your DM" : "your level allows")
         : x[1].have < x[1].max ? (x[1].max - x[1].have) + " left" : "All set";
       row.appendChild(pill);
     });
@@ -880,10 +891,13 @@ function renderSpellCounts(c, which){
   return wrap;
 }
 
+/* A count's colour: red when over, unless the DM approved it. */
+function countState(n){ return n.have > n.max ? (n.approved ? "full" : "over") : n.have < n.max ? "under" : "full"; }
+
 /* ---- Prepare today ----
    A sheet listing each preparing class's spells with a switch each and
-   the daily limit (ticking past it, or a spell too high a level, is
-   blocked). Opened from the Known / prepared card and after a long rest
+   the daily limit (ticking past it asks once if the DM approves, and a
+   spell too high a level is blocked). Opened from the Known / prepared card and after a long rest
    on the Vitals tab (only when there's a spell to choose). */
 function preparingClasses(c){
   return (c.classes||[]).filter(function(cl){ return preparedState(c, cl.name); }).map(function(cl){ return cl.name; });
@@ -916,7 +930,7 @@ export function openPrepareSheet(c, onlyWithChoices){
       var st = preparedState(c, cls);
       var head = ce("div", "prep-head");
       var name = ce("b"); name.textContent = cls;
-      var count = ce("span", "spell-count " + (st.have > st.max ? "over" : st.have < st.max ? "under" : "full"));
+      var count = ce("span", "spell-count " + countState(st));
       count.textContent = st.have + " of " + st.max + " prepared";
       head.appendChild(name); head.appendChild(count);
       body.appendChild(head);
@@ -943,12 +957,14 @@ export function openPrepareSheet(c, onlyWithChoices){
         var row = ce("label", "prep-row" + (sp.prepared ? " on" : ""));
         var cb = document.createElement("input"); cb.type = "checkbox"; cb.className = "chk";
         cb.checked = !!sp.prepared;
-        // Too high a level for the class yet, or today's limit reached.
-        var why = prepareProblem(c, sp);
+        // Too high a level for the class yet. At today's limit a tick asks.
+        var ask = prepareNeedsDm(c, sp), why = ask ? "" : prepareProblem(c, sp);
         cb.disabled = !!why;
         if(why){ row.classList.add("disabled"); row.title = why; }
         cb.addEventListener("change", function(){
-          sp.prepared = cb.checked; save(); renderAll(); refresh();
+          var done = function(){ save(); renderAll(); refresh(); };
+          if(ask){ cb.checked = false; askToPrepare(c, sp, done); return; }
+          sp.prepared = cb.checked; done();
         });
         var text = ce("span", "prep-name"); text.textContent = sp.name || "Unnamed spell";
         var lvl = ce("span", "prep-level"); lvl.textContent = spellLevelLabel(sp.level||0);
