@@ -183,7 +183,7 @@ test("Duality: 2 charges, a flip spends one, then one boon from that side", () =
   assert.deepEqual([coin.coin.flip, MI.coinCharges(coin)], ["", 2], "a flip still waiting for its choice is dropped too");
 
   // A side whose boons are all in play has nothing to choose: the flip ends
-  // (only from an older save now, but the coin must never get stuck).
+  // (charges restored by hand, or an older save: the coin must never get stuck).
   coin.coin = { used: 0, flip: "", boons: [{ id: "angel_radiant", type: "Radiant" }] };
   assert.equal(MI.flipCoin(coin, () => 0.1), "angel");
   assert.equal(MI.closeEmptyFlip(c, coin), false, "two of the angel boons are still open");
@@ -192,6 +192,24 @@ test("Duality: 2 charges, a flip spends one, then one boon from that side", () =
   assert.equal(MI.flipCoin(coin, () => 0.1), "angel");
   assert.equal(MI.closeEmptyFlip(c, coin), true, "all three in play");
   assert.deepEqual([coin.coin.flip, MI.coinCharges(coin)], ["", 0], "the flip is over, its charge spent");
+});
+
+test("Duality: Restore brings the spent charges back and leaves the boons in play", () => {
+  const coin = { name: "Duality", type: "gear", magicItem: "Duality", qty: 1 };
+  const c = { classes: [{ name: "Fighter", level: 1 }], inventory: [coin] };
+  assert.equal(MI.restoreCoin(coin), 0, "nothing spent");
+  assert.equal(coin.coin, undefined, "and nothing written on the row");
+  MI.flipCoin(coin, () => 0.1);
+  MI.chooseBoon(c, coin, "angel_ac");
+  assert.equal(MI.restoreCoin(coin), 1);
+  assert.equal(MI.coinCharges(coin), 2);
+  assert.deepEqual(MI.activeBoons(c).map((b) => b.def.id), ["angel_ac"], "the boon stays");
+  MI.flipCoin(coin, () => 0.1);
+  MI.chooseBoon(c, coin, "angel_check");
+  MI.flipCoin(coin, () => 0.9);
+  assert.equal(MI.restoreCoin(coin), 2, "both spent, both back");
+  assert.equal(coin.coin.flip, "demon", "a flip still to be chosen stays");
+  assert.equal(MI.restoreCoin({ name: "Rope", type: "gear" }), 0, "only the coin has it");
 });
 
 test("Duality: the boons on the sheet (AC, attack rolls, next ability check, extra damage, resistance)", () => {

@@ -30,7 +30,7 @@ import { renderBackgroundKitCard } from "./background-kit.js";
 import { propulsionGauntlets, infusionWornProblem } from "../../core/infusion-effects.js";
 import { infusionOn, infusionWorks, activeInfusionData, infusionCharges, useInfusionCharge, refuelLevels, refuelSlot, endInfusion, syncInfusions } from "../../core/artificer.js";
 import { itemCharges, spendCharges, potionHealing, drinkPotion } from "../../core/magic-items.js";
-import { magicItemDef, magicItemActive, ringRefuelLevels, ringRefuel, needsAttunement, holsterKnives, attuneProblem, coinCharges, flipCoin, boonProblem, chooseBoon, closeEmptyFlip, endBoon, activeBoons, boonLabel, weaponFlames, flamesOn, weaponBlade, bladeOn, bladeProblem, bladeLight, stepBladeLight, bowBreath, breathTypesFor, breathArrowsOn } from "../../core/magic-items.js";
+import { magicItemDef, magicItemActive, ringRefuelLevels, ringRefuel, needsAttunement, holsterKnives, attuneProblem, coinCharges, flipCoin, restoreCoin, boonProblem, chooseBoon, closeEmptyFlip, endBoon, activeBoons, boonLabel, weaponFlames, flamesOn, weaponBlade, bladeOn, bladeProblem, bladeLight, stepBladeLight, bowBreath, breathTypesFor, breathArrowsOn } from "../../core/magic-items.js";
 import { pipChanged, pipsRefilled, flash } from "../../ui/fx.js";
 import { abilityScore } from "../../core/ability-scores.js";
 import { weaponDataOf } from "../../data/weapons.js";
@@ -2196,9 +2196,10 @@ function renderMagicItemCard(c, item, idx, def){
    and Throw / Summon buttons. Summoning is the holster's magic, so it
    needs attunement; taking a knife out doesn't. */
 /* The Duality coin: its charges, Flip the coin (spends one; the coin
-   spins and lands angel or demon side up), that side's three boons to
-   choose from, and the boons in play with End (and a roll for extra
-   damage, which uses it up). */
+   spins and lands angel or demon side up), Restore (the spent charges
+   back without a long rest), the landed side's three boons to choose
+   from, and the boons in play with End (and a roll for extra damage,
+   which uses it up). */
 function coinBlock(c, item, idx, coin){
   var box = document.createElement("div");
   box.className = "inv-coin";
@@ -2287,6 +2288,15 @@ function coinBlock(c, item, idx, coin){
     });
     flipBtn.disabled = !charges;
     actions.appendChild(flipBtn);
+    var restoreBtn = smallButton("Restore", charges < coin.charges ? "Get its spent charges back without a long rest" : "It has all its charges", function(){
+      var back = restoreCoin(item);
+      if(!back) return;
+      logRoll(item.name || "Duality", "Restored " + back + " charge" + (back===1 ? "" : "s") + ".");
+      redrawKeeping(idx);
+      pipsRefilled(document.querySelector('.inv-coin[data-idx="' + idx + '"] .inv-coin-pips'), charges, coin.charges);
+    });
+    restoreBtn.disabled = charges >= coin.charges;
+    actions.appendChild(restoreBtn);
     box.appendChild(actions);
   }
 

@@ -263,6 +263,15 @@ export function flipCoin(item, rand){
   st.flip = (rand || Math.random)() < 0.5 ? "angel" : "demon";
   return st.flip;
 }
+/* Every spent charge comes back (a long rest, or Restore on its card).
+   The boons in play and a flip still to be chosen stay. How many came back. */
+export function restoreCoin(item){
+  var d = magicItemDef(item);
+  if(!d || !d.coin) return 0;
+  var back = d.coin.charges - coinCharges(item);
+  if(back) coinState(item).used = 0;
+  return back;
+}
 /* Why this boon can't be chosen from the coin's last flip now, or "". */
 export function boonProblem(c, item, id){
   var d = magicItemDef(item);
@@ -285,8 +294,8 @@ export function chooseBoon(c, item, id, type){
 }
 /* After a flip: when every boon on that side is already in play,
    there's nothing to choose, so the flip ends there. True if it did.
-   (With every boon ending at a long rest and two charges a day, it can
-   only come from an older save; kept so the coin can never get stuck.) */
+   (Two charges can't do it, but charges restored by hand or an older
+   save can, and the coin must never get stuck.) */
 export function closeEmptyFlip(c, item){
   var d = magicItemDef(item);
   var st = coinOf(item);
@@ -340,9 +349,7 @@ export function magicItemsOnLongRest(c, roll){
     var d = magicItemDef(i);
     if(!d || !d.coin || !i.coin) return;
     i.coin.flip = "";
-    if(!(Number(i.coin.used)||0)) return;
-    i.coin.used = 0;
-    recharged.push(i.name || i.magicItem);
+    if(restoreCoin(i)) recharged.push(i.name || i.magicItem);
   });
   return {recharged: recharged, ended: ended};
 }
