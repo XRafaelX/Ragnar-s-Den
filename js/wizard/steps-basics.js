@@ -15,7 +15,7 @@ import { getDieSvg } from "../dice/dice.js";
 import { playDiceRattle, playDiceLand, playAdd } from "../ui/sound.js";
 import { themedPicker } from "../ui/themed-picker.js";
 import { openCompendium } from "../render/compendium.js";
-import { currentClassInfo, wizardState, setWizardSupplies, wizardEdition, renderWizard, abilityFullName, raceChoiceDef, raceAbilityIncreases, refreshWizardProgress, wizardBgScoreRule, backgroundAbilityIncreases, backgroundIncreaseTotal, nextBgIncrease, tapBgIncrease, BG_INCREASE_POINTS, wizardRules2024 } from "./wizard-core.js";
+import { currentClassInfo, wizardState, setWizardSupplies, giveBackFeatTools, wizardEdition, renderWizard, abilityFullName, raceChoiceDef, raceAbilityIncreases, refreshWizardProgress, wizardBgScoreRule, backgroundAbilityIncreases, backgroundIncreaseTotal, nextBgIncrease, tapBgIncrease, BG_INCREASE_POINTS, wizardRules2024 } from "./wizard-core.js";
 import { backgroundFeatGrant, backgroundFeatLabel, campaignLevel1Feats } from "../core/feat-picks.js";
 import { CAMPAIGN_FEATS } from "../data/feats.js";
 import { FIGHTING_STYLES } from "../data/classes.js";
@@ -445,6 +445,7 @@ export function wizardStepRace(container){
     explain.innerHTML = raceExplainHtml(wizardState.race);
     if(wizardState.race!==shownRace){
       var rc = wizardState.raceChoices;
+      giveBackFeatTools(); // (its feat goes too)
       rc.abilities = []; rc.alt = false; rc.preset = ""; rc.profPicks = {}; rc.feat = ""; rc.featPicks = null;
       shownRace = wizardState.race;
     }

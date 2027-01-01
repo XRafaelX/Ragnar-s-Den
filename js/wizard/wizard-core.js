@@ -322,6 +322,61 @@ export function wizardOverlapProblem(){
   return "";
 }
 
+/* ---- A feat that gives a tool picked already ----
+   Chef gives cook's utensils outright, and the Skills step may have
+   picked them for the background (a Folk Hero) or in place of a tool
+   given twice. That pick is taken out once the feat is chosen, the Feat
+   step asks for another in its place, and changing the feat gives it
+   back. Kept in wizardState.featTook: [{from, key, slot, tool}], `from`
+   being one of these. */
+var SKILLS_STEP_PICKS = [
+  {grants: wizardBackgroundPickGrants, slotsOf: wizardBgSlots, ctxOf: wizardBgPickContext},
+  {grants: wizardOverlapGrants, slotsOf: wizardOverlapSlots, ctxOf: wizardOverlapContext}
+];
+/* A pick the wizard fills in itself while supplies aren't tracked. */
+function isHiddenSlot(grant, i){ return wizardHiddenPickKinds().indexOf(((grant.def.pick||[])[i] || {}).kind)!==-1; }
+function takeFeatTools(){
+  var feat = isStepApplicable("feat") && wizardFeat(), tools = (feat && feat.tools) || [];
+  var took = wizardState.featTook = wizardState.featTook || [];
+  if(tools.length) SKILLS_STEP_PICKS.forEach(function(from){
+    from.grants().forEach(function(g){
+      var slots = from.slotsOf(g.key);
+      slots.forEach(function(s, i){
+        var same = (s||[]).filter(function(v){ return tools.indexOf(v)!==-1; });
+        if(!same.length) return;
+        slots[i] = s.filter(function(v){ return same.indexOf(v)===-1; });
+        // (A tool the player never saw picked is just filled in again.)
+        if(!isHiddenSlot(g, i)) same.forEach(function(v){ took.push({from: from, key: g.key, slot: i, tool: v}); });
+      });
+    });
+  });
+  return took;
+}
+/* The Skills step's choices to make again because of the feat:
+   [{grant, slots, ctx, tool}], `tool` the one the feat gives. */
+export function wizardFeatRedo(){
+  var seen = {}, out = [];
+  takeFeatTools().forEach(function(t){
+    var g = t.from.grants().find(function(x){ return x.key===t.key; });
+    if(!g || seen[t.key] || isHiddenSlot(g, t.slot)) return;
+    seen[t.key] = true;
+    var ctx = t.from.ctxOf(g);
+    out.push({grant: g, slots: fillSlots(g.def, t.from.slotsOf(t.key), ctx), ctx: ctx, tool: t.tool});
+  });
+  return out;
+}
+/* The feat is being changed: what it took goes back where nothing was
+   picked in its place. */
+export function giveBackFeatTools(){
+  (wizardState.featTook || []).forEach(function(t){
+    var g = t.from.grants().find(function(x){ return x.key===t.key; });
+    if(!g) return;
+    var slots = t.from.slotsOf(t.key), have = (slots[t.slot] || []).filter(Boolean);
+    if(have.length < (g.def.pick[t.slot].count || 1) && have.indexOf(t.tool)===-1) slots[t.slot] = have.concat(t.tool);
+  });
+  wizardState.featTook = [];
+}
+
 /* Languages picked for the background in place of a tool (a Guild
    Merchant's extra language). */
 function wizardBackgroundLanguages(){
@@ -916,7 +971,8 @@ export function validateStep(id){
     var feat = wizardFeat();
     if(!feat) return "Pick a feat.";
     var why = featPrereqReason(feat);
-    return why ? feat.name+" "+why+". Pick another feat or change your scores." : null;
+    if(why) return feat.name+" "+why+". Pick another feat or change your scores.";
+    return wizardFeatRedo().map(function(r){ return classPicksProblem(r.grant, r.slots, r.ctx); }).find(Boolean) || null;
   }
   if(id==="bgFeat"){
     var bgf = wizardBackgroundFeat();

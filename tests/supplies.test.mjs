@@ -204,6 +204,63 @@ test("a tool Skilled picks: not one the background gives, and a hidden one makes
   assert.deepEqual(CP.backgroundProficiencies(create(t, skilled(hidden))).tools, ["Thieves' tools", TOOL_GROUPS["Gaming sets"][1]]);
 });
 
+/* ---- A feat that gives a tool picked on the Skills step ---- */
+const folkHero = (tool, feat) => ({ race: "Variant Human", background: "Folk Hero", trackSupplies: true, bgPicks: { "bg:Folk Hero:pick": [[tool]] },
+  raceChoices: { abilities: ["con", "wis"], feat, featPicks: { ability: "con", skills: [] } } });
+const COOK = "Cook's utensils";
+
+test("Chef after picking cook's utensils: the Feat step asks for another tool, and the sheet has nothing left to ask", (t) => {
+  inWizard(t, folkHero(COOK, "Chef"), () => {
+    const pick = () => W.wizardState.bgPicks["bg:Folk Hero:pick"][0];
+    assert.equal(W.validateStep("feat"), "Choose a tool for Folk Hero.");
+    const [redo] = W.wizardFeatRedo();
+    assert.equal(redo.tool, COOK);
+    assert.equal(CP.slotOptions(redo.grant.def, redo.slots, 0, redo.ctx).find((o) => o.value === COOK).reason, "known", "not the same one again");
+    redo.slots[0] = ["Smith's tools"];
+    assert.equal(W.validateStep("feat"), null);
+    assert.equal(W.wizardFeatRedo().length, 1, "the picker stays, to change it");
+    W.finishWizard();
+    const c = state.characters[state.characters.length - 1];
+    assert.ok(CP.backgroundProficiencies(c).tools.includes("Smith's tools"));
+    assert.deepEqual(featProficiencies(c).tools.map((x) => x.name), [COOK]);
+    assert.ok(!CP.pendingClassPicks(c).some((g) => /Background/.test(g.source)));
+    assert.deepEqual(pick(), ["Smith's tools"]);
+  });
+});
+
+test("changing the feat gives the tool back, unless another was picked in its place", (t) => {
+  const back = (replace) => inWizard(t, folkHero(COOK, "Chef"), () => {
+    const [redo] = W.wizardFeatRedo();
+    if(replace) redo.slots[0] = [replace];
+    W.giveBackFeatTools();
+    W.wizardState.raceChoices.feat = "Alert";
+    assert.equal(W.validateStep("feat"), null);
+    assert.deepEqual(W.wizardFeatRedo(), []);
+    return W.wizardState.bgPicks["bg:Folk Hero:pick"][0];
+  });
+  assert.deepEqual(back(""), [COOK]);
+  assert.deepEqual(back("Smith's tools"), ["Smith's tools"]);
+});
+
+test("a tool picked in place of one given twice gives way to Poisoner too", (t) => {
+  const choices = { race: "Variant Human", classId: "Rogue", classChoices: {}, background: "Urchin", trackSupplies: true,
+    overlapPicks: { "overlap:tools": [["Poisoner's kit"]] }, raceChoices: { abilities: ["dex", "con"], feat: "Poisoner", featPicks: { skills: [] } } };
+  inWizard(t, choices, () => {
+    assert.match(W.validateStep("feat"), /^Choose /);
+    assert.equal(W.wizardFeatRedo()[0].tool, "Poisoner's kit");
+    W.wizardFeatRedo()[0].slots[0] = ["Herbalism kit"];
+    assert.equal(W.validateStep("feat"), null);
+  });
+});
+
+test("no question when the feat's tool wasn't picked, or while supplies aren't tracked", (t) => {
+  assert.deepEqual(inWizard(t, folkHero("Smith's tools", "Chef"), () => [W.validateStep("feat"), W.wizardFeatRedo().length]), [null, 0]);
+  const off = Object.assign(folkHero(COOK, "Chef"), { trackSupplies: false });
+  assert.deepEqual(inWizard(t, off, () => [W.validateStep("feat"), W.wizardFeatRedo().length]), [null, 0]);
+  const tools = CP.backgroundProficiencies(create(t, off)).tools;
+  assert.ok(tools.length === 2 && !tools.includes(COOK), "another one filled in: " + tools.join(", "));
+});
+
 /* ---- Turning the switch on partway ---- */
 test("turning the switch on takes the automatic tools out again and keeps the player's own", (t) => {
   inWizard(t, { classId: "Bard", classChoices: {}, skillChoices: ["Acrobatics", "Arcana", "History"] }, () => {

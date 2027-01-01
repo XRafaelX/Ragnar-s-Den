@@ -11,7 +11,7 @@ import { featOffered } from "../core/feats-2024.js";
 import { currentClassInfo, wizardState, renderWizard, abilityFullName, subclassChoice, subclassesThatGive, raceChoiceDef, raceAbilityAmounts, raceAbilityIncreases, raceAbilityPicksNeeded, featPrereqReason, wizardFeatContext, wizardBackgroundFeat, wizardBackgroundFeatPicks, wizardBackgroundSkills, refreshWizardProgress,
   wizardRacePickGrants, wizardRaceSlots, wizardRacePickContext, wizardRaceSkills,
   wizardBackgroundGrants, wizardBackgroundPickGrants, wizardBgSlots, wizardBgPickContext,
-  wizardOverlapGrants, wizardOverlapSlots, wizardOverlapContext, wizardTracksSupplies, wizardShowsPicks, wizardHiddenPickKinds } from "./wizard-core.js";
+  wizardOverlapGrants, wizardOverlapSlots, wizardOverlapContext, wizardTracksSupplies, wizardShowsPicks, wizardHiddenPickKinds, wizardFeatRedo, giveBackFeatTools } from "./wizard-core.js";
 import { emptyPicks, featNeedsChoice, featHasPicks, featDef } from "../core/feat-picks.js";
 import { fillSlots, classPicksProblem, grantHasChoices } from "../core/class-picks.js";
 import { renderClassPicks } from "../ui/class-picks.js";
@@ -329,7 +329,21 @@ export function wizardStepFeat(container){
   function drawChosen(){
     chosenBox.innerHTML = "";
     var f = FEATS_CATALOG.find(function(x){ return x.name===rc.feat; });
-    if(f) chosenBox.appendChild(featSummaryBox(f, featPrereqReason(f), featListLabel(f, !!wizardRules2024())));
+    if(!f) return;
+    chosenBox.appendChild(featSummaryBox(f, featPrereqReason(f), featListLabel(f, !!wizardRules2024())));
+    // A tool picked on the Skills step that the feat gives too (a Folk
+    // Hero's cook's utensils, then Chef): another one in its place.
+    wizardFeatRedo().forEach(function(r){
+      var head = pickLabel("");
+      head.style.marginTop = "16px";
+      head.innerHTML = "<b>" + escapeHtml(f.name) + " already gives you " + escapeHtml(r.tool.toLowerCase()) + ".</b> You picked that tool on the Skills step too, so choose another one in its place.";
+      chosenBox.appendChild(head);
+      chosenBox.appendChild(renderClassPicks(r.grant, r.slots, r.ctx, function(meta){
+        if(meta && meta.typing) return;
+        var e = document.getElementById("wizard-error"); if(e) e.classList.remove("show");
+        drawChosen();
+      }, "feat-redo:" + r.grant.key, {hideKinds: wizardHiddenPickKinds()}));
+    });
   }
   function fill(){
     fillFeatList(list, {
@@ -338,7 +352,7 @@ export function wizardStepFeat(container){
       open: !!wizardState.featBlockedOpen,
       onToggle: function(){ wizardState.featBlockedOpen = !wizardState.featBlockedOpen; fill(); },
       onPick: function(f){
-        if(rc.feat!==f.name){ rc.feat = f.name; rc.featPicks = emptyPicks(f); }
+        if(rc.feat!==f.name){ giveBackFeatTools(); rc.feat = f.name; rc.featPicks = emptyPicks(f); }
         var e = document.getElementById("wizard-error"); if(e) e.classList.remove("show");
         fill(); drawChosen();
         refreshWizardProgress(); // a feat with choices adds a step
