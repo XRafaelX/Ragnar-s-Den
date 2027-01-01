@@ -186,7 +186,7 @@ export var CLASS_RESOURCES = {
       hint:function(lv){ return "A short rest gives back up to " + Math.floor(lv / 2) + " sorcery points (the rest does it)."; }},
     {id:"sorcery_points", name:"Sorcery Points", level:2, pool:true,
       max:function(lv){ return lv; }, reset:always("long"),
-      hint:function(lv){ return "Fuel Metamagic, or turn them into spell slots and back as a bonus action." + (lv>=20 ? " Sorcerous Restoration: 4 come back on a short rest." : ""); }}
+      hint:function(lv){ return "Fuel Metamagic, or trade them for spell slots and back." + (lv>=20 ? " Sorcerous Restoration: 4 come back on a short rest." : ""); }}
   ],
   "Rogue": [
     {id:"stroke_of_luck", name:"Stroke of Luck", level:20, max:always(1), reset:always("short"),

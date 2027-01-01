@@ -53,6 +53,33 @@ test("a slot turns into points equal to its level, never past the maximum", () =
   assert.equal(c.spellcasting.slots[2].used, 1);
 });
 
+test("the Trade slots sheet lists only what the sorcerer can make, and what a slot really gives", () => {
+  const makes = (lv) => H.sorceryTrades(sorc("Wild Magic", lv)).make.map((a) => a.short + " " + a.cost);
+  assert.deepEqual(makes(2), ["1st-level slot 2"]);
+  assert.deepEqual(makes(5), ["1st-level slot 2", "2nd-level slot 3", "3rd-level slot 5"]);
+  assert.deepEqual(makes(7).slice(-2), ["4th-level slot 6", "5th-level slot 7"], "the 2014 book sets no sorcerer level");
+  const c = sorc("Wild Magic", 5, { resourcesUsed: { [POINTS]: 1 } });
+  const t = H.sorceryTrades(c);
+  assert.deepEqual([t.left, t.max, t.freeBurn], [4, 5, false]);
+  assert.deepEqual(t.burn.map((a) => a.gets), [1, 1, 1], "only 1 point is missing");
+  assert.equal(t.burn[2].log, "Turned a 3rd-level spell slot into 1 point.");
+  assert.equal(t.burn[2].detail, "Bonus action.");
+  assert.equal(H.sorceryTrades(sorc("Wild Magic", 1)), null, "no points at level 1");
+});
+
+test("the Font of Magic text has the costs the sheet charges", () => {
+  const c = sorc("Wild Magic", 9), text = feature(c, "Font of Magic").text;
+  assert.match(text, /1st \(2 points\), 2nd \(3\), 3rd \(5\), 4th \(6\) or 5th \(7\)/);
+  assert.deepEqual([4, 5].map((l) => act(c, "make" + l).cost), [6, 7]);
+});
+
+test("each Metamagic has a short name, and a choice goes in its own sheet", () => {
+  const list = H.sorceryActions(sorc("Clockwork Soul", 6, {}, meta("Quickened Spell", "Twinned Spell")), POINTS);
+  assert.equal(list.find((a) => a.id === "Quickened Spell").short, "Quickened");
+  assert.deepEqual(list.filter((a) => a.sheet === "twin").map((a) => a.short + " " + a.cost), ["Cantrip 1", "1st level 1", "2nd level 2", "3rd level 3"]);
+  assert.deepEqual(list.filter((a) => a.sheet === "bastion").map((a) => a.short), ["1d8", "2d8", "3d8", "4d8", "5d8"]);
+});
+
 test("too few points stops the spend", () => {
   const c = sorc("Wild Magic", 2);
   assert.equal(H.sorceryProblem(c, act(c, "make2"), POINTS), "Not enough points");

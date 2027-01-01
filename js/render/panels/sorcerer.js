@@ -1,5 +1,5 @@
 import { save } from "../../core/state.js";
-import { surgeCheckNumber, clamp, maxHp, ordinal, sorceryActions, sorceryProblem, payForSorcery, surgeEntry, hasControlledChaos, regainTides, regainLowestSlot, regainAllPoints, unearthlyRecovery, PHASES, LUNAR_SPELLS, lunarFreeUsed, useLunarFree, setLunarPhase, phenomenonSpent, usePhenomenon, sorcererDc, resourceLeft, spendResource, bastionDice, startEffect } from "../../core/helpers.js";
+import { surgeCheckNumber, clamp, maxHp, ordinal, sorceryActions, sorceryProblem, sorceryTrades, payForSorcery, surgeEntry, hasControlledChaos, regainTides, regainLowestSlot, regainAllPoints, unearthlyRecovery, PHASES, LUNAR_SPELLS, lunarFreeUsed, useLunarFree, setLunarPhase, phenomenonSpent, usePhenomenon, sorcererDc, resourceLeft, spendResource, bastionDice, startEffect } from "../../core/helpers.js";
 import { renderAll } from "../sheet.js";
 import { makeDiceSvg, makeDicesSvg } from "../../ui/svg-icons.js";
 import { openBottomSheet } from "../../ui/bottom-sheet.js";
@@ -9,7 +9,7 @@ import { performRoll, logRoll } from "../../dice/dice.js";
 import { sheetTop, lead, sheetButton } from "./paladin.js";
 
 /* ---------------- Sorcerer ----------------
-   The "Spend sorcery points on..." list, the Wild Magic table, Unearthly
+   The sorcery points' buttons and sheets, the Wild Magic table, Unearthly
    Recovery, the Lunar phases and Revelation in Flesh's sheet. */
 function buttonRow(){
   var row = document.createElement("div");
@@ -26,34 +26,91 @@ function rollBtn(icon, text, title, onClick){
   return b;
 }
 export function sorcererResourceRow(c, r){
-  if(r.key==="Sorcerer:sorcery_points" || r.key==="feat:sorcery_points") return pointsPicker(c, r.key);
+  if(r.key==="Sorcerer:sorcery_points" || r.key==="feat:sorcery_points") return pointsRow(c, r.key);
   if(r.key==="Sorcerer:tides_of_chaos") return surgeRow(c);
   if(r.key==="Sorcerer:unearthly_recovery") return recoveryRow(c, r);
   if(r.key==="Sorcerer:lunar_embodiment") return lunarRow(c);
   if(r.key==="Sorcerer:lunar_phenomenon") return phenomenonRow(c);
   return null;
 }
-function pointsPicker(c, key){
-  var actions = sorceryActions(c, key), groups = {};
-  function find(id){ return actions.find(function(a){ return a.id===id; }); }
-  function cost(a){ return a.gain ? "+" + a.gain : a.cost + (a.cost===1 ? " point" : " points"); }
-  actions.forEach(function(a){
-    (groups[a.group] = groups[a.group] || []).push({value: a.id, label: a.discount || a.gain ? a.name : a.name + " · " + cost(a)});
-  });
+/* ---- What sorcery points pay for: a button each, spent with one tap ----
+   A choice inside one (the level of a twinned spell, trading slots) opens a
+   small sheet. The full rules are on the Features tab, and in the tooltips. */
+var SHEETS = {
+  twin: {button: "Twinned", title: "Twinned Spell"},
+  bastion: {button: "Bastion of Law", title: "Bastion of Law"},
+  psionic: {button: "Psionic spells", title: "Psionic Sorcery"},
+  phase: {button: "Change phase · 1", title: "Waxing and Waning"}
+};
+function points(n){ return n + (n===1 ? " point" : " points"); }
+function spendPoints(c, a, key){
+  if(!payForSorcery(c, a, key)) return;
+  var paid = a.cost ? " (" + points(a.cost) + ")" : "";
+  if(a.log) logRoll(a.group==="Metamagic" ? "Metamagic" : a.name, a.log + paid);
+  save(); renderAll();
+  if(a.roll) performRoll(a.roll.die, a.roll.qty, a.roll.bonus, "none", a.roll.label);
+  else showActionToast(a.sheet==="trade" || a.discount || a.phase ? a.log : a.name + ": " + (a.cost ? points(a.cost) + " spent" : "no points needed"));
+}
+function pointsRow(c, key){
+  var actions = sorceryActions(c, key), opened = {};
   if(!actions.length) return null;
-  var wrap = document.createElement("div");
-  wrap.className = "res-pick";
-  wrap.appendChild(themedPicker({key: "sorcery:spend", groups: groups, value: "", placeholder: "Spend sorcery points on...", ariaLabel: "Spend sorcery points on", sheet: true,
-    reasonFor: function(id){ return sorceryProblem(c, find(id), key); },
-    detailFor: function(id){ return find(id).detail; },
-    onPick: function(id){
-      var a = find(id), paid = cost(a);
-      if(!payForSorcery(c, a, key)) return;
-      if(a.log) logRoll(a.group==="Metamagic" ? "Metamagic" : a.name, a.log + " (" + paid + ")");
-      save(); renderAll();
-      if(a.roll) performRoll(a.roll.die, a.roll.qty, a.roll.bonus, "none", a.roll.label);
-    }}));
-  return wrap;
+  var row = buttonRow();
+  function add(icon, text, label, title, off, onClick){
+    var b = rollBtn(icon, text, off || title, onClick);
+    b.setAttribute("aria-label", label);
+    b.disabled = !!off;
+    row.appendChild(b);
+  }
+  actions.forEach(function(a){
+    if(a.sheet==="trade" || opened[a.sheet]) return;
+    if(!a.sheet){
+      // (Lunar Boons costs no points: it makes the next Metamagic cheaper.)
+      add(a.roll ? makeDiceSvg() : "", (a.short || a.name) + (a.discount ? "" : " · " + a.cost), a.name + (a.discount ? "" : " · " + points(a.cost)),
+        a.detail, sorceryProblem(c, a, key), function(){ spendPoints(c, a, key); });
+      return;
+    }
+    opened[a.sheet] = true;
+    var s = SHEETS[a.sheet], all = actions.filter(function(x){ return x.sheet===a.sheet; });
+    var none = all.every(function(x){ return sorceryProblem(c, x, key); });
+    add("", s.button, s.button, a.detail, none ? sorceryProblem(c, a, key) : "", function(){ openChoices(c, s.title, all, key); });
+  });
+  if(actions.some(function(a){ return a.sheet==="trade"; })) add("", "Trade slots", "Trade slots", "Turn points into a spell slot, or a slot into points", "", function(){ openTrades(c, key); });
+  return row;
+}
+/* One button per choice; picking one pays for it and closes the sheet. */
+function choiceList(c, body, actions, key, close, words){
+  var list = document.createElement("div");
+  list.className = "pal-sheet-list";
+  actions.forEach(function(a){
+    var off = sorceryProblem(c, a, key);
+    list.appendChild(sheetButton(words(a), function(){ close(); spendPoints(c, a, key); }, !!off, off));
+  });
+  body.appendChild(list);
+}
+function costWords(a){ return a.short + " · " + points(a.cost); }
+function openChoices(c, title, actions, key){
+  openBottomSheet(function(body, refresh, close){
+    sheetTop(body, title, close);
+    lead(body, actions[0].detail);
+    choiceList(c, body, actions, key, close, costWords);
+  });
+}
+function openTrades(c, key){
+  openBottomSheet(function(body, refresh, close){
+    var t = sorceryTrades(c), full = t.left===t.max;
+    function part(title, text){
+      var h = document.createElement("div"), p = document.createElement("p");
+      h.className = "pal-sheet-head"; h.textContent = title;
+      p.className = "fx-sheet-hint"; p.textContent = text;
+      body.appendChild(h); body.appendChild(p);
+    }
+    sheetTop(body, "Trade slots", close);
+    lead(body, "You have " + t.left + " of " + t.max + " sorcery points.");
+    part("Points into a slot", "Bonus action. The slot is gone after a long rest.");
+    choiceList(c, body, t.make, key, close, costWords);
+    part("A slot into points", full ? "You already have all your points." : !t.burn.length ? "You have no spell slots left." : t.freeBurn ? "No action." : "Bonus action.");
+    if(!full) choiceList(c, body, t.burn, key, close, function(a){ return a.short + " (" + a.burn.left + " left) · +" + points(a.gets); });
+  });
 }
 
 /* ---- Wild Magic ---- */

@@ -3,9 +3,12 @@
    against the Player's Handbook, Xanathar's Guide, Tasha's Cauldron and
    Dragonlance on 5etools' data 2026-10-30).
 
-   A sorcery point action: {id, group, name, cost, detail, log, roll: {die,
-   qty, bonus, label}, make (a slot level), burn (a slot), bastion (dice),
-   phase, discount}, in the shape of a monk's kiActions. */
+   A sorcery point action: {id, group, name, short (its words on a button),
+   sheet (several choices behind one button: "trade", "twin", "bastion",
+   "psionic" or "phase"), cost, detail, log, roll: {die, qty, bonus, label},
+   make (a slot level), burn (a slot), gain (what the slot is worth), gets
+   (what it gives now: never past the maximum), bastion (dice), phase,
+   discount}, in the shape of a monk's kiActions. */
 import { mod, profBonus } from "./basics.js";
 import { classLevelOf, classFeatureList, isSorcerer2024 } from "./class-features.js";
 import { entryChoices } from "./class-picks.js";
@@ -75,12 +78,15 @@ export function sorceryActions(c, key){
   var out = [], font = key===POINTS, off = c.lunarDiscount ? 1 : 0, book = isSorcerer2024(c);
   if(font){
     [1, 2, 3, 4, 5].forEach(function(l){
-      out.push({id: "make" + l, group: "Font of Magic", name: "Make a " + ord(l) + "-level slot", cost: SLOT_COST[l], make: l, minLevel: book ? SLOT_MIN_LEVEL_2024[l] : 0,
+      out.push({id: "make" + l, group: "Font of Magic", sheet: "trade", name: "Make a " + ord(l) + "-level slot", short: ord(l) + "-level slot", cost: SLOT_COST[l], make: l, minLevel: book ? SLOT_MIN_LEVEL_2024[l] : 0,
         detail: "Bonus action. The slot is gone after a long rest." + (book ? " From sorcerer level " + SLOT_MIN_LEVEL_2024[l] + "." : ""), log: "Made a " + ord(l) + "-level spell slot."});
     });
+    var used = (c.resourcesUsed && Number(c.resourcesUsed[POINTS])) || 0;
     spellSlotsLeft(c).forEach(function(s){
-      out.push({id: "burn" + s.level + (s.pact ? "p" : ""), group: "Font of Magic", name: "Turn a " + ord(s.level) + "-level " + (s.pact ? "pact slot" : "slot") + " into " + s.level + (s.level===1 ? " point" : " points"), cost: 0, gain: s.level, burn: s,
-        detail: "Bonus action.", log: "Turned a " + ord(s.level) + "-level spell slot into " + s.level + (s.level===1 ? " point." : " points.")});
+      var gets = Math.min(s.level, used);
+      out.push({id: "burn" + s.level + (s.pact ? "p" : ""), group: "Font of Magic", sheet: "trade", short: ord(s.level) + "-level " + (s.pact ? "pact slot" : "slot"), gets: gets, name: "Turn a " + ord(s.level) + "-level " + (s.pact ? "pact slot" : "slot") + " into " + s.level + (s.level===1 ? " point" : " points"), cost: 0, gain: s.level, burn: s,
+        // (The 2024 book: no action required.)
+        detail: book ? "No action." : "Bonus action.", log: "Turned a " + ord(s.level) + "-level spell slot into " + gets + (gets===1 ? " point." : " points.")});
     });
   }
   // (The 2024 list, with its own costs: Twinned Spell is 1 point.)
@@ -89,34 +95,34 @@ export function sorceryActions(c, key){
     var o = set.options.find(function(x){ return x.name===k.name; });
     if(!o) return;
     if(o.name==="Twinned Spell" && !book){
-      for(var l = 0; l <= highestSlot(c); l++) out.push({id: "twin" + l, group: "Metamagic", name: "Twinned Spell, " + (l ? ord(l) + " level" : "cantrip"), cost: Math.max(0, (l || 1) - off), meta: true, detail: o.text, log: "Twinned Spell."});
+      for(var l = 0; l <= highestSlot(c); l++) out.push({id: "twin" + l, group: "Metamagic", sheet: "twin", name: "Twinned Spell, " + (l ? ord(l) + " level" : "cantrip"), short: l ? ord(l) + " level" : "Cantrip", cost: Math.max(0, (l || 1) - off), meta: true, detail: o.text, log: "Twinned Spell."});
       return;
     }
-    out.push({id: o.name, group: "Metamagic", name: o.name, cost: Math.max(0, Number(o.cost) - off), meta: true, detail: o.text, log: o.name + "."});
+    out.push({id: o.name, group: "Metamagic", name: o.name, short: o.name.replace(/ Spell$/, ""), cost: Math.max(0, Number(o.cost) - off), meta: true, detail: o.text, log: o.name + "."});
   });
   if(!font) return out;
   // Lunar Boons: 1 point off the next Metamagic, for a spell of the phase's schools.
-  if(origin(c, "Lunar Sorcery") >= 6 && !c.lunarDiscount && c.lunarPhase) out.push({id: "lunar_boon", group: "Metamagic", name: "Lunar Boons: 1 point off your next Metamagic", cost: 0, discount: true,
+  if(origin(c, "Lunar Sorcery") >= 6 && !c.lunarDiscount && c.lunarPhase) out.push({id: "lunar_boon", group: "Metamagic", name: "Lunar Boons: 1 point off your next Metamagic", short: "Lunar Boons", cost: 0, discount: true,
     detail: "For a spell of these schools: " + LUNAR_SCHOOLS[c.lunarPhase] + ".", log: "Your next Metamagic costs 1 point less."});
   var mine = "Your sorcery";
   if(origin(c, "Wild Magic") >= 6) out.push({id: "bend_luck", group: mine, name: "Bend Luck", cost: book ? 1 : 2, roll: {die: 4, qty: 1, bonus: 0, label: "Bend Luck: add it or subtract it"},
     detail: "Reaction: when a creature you can see rolls an attack, check or save, add or subtract 1d4 before any effects."});
   if(origin(c, "Clockwork Soul") >= 6) [1, 2, 3, 4, 5].forEach(function(n){
-    out.push({id: "bastion" + n, group: mine, name: "Bastion of Law, " + n + "d8", cost: n, bastion: n,
+    out.push({id: "bastion" + n, group: mine, sheet: "bastion", name: "Bastion of Law, " + n + "d8", short: n + "d8", cost: n, bastion: n,
       detail: "Action: ward you or a creature you can see within 30 ft. It spends the dice to reduce damage. It lasts until a long rest or your next Bastion.", log: "A ward of " + n + "d8."});
   });
   if(origin(c, "Divine Soul") >= 6) out.push({id: "empowered_healing", group: mine, name: "Empowered Healing", cost: 1,
     detail: "When you or an ally within 5 ft rolls a spell's healing: reroll any number of the dice once. Once per turn.", log: "Rerolled the healing dice."});
-  if(origin(c, "Shadow Magic") >= 3) out.push({id: "darkness", group: mine, name: "Cast Darkness", cost: 2,
+  if(origin(c, "Shadow Magic") >= 3) out.push({id: "darkness", group: mine, name: "Cast Darkness", short: "Darkness", cost: 2,
     detail: "You can see through this darkness.", log: "Cast Darkness with sorcery points. You can see through it."});
   if(origin(c, "Shadow Magic") >= 6) out.push({id: "hound", group: mine, name: "Hound of Ill Omen", cost: 3,
     detail: "Bonus action: it hunts a creature you can see within 120 ft. Its stats are on the Companions tab.", log: "A hound of ill omen hunts its target."});
   if(origin(c, "Aberrant Mind") >= 6) featureSpells(c).filter(function(s){ return s.feature==="Psionic Spells" && s.level >= 1; }).forEach(function(s){
-    out.push({id: "psionic:" + s.name, group: "Psionic Sorcery", name: "Cast " + s.name, cost: s.level,
+    out.push({id: "psionic:" + s.name, group: "Psionic Sorcery", sheet: "psionic", name: "Cast " + s.name, short: s.name, cost: s.level,
       detail: "No verbal or somatic components, and no material ones unless the spell consumes them.", log: "Cast " + s.name + " with sorcery points, no components."});
   });
   if(origin(c, "Lunar Sorcery") >= 6) PHASES.filter(function(p){ return p!==c.lunarPhase; }).forEach(function(p){
-    out.push({id: "wax:" + p, group: mine, name: "Change to the " + p, cost: 1, phase: p, detail: "Bonus action (Waxing and Waning).", log: "Your phase is now the " + p + "."});
+    out.push({id: "wax:" + p, group: mine, sheet: "phase", name: "Change to the " + p, short: p, cost: 1, phase: p, detail: "Bonus action (Waxing and Waning).", log: "Your phase is now the " + p + "."});
   });
   return out;
 }
@@ -128,6 +134,17 @@ export function sorceryProblem(c, a, key){
   if(a.make && a.make > 5) return "Too high";
   if(a.minLevel && sorcererLevel(c) < a.minLevel) return "From sorcerer level " + a.minLevel;
   return "";
+}
+/* The Trade slots sheet: the slots this sorcerer can make at their level
+   (`make`, a 4th-level one isn't listed at level 5) and the slots left to
+   turn into points (`burn`), with the points they have. */
+export function sorceryTrades(c){
+  var pool = characterResources(c).find(function(x){ return x.key===POINTS; });
+  if(!pool) return null;
+  var trades = sorceryActions(c, POINTS).filter(function(a){ return a.sheet==="trade"; });
+  return {left: pool.max - pool.used, max: pool.max, freeBurn: isSorcerer2024(c),
+    make: trades.filter(function(a){ return a.make && a.cost <= pool.max && !(a.minLevel && sorcererLevel(c) < a.minLevel); }),
+    burn: trades.filter(function(a){ return a.gain; })};
 }
 /* Pays and does what the action does. False if it can't. */
 export function payForSorcery(c, a, key){

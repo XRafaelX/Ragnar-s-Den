@@ -80,6 +80,16 @@ test("Font of Magic: slots only from the book's levels", () => {
   assert.equal(H.sorceryProblem(nine, action(nine, "make4"), "Sorcerer:sorcery_points"), "");
 });
 
+test("Trade slots: no slot above the sorcerer's level, and a slot into points takes no action (p. 141)", () => {
+  const makes = (lv) => H.sorceryTrades(sorc(lv)).make.map((a) => a.make);
+  assert.deepEqual([2, 3, 5, 6, 7, 8, 9].map((l) => makes(l).length), [1, 2, 3, 3, 4, 4, 5]);
+  const c = sorc(5);
+  c.resourcesUsed = { "Sorcerer:sorcery_points": 5 };
+  assert.equal(H.sorceryTrades(c).freeBurn, true);
+  assert.ok(H.sorceryTrades(c).burn.every((a) => a.detail === "No action."));
+  assert.doesNotMatch(res(c, "Sorcery Points").hint, /action/, "the row doesn't claim a bonus action");
+});
+
 test("Innate Sorcery: two uses, then 2 points from level 7", () => {
   const c = sorc(6);
   assert.equal(res(c, "Innate Sorcery").max, 2);

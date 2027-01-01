@@ -40,7 +40,7 @@ export var SORCERER_2024 = {
   ],
   features: {
     2: [
-      {name:"Font of Magic", text:"You have sorcery points equal to your sorcerer level, regained on a long rest. With no action, spend a spell slot to gain points equal to its level. As a bonus action, turn points into a spell slot: level 1 for 2 points, level 2 for 3 (from sorcerer level 3), level 3 for 5 (from 5), level 4 for 6 (from 7), level 5 for 7 (from 9). A slot you make is gone after a long rest. Both are on the Sorcery Points row on Vitals."},
+      {name:"Font of Magic", text:"You have sorcery points equal to your sorcerer level, regained on a long rest. With no action, spend a spell slot to gain points equal to its level. As a bonus action, turn points into a spell slot: level 1 for 2 points, level 2 for 3 (from sorcerer level 3), level 3 for 5 (from 5), level 4 for 6 (from 7), level 5 for 7 (from 9). A slot you make is gone after a long rest. Trade slots, by your Sorcery Points on Vitals, does both."},
       {name:"Metamagic", text:"You know two Metamagic options (four at level 10, six at 17), paid for with sorcery points. You can use one per spell unless an option says otherwise. Whenever you gain a sorcerer level, you can swap one: remove it on the Metamagic card, then learn another. The level-up asks for new ones, and the card lists them with their costs."}
     ],
     5: [{name:"Sorcerous Restoration", text:"When you finish a short rest, you regain spent sorcery points, up to half your sorcerer level (rounded down). Once per long rest. The short rest does this for you."}],
