@@ -11,7 +11,7 @@ import { mod, ce, uid, wizardScrollSave, wizardScrollRestore, wizardScrollReset,
 import { weaponDataOf } from "../data/weapons.js";
 import { armorProficiencies } from "../core/equipment.js";
 import { backgroundKit, addBackgroundKit, gearItem } from "../core/background-gear.js";
-import { loadTrackSupplies, keptWithoutSupplies, toolOnlyPicks, fillToolPicks } from "../core/supplies.js";
+import { loadTrackSupplies, saveTrackSupplies, keptWithoutSupplies, toolOnlyPicks, fillToolPicks } from "../core/supplies.js";
 import { catalogSpellName, spellDataForClass } from "../data/spells.js";
 import { newCharacter } from "../core/character.js";
 import { featPicksProblem, applyFeatPicks, featNeedsChoice, featRequiresReason, featHasPicks, featDef, emptyPicks, backgroundFeatGrant, backgroundFeatCopy, backgroundFeatPicks, campaignLevel1Feats, campaignFeatCopy, originFeatChoices, originFeatCopy } from "../core/feat-picks.js";
@@ -126,14 +126,21 @@ export function wizardShowsPicks(grant){ return wizardTracksSupplies() || !toolO
 /* The pickers' kinds to leave off the screen: ["tool"], or []. */
 export function wizardHiddenPickKinds(){ return wizardTracksSupplies() ? [] : ["tool"]; }
 /* Fill every tool pick the wizard isn't asking for (the race's, the
-   background's, the class's and the ones for a tool given twice). */
+   background's, the class's and the ones for a tool given twice). What
+   it fills is noted in wizardState.hiddenPicks, so turning the switch on
+   can take it back. */
 export function fillHiddenToolPicks(){
   if(!wizardState || wizardTracksSupplies()) return;
+  var noted = wizardState.hiddenPicks = wizardState.hiddenPicks || [];
   function fill(grants, slotsOf, ctxOf){
     grants.forEach(function(g){
       if(!grantHasChoices(g.def) || !(g.def.pick||[]).some(function(p){ return p.kind==="tool"; })) return;
-      var ctx = ctxOf(g);
-      fillToolPicks(g.def, fillSlots(g.def, slotsOf(g.key), ctx), ctx);
+      var ctx = ctxOf(g), slots = fillSlots(g.def, slotsOf(g.key), ctx);
+      var own = slots.map(function(s){ return (s||[]).slice(); });
+      fillToolPicks(g.def, slots, ctx);
+      slots.forEach(function(s, i){
+        (s||[]).forEach(function(v){ if(own[i].indexOf(v)===-1) noted.push({slotsOf: slotsOf, key: g.key, slot: i, value: v}); });
+      });
     });
   }
   if(wizardState.race) fill(wizardRacePickGrants(), wizardRaceSlots, wizardRacePickContext);
@@ -141,18 +148,35 @@ export function fillHiddenToolPicks(){
   if(wizardState.classId) fill(wizardClassGrants(), wizardPickSlots, wizardPickContext);
   if(wizardState.classId) fill(wizardOverlapGrants(), wizardOverlapSlots, wizardOverlapContext);
 }
+/* The "Track supplies and tools" switch (remembered for the next
+   character). Turned on, the tools filled in while it was off are taken
+   out again, so the wizard asks for them. The player's own picks stay. */
+export function setWizardSupplies(on){
+  wizardState.trackSupplies = on;
+  saveTrackSupplies(on);
+  if(!on) return;
+  (wizardState.hiddenPicks || []).forEach(function(p){
+    var slots = p.slotsOf(p.key);
+    if(slots[p.slot]) slots[p.slot] = slots[p.slot].filter(function(v){ return v!==p.value; });
+  });
+  wizardState.hiddenPicks = [];
+}
 export function wizardPickSlots(key){
   var all = wizardState.classChoices.profPicks = wizardState.classChoices.profPicks || {};
   return all[key] = all[key] || [];
+}
+/* The new character's feats and their picks so far: the race's, then the
+   background's (or the campaign's). */
+function wizardFeatsSoFar(){
+  var feat = isStepApplicable("feat") && wizardFeat(), bg = wizardBackgroundFeat();
+  return (feat ? [{name: feat.name, picks: wizardState.raceChoices.featPicks || {}}] : [])
+    .concat(bg && bg.def ? [{name: bg.def.name, picks: wizardBackgroundFeatPicks() || {}}] : []);
 }
 /* The new character as those pickers see it: the skills picked so far,
    the feats' skills and languages, the race's and class's languages.
    What another of the subclass's features picked is greyed out. */
 export function wizardPickContext(grant){
-  var w = wizardState, info = currentClassInfo() || {}, entry = wizardClassEntry();
-  var feat = isStepApplicable("feat") && wizardFeat(), bg = wizardBackgroundFeat();
-  var feats = (feat ? [{name: feat.name, picks: w.raceChoices.featPicks || {}}] : [])
-    .concat(bg && bg.def ? [{name: bg.def.name, picks: wizardBackgroundFeatPicks() || {}}] : []);
+  var w = wizardState, info = currentClassInfo() || {}, entry = wizardClassEntry(), feats = wizardFeatsSoFar();
   var profs = wizardSkillProfs(), saves = {};
   var languages = (RACE_LANGUAGES[w.race] || RACE_LANGUAGES_FALLBACK).fixed.concat(info.languages || [], subclassGrants(info, w.classChoices).languages || []);
   feats.forEach(function(f){
@@ -210,7 +234,7 @@ export function wizardRacePickContext(grant){
   var w = wizardState, held = {}, picks = w.raceChoices.profPicks || {};
   Object.keys(picks).forEach(function(k){ held[k] = {slots: picks[k]}; });
   var standIn = {race: w.race, racePicks: {profPicks: held}, classes: w.classId ? [wizardClassEntry()] : [], skillProfs: wizardSkillProfs(grant.key),
-    saveProfs: {}, languages: [], feats: [], inventory: [], spells: [], tashaOptional: !!w.tashaOptional};
+    saveProfs: {}, languages: [], feats: wizardFeatsSoFar(), inventory: [], spells: [], tashaOptional: !!w.tashaOptional};
   return classPickContext(standIn, standIn.racePicks, grant.key);
 }
 /* What's still missing from the race's picks, or "". */
@@ -246,14 +270,14 @@ export function wizardBgSlots(key){
   return all[key] = all[key] || [];
 }
 /* The new character as a background pick's pickers see it: its class's
-   tools, the race's and the background's own given ones. */
+   tools, the race's, the feats' and the background's own given ones. */
 export function wizardBgPickContext(grant){
   var w = wizardState, held = {}, picks = w.bgPicks || {}, raceHeld = {};
   Object.keys(picks).forEach(function(k){ held[k] = {slots: picks[k]}; });
   Object.keys(w.raceChoices.profPicks || {}).forEach(function(k){ raceHeld[k] = {slots: w.raceChoices.profPicks[k]}; });
   var standIn = {race: w.race, racePicks: {profPicks: raceHeld}, background: w.background, backgroundPicks: {profPicks: held},
     classes: w.classId ? [wizardClassEntry()] : [], skillProfs: wizardSkillProfs(), saveProfs: {},
-    languages: (RACE_LANGUAGES[w.race] || RACE_LANGUAGES_FALLBACK).fixed.slice(), feats: [], inventory: [], spells: [], tashaOptional: !!w.tashaOptional};
+    languages: (RACE_LANGUAGES[w.race] || RACE_LANGUAGES_FALLBACK).fixed.slice(), feats: wizardFeatsSoFar(), inventory: [], spells: [], tashaOptional: !!w.tashaOptional};
   return classPickContext(standIn, standIn.backgroundPicks, grant.key);
 }
 /* What's still missing from the background's picks, or "". */
@@ -285,7 +309,7 @@ export function wizardOverlapSlots(key){
   return all[key] = all[key] || [];
 }
 export function wizardOverlapContext(grant){
-  var standIn = wizardStandIn();
+  var standIn = Object.assign(wizardStandIn(), {feats: wizardFeatsSoFar()});
   return classPickContext(standIn, standIn.overlapPicks, grant.key);
 }
 export function wizardOverlapProblem(){
@@ -729,10 +753,31 @@ export function wizardFeatContext(opts){
   return {abilities: finalAbilities({withoutFeat:true}), skillProfs: profs, tasha: !!w.tashaOptional, pb: 2,
     languages: (RACE_LANGUAGES[w.race] || RACE_LANGUAGES_FALLBACK).fixed,
     spellHeld: wizardFeatSpellHeld(!!(opts && opts.forBackgroundFeat)),
+    hasTool: wizardFeatToolHeld(!!(opts && opts.forBackgroundFeat)),
     styleReason: function(name){
       if(classStyle===name) return "known";
       return (FIGHTING_STYLES[name]||{}).optional && !w.tashaOptional && !wizardEdition() ? "Tasha's optional" : "";
     }};
+}
+/* For a creation feat's tool pickers: whether the new character has a tool
+   from its class, race or background already (and, for the background's
+   feat, from the race's). The tools filled in while supplies aren't
+   tracked don't count: they make way for the feat's. */
+function wizardFeatToolHeld(forBackgroundFeat){
+  var tracked = wizardTracksSupplies(), standIn = wizardStandIn(), feat = isStepApplicable("feat") && wizardFeat();
+  function held(grants, slotsOf){
+    var out = {};
+    grants.forEach(function(g){
+      out[g.key] = {slots: slotsOf(g.key).map(function(s, i){ return !tracked && ((g.def.pick||[])[i] || {}).kind==="tool" ? [] : s || []; })};
+    });
+    return out;
+  }
+  if(standIn.classes[0]) standIn.classes[0].profPicks = held(wizardClassGrants(), wizardPickSlots);
+  standIn.racePicks = {profPicks: held(wizardRaceGrants(), wizardRaceSlots)};
+  standIn.backgroundPicks = {profPicks: held(wizardBackgroundGrants(), wizardBgSlots)};
+  if(!tracked) standIn.overlapPicks = {profPicks: {}};
+  if(forBackgroundFeat && feat) standIn.feats = [{name: feat.name, picks: wizardState.raceChoices.featPicks || {}}];
+  return classPickContext(standIn, null, "").hasTool;
 }
 /* For a creation feat's spell pickers: the spells the new character has
    from somewhere else, its species' (a tiefling's Thaumaturgy, a High

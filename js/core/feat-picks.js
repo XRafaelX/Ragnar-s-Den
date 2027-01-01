@@ -336,7 +336,8 @@ export function featRequiresReason(def, who){
 }
 
 /* What's still missing or wrong ("" when the picks are complete).
-   ctx: {abilities, skillProfs} of the character taking the feat. */
+   ctx: {abilities, skillProfs} of the character taking the feat, and
+   hasTool(name) when its tools are known (the creation wizard). */
 export function featPicksProblem(def, picks, ctx){
   if(!featHasPicks(def)) return "";
   picks = picks || {};
@@ -377,6 +378,9 @@ export function featPicksProblem(def, picks, ctx){
   var tn = def.toolPicks ? def.toolPicks.count : 0;
   var tools = (picks.tools||[]).slice(0, tn).filter(function(x){ return featToolChoices(def).indexOf(x)!==-1; });
   if(tools.length < tn || new Set(tools).size < tn) return "Pick "+(tn===1 ? "a tool" : tn+" different tools")+" for "+def.name+".";
+  // (A tool had already would be a wasted pick.)
+  var knownTool = ctx && ctx.hasTool && tools.concat(chosen.filter(function(x){ return !isSkill(x); })).find(ctx.hasTool);
+  if(knownTool) return "You're already proficient with "+knownTool.toLowerCase()+". Pick another tool for "+def.name+".";
   var ln = def.languagePicks || 0;
   var langs = (picks.languages||[]).slice(0, ln).filter(Boolean);
   if(langs.length < ln || new Set(langs).size < ln) return "Pick "+(ln===1 ? "a language" : ln+" different languages")+" for "+def.name+".";

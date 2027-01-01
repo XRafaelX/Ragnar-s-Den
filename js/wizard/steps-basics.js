@@ -11,12 +11,11 @@ import { POINT_BUY_COSTS } from "../data/misc.js";
 import { mod, fmtMod, escapeHtml, ce , classHasEdition } from "../core/helpers.js";
 import { makeStatArrowSvg, makeDicesSvg, makePlusSvg } from "../ui/svg-icons.js";
 import { dlcShelf, campaignBookCard, GUN_MISFIRE_CARD, GUN_MISFIRE_OUTCOME, ARTIFICER_FIREARMS_CARD, ARTIFICER_FIREARMS_OUTCOME, classEditionCard, classEditionOutcome, RULES_2024_CARD, RULES_2024_OUTCOME, rules2024Lock, SUPPLIES_CARD, SUPPLIES_OUTCOME } from "../ui/dlc-shelf.js";
-import { saveTrackSupplies } from "../core/supplies.js";
 import { getDieSvg } from "../dice/dice.js";
 import { playDiceRattle, playDiceLand, playAdd } from "../ui/sound.js";
 import { themedPicker } from "../ui/themed-picker.js";
 import { openCompendium } from "../render/compendium.js";
-import { currentClassInfo, wizardState, wizardEdition, renderWizard, abilityFullName, raceChoiceDef, raceAbilityIncreases, refreshWizardProgress, wizardBgScoreRule, backgroundAbilityIncreases, backgroundIncreaseTotal, nextBgIncrease, tapBgIncrease, BG_INCREASE_POINTS, wizardRules2024 } from "./wizard-core.js";
+import { currentClassInfo, wizardState, setWizardSupplies, wizardEdition, renderWizard, abilityFullName, raceChoiceDef, raceAbilityIncreases, refreshWizardProgress, wizardBgScoreRule, backgroundAbilityIncreases, backgroundIncreaseTotal, nextBgIncrease, tapBgIncrease, BG_INCREASE_POINTS, wizardRules2024 } from "./wizard-core.js";
 import { backgroundFeatGrant, backgroundFeatLabel, campaignLevel1Feats } from "../core/feat-picks.js";
 import { CAMPAIGN_FEATS } from "../data/feats.js";
 import { FIGHTING_STYLES } from "../data/classes.js";
@@ -363,7 +362,7 @@ function optionalRulesShelf(){
       else if(k==="artificerFirearms") wizardState.artificerFirearms = !wizardState.artificerFirearms;
       else if(k==="rules2024") wizardState.rules2024 = !wizardState.rules2024;
       // (Remembered: a table that tracks supplies keeps it on for the next character.)
-      else if(k==="supplies"){ wizardState.trackSupplies = !wizardState.trackSupplies; saveTrackSupplies(wizardState.trackSupplies); }
+      else if(k==="supplies") setWizardSupplies(!wizardState.trackSupplies);
       // (The two editions start with different gear and choices, so those picks start over.)
       else if(/^class2024:/.test(k)){ wizardState.class2024 = !wizardState.class2024; wizardState.equipment = {}; wizardState.classChoices = {}; wizardState.skillChoices = []; }
       else wizardState.campaign = wizardState.campaign===k ? "" : k;

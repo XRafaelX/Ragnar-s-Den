@@ -543,6 +543,8 @@ button.wiz-feat-group[aria-expanded="true"]::before{transform:rotate(90deg);}
 .bgk-slot .lu-choice-title{flex:1 0 100%;margin:10px 0 0;}
 .bgk-field{flex:1 1 260px;min-width:0;max-width:440px;margin:0;}
 .bgk-field .tp-field, .bgk-field .tp-trigger{min-width:0;max-width:100%;}
+/* What a 2024 kit comes to, in full on a phone: the coins end the line. */
+.bgk-wrap .tp-value{white-space:normal;}
 .bgk-roll{flex:0 0 auto;}
 
 /* Tasha's options a step is hiding while they're off. */

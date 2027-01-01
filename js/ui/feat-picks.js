@@ -182,7 +182,7 @@ function featSkillPicks(def, picks, ctx, onChange, box){
           var e = ctx.skillProfs && ctx.skillProfs[v];
           // (Keen Mind, Observant: a known skill takes expertise instead.)
           if(def.orExpertise) return e && e.expertise ? "expertise" : "";
-          if(e && e.prof) return "known";
+          if((e && e.prof) || (ctx.hasTool && ctx.hasTool(v))) return "known";
           return v!==picks.skills[i] && picks.skills.indexOf(v)!==-1 ? "picked" : "";
         },
         onPick: function(v){
@@ -241,7 +241,10 @@ function featToolPicks(def, picks, ctx, onChange, box){
       box.appendChild(field(themedPicker({
         key: "feat:" + def.name + ":tool:" + t, ariaLabel: def.name + " tool " + (t + 1), placeholder: "Choose a tool",
         groups: toolGroups, value: picks.tools[t] || "",
-        reasonFor: function(v){ return v!==picks.tools[t] && picks.tools.indexOf(v)!==-1 ? "picked" : ""; },
+        reasonFor: function(v){
+          if(v!==picks.tools[t] && picks.tools.indexOf(v)!==-1) return "picked";
+          return ctx.hasTool && ctx.hasTool(v) ? "known" : "";
+        },
         onPick: function(v){ picks.tools[t] = v; onChange(); }
       })));
     })(t);

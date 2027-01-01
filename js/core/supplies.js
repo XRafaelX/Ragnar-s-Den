@@ -10,7 +10,10 @@
    casts through (a bard's instrument, an artificer's tools). Packs,
    clothes, keepsakes and other tools are left out. Tool proficiencies
    still count: their pickers are hidden and filled with the first
-   option, which the Features tab's Feature choices card can change. */
+   option, which the Features tab's Feature choices card can change.
+   Turning the switch on takes those out again (setWizardSupplies). A
+   background's choice between weapons is still asked, and a 2024
+   background left with only its coins gives its 50 gp instead. */
 import { GEAR_GROUPS } from "../data/gear.js";
 import { slotOptions } from "./class-picks.js";
 

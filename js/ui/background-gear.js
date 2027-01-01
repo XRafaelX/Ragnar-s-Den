@@ -5,35 +5,39 @@
    nothing blocks; see js/core/background-gear.js. */
 import { ce, escapeHtml } from "../core/helpers.js";
 import { themedPicker } from "./themed-picker.js";
-import { kitSlots, kitItems, fillKitPicks, coinsText, rollTrinket, trinketTable } from "../core/background-gear.js";
+import { kitSlots, kitItems, fillKitPicks, keptKitLabel, coinsText, rollTrinket, trinketTable } from "../core/background-gear.js";
 
 /* picks: the object the choices are kept in (changed in place); ctx:
    {toolPicks}; keyPrefix: themedPicker keys; onChange(): redraw.
    keep(item) (optional): supplies aren't tracked, so only the items it
-   passes are listed and the only choice asked is a 2024 background's
-   equipment or gold (the others keep their first option). */
+   passes are listed, and the only choices asked are a 2024 background's
+   equipment or gold and one between weapons (a Gladiator's trident or
+   net). The others take their first option without being written to
+   `picks`, so they aren't mistaken for the player's own later. */
 export function renderKitPicker(background, picks, ctx, keyPrefix, onChange, keep){
   var box = ce("div", "bgk-box");
-  fillKitPicks(background, picks, ctx);
+  var chosen = fillKitPicks(background, keep ? Object.assign({}, picks) : picks, ctx, null, keep);
+  var slots = kitSlots(background, chosen, "", keep).filter(function(s){ return !keep || s.key === "gold" || s.weapons; });
   var res = kitItems(background, picks, ctx, null, keep);
   var list = ce("p", "bgk-items");
   var names = res.items.map(function(i){ return (i.qty > 1 ? i.qty + " × " : "") + i.name; }).join(", ");
   // (Just coins for a 2024 background's gold in place of its kit.)
   var coins = coinsText(res.coins);
   list.textContent = (names && coins ? names + ", and " + coins : names || coins.charAt(0).toUpperCase() + coins.slice(1)) + ".";
-  box.appendChild(list);
+  // (The kit-or-gold choice says it itself when it lists what's left.)
+  if(!(keep && slots.some(function(s){ return s.key === "gold"; }))) box.appendChild(list);
   if(!keep) res.notes.forEach(function(t){ var p = ce("p", "bgk-note"); p.textContent = t; box.appendChild(p); });
-  kitSlots(background, picks).forEach(function(s){
-    if(keep && s.key !== "gold") return;
+  slots.forEach(function(s){
+    if(keep && s.key === "gold") s.options[0].label = keptKitLabel(background, picks, ctx, keep);
     var row = ce("div", "bgk-slot");
     var label = ce("p", "lu-choice-title");
     label.textContent = s.label;
     row.appendChild(label);
-    var field = ce("div", "field fp-field bgk-field");
+    var field = ce("div", "field fp-field bgk-field" + (keep && s.key === "gold" ? " bgk-wrap" : ""));
     var table = s.kind === "trinket" && trinketTable(s.table);
     field.appendChild(themedPicker({
       key: keyPrefix + ":" + s.key, ariaLabel: s.label, placeholder: "Choose…", search: s.options.length > 12, sheet: s.options.length > 12,
-      groups: {"": s.options}, value: picks[s.key],
+      groups: {"": s.options}, value: chosen[s.key],
       onPick: function(v){ picks[s.key] = v; onChange(); }
     }));
     row.appendChild(field);

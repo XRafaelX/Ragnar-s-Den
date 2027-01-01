@@ -10,6 +10,9 @@ import * as W from "../js/wizard/wizard-core.js";
 import { labelWithout, keptWithoutSupplies, loadTrackSupplies, saveTrackSupplies, toolOnlyPicks } from "../js/core/supplies.js";
 import { CLASSES_INFO, TOOL_GROUPS } from "../js/data/classes.js";
 import { BACKGROUND_INFO } from "../js/data/backgrounds.js";
+import * as K from "../js/core/background-gear.js";
+import { featProficiencies } from "../js/core/feat-picks.js";
+import { TRINKET_TABLES } from "../js/data/trinkets.js";
 import { state } from "../js/core/state.js";
 import { withFakeDom } from "./fake-dom.mjs";
 
@@ -125,6 +128,102 @@ test("supplies off: a background's weapon and holy symbol still come along", (t)
   const acolyte = create(t, { background: "Acolyte" });
   assert.ok(names(acolyte).some((n) => /^Holy Symbol/.test(n)));
   assert.ok(!names(acolyte).includes("Vestments"));
+});
+
+/* ---- Background kits with the supplies left out ---- */
+const keepFor = (classId) => (item) => keptWithoutSupplies(item, classId);
+
+test("supplies off: a Gladiator chooses a trident or a net, a Rifle Corps a musket or a pistol", (t) => {
+  const ask = (bg, classId) => K.kitSlots(bg, {}, "", keepFor(classId || "Fighter")).filter((s) => s.weapons);
+  assert.deepEqual(ask("Gladiator").map((s) => [s.label, s.options.map((o) => o.label)]), [["Weapon", ["Trident", "Net"]]]);
+  assert.deepEqual(ask("Whitestone Rifle Corps").map((s) => [s.label, s.options.map((o) => o.label)]), [["Musket or pistol", ["Musket", "Pistol"]]]);
+  assert.deepEqual(ask("Gladiator", "Bard")[0].options.map((o) => o.label), ["Musical instrument", "Trident", "Net"], "a bard casts through the instrument");
+  assert.ok(names(create(t, { background: "Gladiator" })).includes("Trident"), "a weapon without touching the picker");
+  const key = ask("Gladiator")[0].key;
+  assert.ok(names(create(t, { background: "Gladiator", bgGear: { [key]: "2" } })).includes("Net"));
+  // (An instrument picked while supplies were tracked gives way to a weapon.)
+  assert.ok(names(create(t, { background: "Gladiator", bgGear: { [key]: "0" } })).includes("Trident"));
+  assert.ok(names(create(t, { background: "Whitestone Rifle Corps", bgGear: { [ask("Whitestone Rifle Corps")[0].key]: "1" } })).includes("Pistol"));
+});
+
+test("supplies off: a choice with no weapon to choose between isn't asked", () => {
+  const asked = Object.keys(BACKGROUND_INFO).filter((bg) => K.kitSlots(bg, {}, "", keepFor("Fighter")).some((s) => s.weapons));
+  assert.deepEqual(asked.sort(), ["Gladiator", "Whitestone Rifle Corps"]);
+  assert.ok(K.kitItems("Soldier", {}, {}, null, keepFor("Fighter")).items.some((i) => i.name === "Dagger"), "a Soldier's trophy is the dagger");
+});
+
+test("supplies off: a 2024 background says what is left of its equipment, and gives the gold when that is only coins", (t) => {
+  assert.equal(K.keptKitLabel("Guard (2024)", {}, {}, keepFor("Fighter")), "Spear, light crossbow, 20 bolts and 12 gp");
+  assert.equal(K.keptKitLabel("Criminal (2024)", {}, {}, keepFor("Fighter")), "2 daggers and 16 gp");
+  for(const bg of ["Artisan", "Charlatan", "Entertainer", "Merchant", "Noble", "Scribe"].map((b) => b + " (2024)")){
+    assert.deepEqual(K.kitSlots(bg, {}, "", keepFor("Fighter")), [], bg + ": nothing to ask");
+    assert.deepEqual(K.kitItems(bg, {}, {}, null, keepFor("Fighter")), { items: [], coins: { gp: 50 }, notes: [] }, bg);
+  }
+  assert.equal(create(t, { background: "Noble (2024)" }).currency.gp, 50);
+  assert.equal(create(t, { background: "Guard (2024)" }).currency.gp, 12, "one with weapons starts on them");
+  assert.equal(create(t, { background: "Guard (2024)", bgGear: { gold: "gold" } }).currency.gp, 50);
+  assert.equal(K.kitSlots("Entertainer (2024)", {}, "", keepFor("Bard"))[0].key, "gold", "a bard's instrument is worth the question");
+  assert.deepEqual(K.kitItems("Noble (2024)", {}, {}).coins, { gp: 29 }, "the whole kit while supplies are tracked");
+});
+
+test("supplies off: no trinket is taken for a focus, whatever its text says", () => {
+  const all = Object.values(TRINKET_TABLES).flatMap((x) => x.entries);
+  assert.ok(all.some((e) => /holy symbol/i.test(e)), "some mention one");
+  for(const bg of ["Haunted One", "Investigator (Ravenloft)", "Feylost"]) for(let d = 0; d < 1; d += 0.01){
+    const got = K.kitItems(bg, {}, {}, () => d, keepFor("Cleric")).items.map((i) => i.name);
+    assert.ok(!got.some((n) => all.includes(n)), bg + ": " + got.join(", "));
+  }
+});
+
+/* ---- A feat with tools of its own ---- */
+const musician = (tools) => ({ background: "Entertainer (2024)", bgFeat: { background: "Entertainer (2024)", name: "Musician", picks: { ability: "", skills: [], expertise: [], weapons: [], spells: [], options: [], tools, languages: [] } } });
+
+test("a feat and a background never take the same tool", (t) => {
+  const taken = TOOL_GROUPS["Musical instruments"].slice(0, 3);
+  // Off: the hidden pick makes way for the feat's.
+  const c = create(t, musician(taken));
+  const mine = CP.backgroundProficiencies(c).tools;
+  assert.equal(mine.length, 1);
+  assert.ok(!taken.includes(mine[0]), mine[0] + " isn't one of the feat's");
+  assert.deepEqual(featProficiencies(c).tools.map((x) => x.name), taken);
+  assert.ok(!CP.pendingClassPicks(c).some((g) => /Background/.test(g.source)), "nothing left for the sheet to ask");
+  const off = inWizard(t, musician(taken), () => { W.fillHiddenToolPicks(); return W.validateStep("bgFeat"); });
+  assert.equal(off, null, "a pick the player can't see doesn't block the feat's");
+  // On: the feat can't take the instrument picked on the Skills step.
+  const picks = { trackSupplies: true, bgPicks: { "bg:Entertainer (2024):pick": [[taken[0]]] } };
+  assert.equal(inWizard(t, Object.assign(musician(taken), picks), () => W.validateStep("bgFeat")),
+    "You're already proficient with " + taken[0].toLowerCase() + ". Pick another tool for Musician.");
+  assert.equal(inWizard(t, Object.assign(musician(TOOL_GROUPS["Musical instruments"].slice(1, 4)), picks), () => W.validateStep("bgFeat")), null);
+});
+
+test("a tool Skilled picks: not one the background gives, and a hidden one makes way", (t) => {
+  const skilled = (tool) => ({ race: "Variant Human", background: "Criminal", raceChoices: { abilities: ["str", "dex"], feat: "Skilled", featPicks: { skills: [tool, "Arcana", "Nature"] } } });
+  assert.match(inWizard(t, skilled("Thieves' tools"), () => W.validateStep("featPicks")), /already proficient with thieves' tools/);
+  const hidden = TOOL_GROUPS["Gaming sets"][0];
+  assert.equal(inWizard(t, skilled(hidden), () => { W.fillHiddenToolPicks(); return W.validateStep("featPicks"); }), null);
+  assert.deepEqual(CP.backgroundProficiencies(create(t, skilled(hidden))).tools, ["Thieves' tools", TOOL_GROUPS["Gaming sets"][1]]);
+});
+
+/* ---- Turning the switch on partway ---- */
+test("turning the switch on takes the automatic tools out again and keeps the player's own", (t) => {
+  inWizard(t, { classId: "Bard", classChoices: {}, skillChoices: ["Acrobatics", "Arcana", "History"] }, () => {
+    W.validateStep("skills");
+    const bg = () => W.wizardState.bgPicks["bg:Criminal:pick"][0], own = () => W.wizardState.classChoices.profPicks.starting[0];
+    assert.equal(bg().length, 1);
+    assert.equal(own().length, 3);
+    W.setWizardSupplies(true);
+    assert.equal(loadTrackSupplies(), true, "remembered");
+    assert.deepEqual([bg(), own()], [[], []]);
+    assert.match(W.validateStep("skills"), /^Choose a gaming set for Criminal\.$/, "asked now");
+    // Picks made with it on survive it going off and on again.
+    bg().push("Dragonchess set"); own().push("Lute");
+    W.setWizardSupplies(false);
+    W.validateStep("skills");
+    assert.equal(own().length, 3, "the rest filled in");
+    W.setWizardSupplies(true);
+    assert.deepEqual([bg(), own()], [["Dragonchess set"], ["Lute"]]);
+  });
+  saveTrackSupplies(false);
 });
 
 test("supplies off: a hill dwarf's tool is picked without the Race Traits step", (t) => {
