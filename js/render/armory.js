@@ -23,7 +23,7 @@ import { playAdd, playDelete } from "../ui/sound.js";
    item it opens on that one list for that character, and a tap adds the
    item straight away. Gear (adventuring gear, packs, tools: js/data/gear.js)
    and magic items (js/data/magic-items.js, also behind the sheet's
-   Add item, and its magic weapons behind Add Weapon) are plain lists with no homebrew form: the sheet's "Custom
+   Add item and Add magic item, and its magic weapons behind Add Weapon) are plain lists with no homebrew form: the sheet's "Custom
    item" makes anything that isn't on them.
    The + makes a custom (homebrew) weapon or armor, the same way the
    Compendium makes custom subclasses, feats and so on: a form with a live
@@ -551,11 +551,13 @@ function magicSection(only){
 }
 
 /* opts: forCharacter (from a sheet: adds go straight to it) and only
-   ("weapons" | "armor" | "gear": just that list). */
+   ("weapons" | "armor" | "gear": that list and its magic items;
+   "magic": just the magic items). */
 export function openArmory(opts){
   opts = opts || {};
   target = opts.forCharacter || null;
   var sections = opts.only==="weapons" ? [weaponSection(), magicSection("weapons")] : opts.only==="armor" ? [armorSection(), magicSection("armor")] : opts.only==="gear" ? [gearSection(), magicSection()]
+    : opts.only==="magic" ? [magicSection()]
     : [weaponSection(), armorSection(), gearSection(), magicSection()];
   openCatalogPicker({
     sections: sections,
@@ -565,3 +567,4 @@ export function openArmory(opts){
 export function openWeaponPicker(c){ openArmory({only:"weapons", forCharacter:c}); }
 export function openArmorPicker(c){ openArmory({only:"armor", forCharacter:c}); }
 export function openGearPicker(c){ openArmory({only:"gear", forCharacter:c}); }
+export function openMagicItemPicker(c){ openArmory({only:"magic", forCharacter:c}); }

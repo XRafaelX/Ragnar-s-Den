@@ -13,6 +13,7 @@ import { ARMOR_DATA } from "../js/data/armor.js";
 import { addCatalogMagicItem, magicItemBases } from "../js/render/armory.js";
 import { weaponSummary } from "../js/core/weapon-summary.js";
 import { newCharacter } from "../js/core/character.js";
+import { renderInventoryPanel } from "../js/render/panels/inventory.js";
 import { withFakeDom } from "./fake-dom.mjs";
 
 const RARITIES = ["Common", "Uncommon", "Rare", "Very rare", "Legendary", "Artifact"];
@@ -141,6 +142,50 @@ test("Trident of Returning: added under Weapons as a magic trident, readied, not
   assert.equal(H.isMagicWeapon(fighter, tr), true, "magic even before attuning");
   assert.deepEqual([H.weaponAttackBonus(fighter, tr), H.weaponDamageBonus(fighter, tr)], [5, 3], "STR +3, proficiency +2, no bonus");
   assert.equal(wizard.inventory.find((i) => i.magicItem).proficient, false, "a wizard isn't proficient with a trident");
+});
+
+test("the Magic Items card: what goes on it", () => {
+  const yes = [
+    { name: "Duality", type: "gear", magicItem: "Duality" },
+    { name: "My lucky ring", type: "gear", magicItem: "Ring of Protection" },
+    { name: "Potion of Greater Healing", type: "gear", magicItem: "Potion of Greater Healing" },
+    { name: "Potion of Healing", type: "gear" },
+    { name: "Scroll of Fly", scrivener: "Fly" },
+    { name: "Clockwork Amulet", type: "gear", replica: true },
+  ];
+  const no = [
+    { name: "Rope, Hempen (50 feet)", type: "gear" },
+    { name: "Ring", type: "gear" },
+    { name: "Trident of Returning", type: "weapon", magicItem: "Trident of Returning", magic: true },
+    { name: "Plate, +1", type: "armor", magicItem: "Armor, +1", magic: true },
+  ];
+  yes.forEach((i) => assert.equal(MI.isMagicGear(i), true, i.name));
+  no.forEach((i) => assert.equal(MI.isMagicGear(i), false, i.name));
+});
+
+test("the Magic Items card: between Armor and Other Equipment, only with a magic item carried", (t) => {
+  const TITLES = ["Weapons", "Armor", "Magic Items", "Other Equipment"];
+  const drawn = (inventory, infusions) => {
+    const c = newCharacter("Collector");
+    c.classes = [{ name: "Fighter", level: 5 }];
+    c.inventory = inventory;
+    if(infusions) c.infusions = infusions;
+    let texts;
+    withFakeDom(t, (byId, made) => { renderInventoryPanel(c); texts = made.map((el) => el.textContent).filter((x) => typeof x === "string"); });
+    return { titles: texts.filter((x) => TITLES.includes(x)), add: texts.includes("+ Add magic item"), names: texts };
+  };
+  const rope = { id: "r", name: "Rope, Hempen (50 feet)", type: "gear", qty: 1 };
+  const coin = { id: "d", name: "Duality", type: "gear", magicItem: "Duality", qty: 1 };
+  const trident = { id: "t", name: "Trident of Returning", type: "weapon", magicItem: "Trident of Returning", magic: true, qty: 1, damageDice: "1d6", ability: "str" };
+  const without = ["Weapons", "Armor", "Other Equipment"];
+  assert.deepEqual(drawn([rope]).titles, without);
+  assert.deepEqual(drawn([rope, trident]).titles, without, "a magic weapon is under Weapons");
+  const both = drawn([rope, coin]);
+  assert.deepEqual([both.titles, both.add], [TITLES, true]);
+  assert.equal(both.names.filter((x) => x === "Duality").length, 1, "listed once");
+  const ring = { id: "i", name: "Ring", type: "gear", qty: 1 };
+  assert.deepEqual(drawn([ring]).titles, without, "a plain ring");
+  assert.deepEqual(drawn([ring], { known: [], active: [{ id: "a", knownId: "k", name: "Spell-Refueling Ring", itemId: "i", itemName: "Ring", bonus: 0, attunement: true }] }).titles, TITLES, "an infused one");
 });
 
 test("Duality: 2 charges, a flip spends one, then one boon from that side", () => {

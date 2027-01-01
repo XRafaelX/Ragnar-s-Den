@@ -2,7 +2,7 @@
    The Armory's "Magic items" list (see js/render/armory.js): the items
    our DM made, in their own "Panais Magic Items" group, then the SRD's
    (./magic-items-srd.js) by rarity, with a few from other books among
-   them. Adding one puts it in Other Equipment (a magic weapon under
+   them. Adding one puts it under Magic Items (a magic weapon under
    Weapons, magic armor under Armor), where one that needs attunement gets
    Attune in its ⋯ menu: its magic works only while attuned (see
    js/core/magic-items.js).

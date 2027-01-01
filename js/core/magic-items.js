@@ -181,6 +181,16 @@ export function drinkPotion(c, item, max, roll){
   return r;
 }
 
+/* ---- The Inventory tab's Magic Items card ----
+   Magic things that aren't a weapon or armor (those keep their own cards):
+   an item from the magic items list, a Potion of Healing from the gear
+   list, one the 2024 artificer replicated, or a Master Scrivener's scroll.
+   (The card takes infused items too, see js/render/panels/inventory.js.) */
+export function isMagicGear(item){
+  if(!item || item.type==="weapon" || item.type==="armor") return false;
+  return !!(magicItemDef(item) || potionHealing(item) || item.replica || item.scrivener);
+}
+
 /* ---- Heavy Holster ---- */
 export function holsterKnives(item){
   var d = magicItemDef(item);

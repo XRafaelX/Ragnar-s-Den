@@ -19,7 +19,7 @@ import { cunningStrike, resourceLeft as resLeft, surprisingStrikes, isRogue2024,
 import { ARMOR_DATA, armorDataOf, armorAcText } from "../../data/armor.js";
 import { renderArmorModelCard, renderElixirCard } from "./artificer.js";
 import { showActionToast } from "../../ui/toast.js";
-import { openWeaponPicker, openArmorPicker, openGearPicker, chooseBreathType } from "../armory.js";
+import { openWeaponPicker, openArmorPicker, openGearPicker, openMagicItemPicker, chooseBreathType } from "../armory.js";
 import { gunRoundRow, bulletsmithCard, pressureButton, openEnchantSheet } from "./gunslinger.js";
 import { openBottomSheet } from "../../ui/bottom-sheet.js";
 import { themedPicker } from "../../ui/themed-picker.js";
@@ -29,7 +29,7 @@ import { renderCurrencyCard } from "./coin-purse.js";
 import { renderBackgroundKitCard } from "./background-kit.js";
 import { propulsionGauntlets, infusionWornProblem } from "../../core/infusion-effects.js";
 import { infusionOn, infusionWorks, activeInfusionData, infusionCharges, useInfusionCharge, refuelLevels, refuelSlot, endInfusion, syncInfusions } from "../../core/artificer.js";
-import { itemCharges, spendCharges, potionHealing, drinkPotion } from "../../core/magic-items.js";
+import { itemCharges, spendCharges, potionHealing, drinkPotion, isMagicGear } from "../../core/magic-items.js";
 import { magicItemDef, magicItemActive, ringRefuelLevels, ringRefuel, needsAttunement, holsterKnives, attuneProblem, coinCharges, flipCoin, restoreCoin, boonProblem, chooseBoon, closeEmptyFlip, endBoon, activeBoons, boonLabel, weaponFlames, flamesOn, weaponBlade, bladeOn, bladeProblem, bladeLight, stepBladeLight, bowBreath, breathTypesFor, breathArrowsOn } from "../../core/magic-items.js";
 import { pipChanged, pipsRefilled, flash } from "../../ui/fx.js";
 import { abilityScore } from "../../core/ability-scores.js";
@@ -2803,13 +2803,34 @@ export function renderInventoryPanel(c){
   var arcane = renderArmorModelCard(c);
   if(arcane) panel.appendChild(arcane);
 
+  // Magic items that aren't a weapon or armor, infused gear included.
+  // Only there when the character carries one.
+  function onMagicCard(item){
+    return item.type!=="weapon" && item.type!=="armor" && (isMagicGear(item) || !!infusionOn(c, item));
+  }
+  if((c.inventory||[]).some(onMagicCard)){
+    var magicCard = makeCard("Magic Items");
+    var magicList = document.createElement("div");
+    magicList.className = "ff-items-list inv-items-list";
+    c.inventory.forEach(function(item, idx){
+      if(onMagicCard(item)) magicList.appendChild(withInfusion(c, renderGearCard(c, item, idx), item, idx));
+    });
+    magicCard.appendChild(magicList);
+    var addMagicBtn = document.createElement("button");
+    addMagicBtn.className = "btn small primary"; addMagicBtn.style.marginTop = "12px";
+    addMagicBtn.textContent = "+ Add magic item";
+    addMagicBtn.addEventListener("click", function(){ openMagicItemPicker(c); });
+    magicCard.appendChild(addMagicBtn);
+    panel.appendChild(magicCard);
+  }
+
   // Other equipment
   var gearCard = makeCard("Other Equipment");
   var gearList = document.createElement("div");
   gearList.className = "ff-items-list inv-items-list";
   var anyGear = false;
   (c.inventory||[]).forEach(function(item, idx){
-    if(item.type==="weapon" || item.type==="armor") return;
+    if(item.type==="weapon" || item.type==="armor" || onMagicCard(item)) return;
     anyGear = true;
     gearList.appendChild(withInfusion(c, renderGearCard(c, item, idx), item, idx));
   });
