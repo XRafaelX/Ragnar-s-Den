@@ -75,14 +75,19 @@ export function toolOnlyPicks(def){
   return picks.length > 0 && picks.every(isToolSlot);
 }
 /* Fills a feature's empty tool picks with the first options still open,
-   in place. Returns slots. */
+   in place. Picks that must be of different kinds (an Urban Bounty
+   Hunter's two) take the first of each kind. Returns slots. */
 export function fillToolPicks(def, slots, ctx){
   ((def && def.pick) || []).forEach(function(slot, i){
     if(!isToolSlot(slot)) return;
     var have = (slots[i] || []).filter(Boolean), n = slot.count || 1;
     if(have.length >= n) return;
-    slotOptions(def, slots, i, ctx).forEach(function(o){
-      if(have.length < n && !o.reason && !o.custom && have.indexOf(o.value) === -1) have.push(o.value);
+    var opts = slotOptions(def, slots, i, ctx);
+    function sameKind(o){
+      return !!slot.kinds && opts.some(function(x){ return x.kind === o.kind && have.indexOf(x.value) !== -1; });
+    }
+    opts.forEach(function(o){
+      if(have.length < n && !o.reason && !o.custom && have.indexOf(o.value) === -1 && !sameKind(o)) have.push(o.value);
     });
     slots[i] = have;
   });

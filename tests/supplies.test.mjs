@@ -8,7 +8,8 @@ import * as H from "../js/core/helpers.js";
 import * as CP from "../js/core/class-picks.js";
 import * as W from "../js/wizard/wizard-core.js";
 import { labelWithout, keptWithoutSupplies, loadTrackSupplies, saveTrackSupplies, toolOnlyPicks } from "../js/core/supplies.js";
-import { CLASSES_INFO } from "../js/data/classes.js";
+import { CLASSES_INFO, TOOL_GROUPS } from "../js/data/classes.js";
+import { BACKGROUND_INFO } from "../js/data/backgrounds.js";
 import { state } from "../js/core/state.js";
 import { withFakeDom } from "./fake-dom.mjs";
 
@@ -89,6 +90,32 @@ test("supplies off: a Criminal keeps the coins, gets a gaming set without being 
   const on = create(t, { trackSupplies: true, bgPicks: { "bg:Criminal:pick": [["Dice set"]] } });
   assert.ok(names(on).includes("Crowbar"));
   assert.equal(on.currency.gp, 15);
+});
+
+test("supplies off: an Urban Bounty Hunter's two tools are of different kinds, so the Skills step goes on", (t) => {
+  const hunter = { background: "Urban Bounty Hunter", bgSkillChoices: ["Persuasion", "Stealth"] };
+  assert.equal(inWizard(t, hunter, () => W.validateStep("skills")), null, "nothing hidden stops the step");
+  const c = create(t, hunter);
+  assert.deepEqual(CP.backgroundProficiencies(c).tools, [TOOL_GROUPS["Gaming sets"][0], TOOL_GROUPS["Musical instruments"][0]]);
+  assert.ok(!CP.pendingClassPicks(c).length, "nothing left to pick");
+});
+
+test("supplies off: no background, for any class, is stopped by a tool pick that isn't on the screen", (t) => {
+  const stuck = inWizard(t, {}, () => {
+    const out = [];
+    Object.keys(CLASSES_INFO).forEach((classId) => Object.keys(BACKGROUND_INFO).forEach((background) => {
+      Object.assign(W.wizardState, { classId, background: "", classChoices: {}, bgPicks: {}, overlapPicks: {} });
+      W.validateStep("class");
+      W.wizardState.background = background;
+      W.fillHiddenToolPicks();
+      W.wizardBackgroundPickGrants().filter((g) => !W.wizardShowsPicks(g)).forEach((g) => {
+        const why = CP.classPicksProblem(g, W.wizardBgSlots(g.key), W.wizardBgPickContext(g));
+        if(why) out.push(classId + ": " + why);
+      });
+    }));
+    return out;
+  });
+  assert.deepEqual(stuck, []);
 });
 
 test("supplies off: a background's weapon and holy symbol still come along", (t) => {
