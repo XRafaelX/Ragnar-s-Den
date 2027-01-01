@@ -34,7 +34,7 @@ test("each rating has one tier letter per band and a plain reason", () => {
 test("classTier reads one band", () => {
   assert.equal(classTier("2014", "Wizard", "1-4"), "B");
   assert.equal(classTier("2014", "Wizard", "17-20"), "S");
-  assert.equal(classTier("2024", "Monk", "5-10"), "B");
+  assert.equal(classTier("2024", "Monk", "5-10"), "A");
   assert.equal(classTier("2014", "Nobody", "1-4"), "");
 });
 

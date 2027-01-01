@@ -43,10 +43,10 @@ export var CLASS_TIERS = {
     "Warlock":   {tiers: ["A","A","B","B"], why: "Invocations from level 1 and Magical Cunning to get slots back. Its few slots fall behind other casters from level 11."},
     "Fighter":   {tiers: ["A","A","A","A"], why: "Weapon Mastery, Action Surge and many uses of Second Wind make it the steadiest martial class, with four attacks at level 20."},
     "Barbarian": {tiers: ["A","A","B","B"], why: "Rage still makes it very hard to bring down, and Weapon Mastery and Brutal Strike keep it useful for longer than before."},
-    "Artificer": {tiers: ["B","B","B","B"], why: "Infusions and a handy spell list make it useful at every level, but its spells stop at 5th level."},
+    "Artificer": {tiers: ["B","B","B","B"], why: "Magic item plans and a handy spell list make it useful at every level, but its spells stop at 5th level."},
     "Rogue":     {tiers: ["B","B","B","B"], why: "Cunning Strike trades Sneak Attack dice for effects like poison or knocking a foe prone. Steady at every level."},
     "Ranger":    {tiers: ["B","B","B","C"], why: "Hunter's Mark is built in, and from level 13 damage can't break your concentration on it. A weak capstone leaves it behind at the top."},
-    "Monk":      {tiers: ["B","B","B","B"], why: "Bigger Martial Arts dice, more Focus and Heightened Focus fix the 2014 monk's worst problems."},
+    "Monk":      {tiers: ["B","A","B","B"], why: "Bigger Martial Arts dice, more Focus and Heightened Focus fix the 2014 monk's worst problems."},
     "Gunslinger":{tiers: ["B","B","C","C"], why: "Take Aim gives advantage every turn from level 3 and the Long Gun hits hard. It never gets a third attack, so it falls behind from level 11."}
   }
 };
