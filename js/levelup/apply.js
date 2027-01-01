@@ -6,7 +6,7 @@ import { syncStyleWording } from "../core/fighting-styles.js";
 import { ABILITIES } from "../data/abilities-skills.js";
 import { FEATS_CATALOG } from "../data/feats.js";
 import { MAX_LEVEL, XP_THRESHOLDS, SPELL_TIPS, THIRD_CASTER_SPELL_TIPS } from "../data/progression.js";
-import { fmtMod, ce, escapeHtml, uid, clamp, totalLevel, profBonus, classFeatureList, classFeaturesGainedAt, classCasterType, classSpellAbility, computeSpellSlots, maxHp, fullMaxHp, syncHitDice, computeSpeed, ordinal, classEntryOf } from "../core/helpers.js";
+import { fmtMod, ce, escapeHtml, uid, clamp, totalLevel, profBonus, classFeatureList, classFeaturesGainedAt, classCasterType, classSpellAbility, computeSpellSlots, maxHp, fullMaxHp, featHpOnUndo, syncHitDice, computeSpeed, ordinal, classEntryOf } from "../core/helpers.js";
 import { save } from "../core/state.js";
 import { syncInfusions } from "../core/artificer.js";
 import { syncPlans } from "../core/replicate.js";
@@ -314,6 +314,7 @@ export function undoLastLevelUp(c){
       if(sAt!==-1) sf.picks.spells[sAt] = rec.styleCantrip.out;
     }
     c.hp.max = Math.max(1, (Number(c.hp.max)||1) - rec.hpGain);
+    featHpOnUndo(c);
     // Level-up added the gain to current HP too, so take it back off, but
     // never knock a conscious character down to 0 just by undoing.
     var cur = Number(c.hp.current)||0;

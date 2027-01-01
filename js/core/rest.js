@@ -15,6 +15,7 @@ import { endWildShape, omenOnLongRest, dragonShapeOnShortRest, wildShapeOnShortR
 import { tirelessRest } from "./ranger.js";
 import { sorcerousRestoration, fontOnLongRest, lunarOnLongRest } from "./sorcerer.js";
 import { resilienceOnRest, restWaitOnLongRest } from "./warlock.js";
+import { speechOnRest } from "./feats-2024.js";
 import { surgesOnRest, portentOnLongRest, scrollsOnLongRest } from "./wizard.js";
 import { infusionsOnLongRest, elixirsOnLongRest, tinkerItemsOnLongRest } from "./artificer.js";
 import { plansOnLongRest } from "./replicate.js";
@@ -32,6 +33,7 @@ function powerSurges(c){
    What came of it, for the log (shortRestNote):
    {pactRestored, restored: resource names, ended: effects and boons,
     resilience: Celestial Resilience's {self, others} or null,
+    speech: Inspiring Leader's temporary hit points or 0,
     sorceryPoints: Sorcerous Restoration's, tireless: the new exhaustion
     level or null}. */
 export function shortRest(c){
@@ -47,15 +49,19 @@ export function shortRest(c){
   var surges = powerSurges(c);
   if(surges) surgesOnRest(c, "short", surges.max);
   out.resilience = resilienceOnRest(c);
+  out.speech = speechOnRest(c);
   out.sorceryPoints = sorcerousRestoration(c);
   out.tireless = tirelessRest(c);
   return out;
+}
+function speechNote(r){
+  return r.speech ? " Inspiring Leader: " + r.speech + " temporary HP each, for you and up to five allies." : "";
 }
 export function shortRestNote(r){
   return "Spend hit dice as needed to heal." +
     (r.pactRestored ? " Pact slots restored." : "") +
     (r.restored.length ? " Restored: " + r.restored.join(", ") + "." : "") +
-    (r.resilience ? " Celestial Resilience: " + r.resilience.self + " temporary HP, " + r.resilience.others + " for up to five creatures." : "") +
+    (r.resilience ? " Celestial Resilience: " + r.resilience.self + " temporary HP, " + r.resilience.others + " for up to five creatures." : "") + speechNote(r) +
     (r.sorceryPoints ? " Sorcerous Restoration: " + r.sorceryPoints + " sorcery points." : "") +
     (r.ended.length ? " Ended: " + r.ended.join(", ") + "." : "") +
     (r.tireless!==null ? " Tireless: exhaustion down to level " + r.tireless + "." : "");
@@ -68,8 +74,8 @@ export function shortRestNote(r){
    card: {healed: hit points the rest gave, recovered: hit dice,
    exhaustion: the new level or null, conditionsEnded: names,
    items: {recharged, ended}, omen, inspired, foretold: true for a
-   diviner (new Portent dice to roll), elixirs, tinkered, scrolls: Master Scrivener's scroll
-   gone unread}. */
+   diviner (new Portent dice to roll), elixirs, tinkered, scrolls: Master
+   Scrivener's scroll gone unread, speech: as for a short rest}. */
 export function longRest(c, opts){
   var endConditions = (opts && opts.endConditions) || [];
   var out = {};
@@ -114,6 +120,7 @@ export function longRest(c, opts){
   delete c.stoneGone;
   out.foretold = portentOnLongRest(c);
   resilienceOnRest(c);
+  out.speech = speechOnRest(c);
   restWaitOnLongRest(c);
   fontOnLongRest(c);
   lunarOnLongRest(c);
@@ -136,6 +143,7 @@ export function longRestNote(r){
     (r.omen ? " Cosmic Omen: " + r.omen + "." : "") +
     (r.inspired ? " Resourceful: you have Heroic Inspiration." : "") +
     (r.foretold ? " Portent: roll your new dice on Vitals." : "") +
+    speechNote(r) +
     (r.exhaustion!==null ? " Exhaustion down to level " + r.exhaustion + " (with food and drink)." : "") +
     (r.conditionsEnded.length ? " Conditions ended: " + r.conditionsEnded.join(", ") + "." : "");
 }

@@ -27,7 +27,7 @@ const fighter = (hp, extra) => char([{ name: "Fighter", level: 5 }], hp, extra);
 test("shortRest: nothing spent, nothing to say", () => {
   const c = fighter({ max: 44, current: 44 });
   const r = H.shortRest(c);
-  assert.deepEqual(r, { pactRestored: false, restored: [], ended: [], resilience: null, sorceryPoints: 0, tireless: null });
+  assert.deepEqual(r, { pactRestored: false, restored: [], ended: [], resilience: null, speech: 0, sorceryPoints: 0, tireless: null });
   assert.equal(H.shortRestNote(r), "Spend hit dice as needed to heal.");
 });
 

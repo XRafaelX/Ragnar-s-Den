@@ -12,10 +12,10 @@ import { renderAll } from "../sheet.js";
 import { openInfoModal } from "../../ui/info-modal.js";
 import { FEATS_CATALOG } from "../../data/feats.js";
 import { FEATURE_SOURCES, FEAT_CATEGORIES, getCustom, getCustomEntry, saveCustom, deleteCustom, customNameProblem, charactersWithCustom, characterHasCustom, addCustomToCharacter, linkCharacterCopy } from "../../core/custom-features.js";
-import { escapeHtml, uid } from "../../core/helpers.js";
+import { escapeHtml, uid, giveFeatPicks } from "../../core/helpers.js";
 import { facts, textField, homebrewShell, pickerField, previewCard } from "../../ui/homebrew-form.js";
 import { save } from "../../core/state.js";
-import { featHasPicks, featNeedsChoice, emptyPicks, applyFeatPicks } from "../../core/feat-picks.js";
+import { featHasPicks, featNeedsChoice, emptyPicks } from "../../core/feat-picks.js";
 import { giveFeatReason } from "../../core/feats-2024.js";
 import { openFeatPicksModal } from "../../ui/feat-picks.js";
 import { session, block, closeInfo, closeCompendium, customBar } from "./shared.js";
@@ -141,9 +141,9 @@ function giveRow(body, alreadyHas, onGive, blocked){
 
 /* Stays open so several can be added in a row; the list marks what the
    character already has. */
-function gave(name){
+function gave(name, hp){
   playAdd();
-  showActionToast("Added "+name+" to "+targetName()+".");
+  showActionToast("Added "+name+" to "+targetName()+"."+(hp ? " +"+hp+" maximum hit points." : ""));
   afterCustomChange();
 }
 
@@ -159,7 +159,7 @@ function showFeat(feat){
     block(body, "", "<p class='cmp-lead'>"+escapeHtml(feat.summary||"")+"</p>"+facts(rows));
     block(body, "Full description", "<p class='cmp-desc'>"+escapeHtml(feat.description||"")+"</p>");
     giveRow(body, session.giveTarget && !feat.repeatable && hasFeatNamed(session.giveTarget, feat.name), function(){
-      var entry = feat.custom && getCustomEntry("feat", feat.id);
+      var entry = feat.custom && getCustomEntry("feat", feat.id), hp = 0;
       if(entry) addCustomToCharacter("feat", session.giveTarget, entry);
       else {
         if(!session.giveTarget.feats) session.giveTarget.feats = [];
@@ -172,10 +172,10 @@ function showFeat(feat){
         if(featHasPicks(feat)){
           var target = session.giveTarget;
           if(featNeedsChoice(feat)) openFeatPicksModal(target, copy, function(){ save(); afterCustomChange(); });
-          else { applyFeatPicks(target, copy, emptyPicks(feat)); save(); }
+          else { hp = giveFeatPicks(target, copy, emptyPicks(feat)); save(); }
         }
       }
-      gave(feat.name);
+      gave(feat.name, hp);
     }, session.giveTarget && giveFeatReason(session.giveTarget, feat));
   });
 }

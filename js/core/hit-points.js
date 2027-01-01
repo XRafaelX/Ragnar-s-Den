@@ -2,7 +2,7 @@
    What taking damage, healing and spending a hit die do to a character,
    step by step in the rules' order. The HP card on the Vitals tab calls
    these, then saves and draws; nothing here touches the page. */
-import { clamp, mod } from "./basics.js";
+import { clamp, mod, totalLevel } from "./basics.js";
 import { maxHp } from "./vitals.js";
 import { wardAbsorb } from "./wizard.js";
 import { wildShapeDamage } from "./druid.js";
@@ -12,6 +12,7 @@ import { addCondition } from "./conditions.js";
 import { spendHitDie, hitDieHealing } from "./character-resources.js";
 import { abilityScore } from "./ability-scores.js";
 import { vesselHitDieBonus, useVesselBonus } from "./warlock.js";
+import { applyFeatPicks, revertFeatPicks } from "./feat-picks.js";
 
 /* Take n damage. What happened, for the HP card:
    {reached: "ward" (the Arcane Ward soaked all of it), "form" (a Wild
@@ -90,4 +91,57 @@ export function spendHitDieToHeal(c, size, roll){
   useVesselBonus(c);
   c.hp.current = clamp(c.hp.current+healed, 0, maxHp(c));
   return {die: die, roll: rolled, conMod: conMod, healed: healed, vessel: vessel, durable: healed - vessel > Math.max(1, rolled+conMod)};
+}
+
+/* ---- A feat's Constitution ----
+   Raising CON enough to change its modifier changes the hit point maximum
+   by 1 for every level. The wizard and the level-up work that into the hit
+   points themselves. A feat added or removed on the sheet does it here,
+   remembered on the feat as applied.conHp = {mod, level}: the modifier it
+   raised and the level it was added at. (Feats added before 2027-01-01 have
+   none, so removing one leaves the hit points its player set by hand.) */
+function conMod(c){ return mod(Number(c.abilities.con)||10); }
+/* The maximum by n, and the hit points you have with it. 0 hit points stay
+   0, and a Wild Shape form's are its own. */
+function changeMaxHp(c, n){
+  c.hp.max = Math.max(1, (Number(c.hp.max)||1) + n);
+  if(c.wildShape && !c.wildShape.own) return;
+  var cur = Number(c.hp.current)||0;
+  c.hp.current = Math.min(n > 0 && cur > 0 ? cur + n : cur, maxHp(c));
+}
+/* applyFeatPicks for a feat added on the sheet. The hit points it gave. */
+export function giveFeatPicks(c, feat, picks){
+  var was = conMod(c), before = feat.applied, old = before && before.conHp;
+  applyFeatPicks(c, feat, picks);
+  var up = conMod(c) - was, gain = up * totalLevel(c);
+  if(gain) changeMaxHp(c, gain);
+  // (A level-up's feat whose picks are finished later keeps none: its hit
+  // points are the level-up's.)
+  if(feat.applied && feat.applied.abilities.con && (up || old || !before))
+    feat.applied.conHp = {mod: (old ? old.mod : 0) + up, level: old && !up ? old.level : totalLevel(c)};
+  return gain;
+}
+/* The hit points removing this feat takes back. */
+export function featHpBack(c, feat){
+  var a = feat && feat.applied, raised = a && a.conHp && a.abilities && a.abilities.con;
+  if(!raised) return 0;
+  return (conMod(c) - mod((Number(c.abilities.con)||10) - raised)) * totalLevel(c);
+}
+/* revertFeatPicks for a feat removed on the sheet. */
+export function takeFeatBack(c, feat){
+  var back = featHpBack(c, feat);
+  revertFeatPicks(c, feat);
+  if(back) changeMaxHp(c, -back);
+}
+/* A level undone that was gained before the feat was added: that level's
+   own hit points don't have the feat's part, so it goes here. */
+export function featHpOnUndo(c){
+  var level = totalLevel(c), off = 0;
+  (c.feats||[]).forEach(function(f){
+    var h = f.applied && f.applied.conHp;
+    if(!h || !(h.level > level)) return;
+    off += h.mod * (h.level - level);
+    h.level = level;
+  });
+  if(off) c.hp.max = Math.max(1, (Number(c.hp.max)||1) - off);
 }

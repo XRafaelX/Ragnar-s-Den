@@ -1,7 +1,8 @@
 import { ABILITIES, SKILLS } from "../data/abilities-skills.js";
-import { mod, fmtMod, ce, isProficientWithWeapon, spellHeldBy, profBonus } from "../core/helpers.js";
+import { mod, fmtMod, ce, isProficientWithWeapon, spellHeldBy, profBonus, giveFeatPicks } from "../core/helpers.js";
 import { themedPicker } from "./themed-picker.js";
 import { openInfoModal } from "./info-modal.js";
+import { showActionToast } from "./toast.js";
 import { WEAPON_GROUPS, WEAPON_DATA } from "../data/weapons.js";
 import { SPELL_DATA } from "../data/spells.js";
 import {
@@ -589,7 +590,11 @@ export function openFeatPicksModal(c, feat, onDone){
       problem.textContent = why;
     }
     function close(){ document.getElementById("info-modal-close").click(); }
-    apply.addEventListener("click", function(){ applyFeatPicks(c, feat, picks); close(); onDone(); });
+    apply.addEventListener("click", function(){
+      var hp = giveFeatPicks(c, feat, picks);
+      close(); onDone();
+      if(hp) showActionToast("Your Constitution modifier went up: +" + hp + " maximum hit points.");
+    });
     manual.addEventListener("click", function(){
       if(!feat.picks) feat.picks = {ability: "", skills: [], expertise: [], weapons: [], spells: [], tools: [], languages: []};
       feat.picks.manual = true;

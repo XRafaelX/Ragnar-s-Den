@@ -1,6 +1,6 @@
 import { featListLabel } from "../../ui/feat-list.js";
 import { save } from "../../core/state.js";
-import { getAllCharacterFeatures, unseenUnlockCount, maxHp, fmtMod } from "../../core/helpers.js";
+import { getAllCharacterFeatures, unseenUnlockCount, maxHp, fmtMod, giveFeatPicks, takeFeatBack, featHpBack } from "../../core/helpers.js";
 import { performRoll } from "../../dice/dice.js";
 import { makeCard, renderAll } from "../sheet.js";
 import { openFeatEditor } from "./feat-picker.js";
@@ -13,7 +13,7 @@ import { renderPlansCard } from "./plans.js";
 import { renderInvocationsCard } from "./invocations.js";
 import { renderOptionSetCards } from "./class-options.js";
 import { renderClassPicksCard } from "./class-picks.js";
-import { featPicksPending, featAppliedSummary, revertFeatPicks, featHasPicks, featNeedsChoice, applyFeatPicks,
+import { featPicksPending, featAppliedSummary, featHasPicks, featNeedsChoice,
   backgroundFeatMissing, backgroundFeatCopy, backgroundFeatPicks, backgroundFeatLabel, campaignFeatMissing, campaignFeatCopy, featDef, emptyPicks,
   originFeatMissing, originFeatCopy } from "../../core/feat-picks.js";
 import { themedPicker } from "../../ui/themed-picker.js";
@@ -388,10 +388,11 @@ function featureSheetActions(c, item){
       }});
     sheetActions.push({label: "Remove", danger: true, title: "Remove feat",
       run: function(){
-        var takesBack = featAppliedSummary(item.featObj);
+        var hpBack = featHpBack(c, item.featObj);
+        var takesBack = [featAppliedSummary(item.featObj), hpBack ? hpBack + " maximum hit points" : ""].filter(Boolean).join(" and ");
         confirmDialog("Remove feat " + item.name + "?", "Are you sure you want to remove this feat from " + (c.name || "this character") + "?" +
           (takesBack ? " This also takes back " + takesBack + "." : ""), function(){
-          revertFeatPicks(c, item.featObj);
+          takeFeatBack(c, item.featObj);
           c.feats = c.feats.filter(function(f){ return f !== item.featObj; });
           // Without Tough the max may drop below current HP.
           c.hp.current = Math.min(Number(c.hp.current)||0, maxHp(c));
@@ -426,7 +427,7 @@ function backgroundFeatOffer(c, owed){
       c.feats.push(copy);
       // Nothing to choose: applied at once. Otherwise its picks are
       // asked for now; closing the picker leaves the Choose prompt.
-      if(featHasPicks(def) && !featNeedsChoice(def)) applyFeatPicks(c, copy, backgroundFeatPicks(c.background, name));
+      if(featHasPicks(def) && !featNeedsChoice(def)) giveFeatPicks(c, copy, backgroundFeatPicks(c.background, name));
       save(); renderAll(); playAdd();
       if(featNeedsChoice(def)) openFeatPicksModal(c, copy, function(){ save(); renderAll(); });
     });
@@ -455,7 +456,7 @@ function campaignFeatOffer(c, camp){
       var def = featDef(name), copy = campaignFeatCopy(def, camp.campaign, 1);
       if(!c.feats) c.feats = [];
       c.feats.push(copy);
-      if(featHasPicks(def) && !featNeedsChoice(def)) applyFeatPicks(c, copy, emptyPicks(def));
+      if(featHasPicks(def) && !featNeedsChoice(def)) giveFeatPicks(c, copy, emptyPicks(def));
       save(); renderAll(); playAdd();
       if(featNeedsChoice(def)) openFeatPicksModal(c, copy, function(){ save(); renderAll(); });
     });
@@ -485,7 +486,7 @@ function originFeatOffer(c, origin){
       var def = featDef(name), copy = originFeatCopy(def, c.background);
       if(!c.feats) c.feats = [];
       c.feats.push(copy);
-      if(featHasPicks(def) && !featNeedsChoice(def)) applyFeatPicks(c, copy, emptyPicks(def));
+      if(featHasPicks(def) && !featNeedsChoice(def)) giveFeatPicks(c, copy, emptyPicks(def));
       save(); renderAll(); playAdd();
       if(featNeedsChoice(def)) openFeatPicksModal(c, copy, function(){ save(); renderAll(); });
     }

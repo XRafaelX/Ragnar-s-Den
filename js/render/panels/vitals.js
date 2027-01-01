@@ -43,6 +43,11 @@ function resourceRow(key){
   return document.querySelector('.res-row[data-res="'+CSS.escape(key)+'"]');
 }
 
+/* Inspiring Leader after a rest: yours is on the sheet, your allies need the
+   number. */
+function speechToast(n, delay){
+  if(n) setTimeout(function(){ showActionToast("Inspiring Leader: " + n + " temporary HP each, for you and up to five allies."); }, delay);
+}
 /* How much of each class resource is used, to see what a rest gave back. */
 function resourceUse(c){
   var used = {};
@@ -732,11 +737,13 @@ function renderRestCard(c){
   // (What a rest does: js/core/rest.js. Here: the log, the scene, the sound.)
   shortRestBtn.addEventListener("click", function(){
     var before = resourceUse(c);
-    logRoll("Short rest taken", shortRestNote(shortRest(c)));
+    var rested = shortRest(c);
+    logRoll("Short rest taken", shortRestNote(rested));
     save(); renderAll();
     restScene("short");
     playShortRest();
     showRefilled(c, before, 400);
+    speechToast(rested.speech, 400);
   });
   restRow.appendChild(shortRestBtn);
 
@@ -761,6 +768,7 @@ function renderRestCard(c){
         playLongRest();
         if(rested.healed > 0) setTimeout(function(){ flashHpNum("hp-heal"); }, 1300);
         showRefilled(c, before, 1300);
+        speechToast(rested.speech, 1300);
         var ragePips = document.querySelector(".rage-pips");
         if(ragePips) pipsRefilled(ragePips, ragePips.children.length - ragesBefore, ragePips.children.length, 1300);
         // A cleric, druid, paladin, wizard or artificer picks today's

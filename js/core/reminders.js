@@ -31,6 +31,7 @@ import { invocationDef, invocationLabel } from "../data/invocations.js";
 import { featDef } from "./feat-picks.js";
 import { RACE_DATA, RACE_TRAIT_REMINDS } from "../data/race-data.js";
 import { totalLevel } from "./basics.js";
+import { speechTempHp } from "./feats-2024.js";
 
 export var REMIND_GROUPS = [
   {when: "bonus", label: "Bonus actions"},
@@ -108,7 +109,8 @@ export function characterReminders(c){
   (c.feats||[]).forEach(function(f){
     var d = featDef(f.name), r = d && d.remind;
     if(!r || out.some(function(x){ return x.name===d.name; })) return;
-    out.push({name: d.name, when: r.when, line: r.line, text: d.description, level: 21, source: "Feat"});
+    // ({speech}: Inspiring Leader's number, worked out.)
+    out.push({name: d.name, when: r.when, line: r.line.replace("{speech}", speechTempHp(c)), text: d.description, level: 21, source: "Feat"});
   });
   // By the level they come at, class and subclass features mixed.
   return out.sort(function(a, b){ return a.level - b.level; });

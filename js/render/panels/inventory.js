@@ -15,7 +15,7 @@ import { smiteButtons, sheetTop, lead as sheetLead, sheetButton } from "./paladi
 import { smiteSpellChips } from "./smite-spells.js";
 import { hitDicePools, spendHitDie } from "../../core/character-resources.js";
 import { totalLevel } from "../../core/basics.js";
-import { cunningStrike, resourceLeft as resLeft, surprisingStrikes, isRogue2024, brutalStrike, frenzyDice, weaponAbility, fmtMod, escapeHtml, mod, profBonus, maxHp, weaponAttackBonus, weaponDamageBonus, weaponDamageDice, unarmedStrike, divineFury, parseDiceNotation, tryEquip, handsInUse, itemHands, equipProblems, chosenWeaponFeature, isMagicWeapon, isProficientWithArmor, armorStrengthShortfall, powerAttackFeat, powerAttackOn, canShillelagh, shillelaghOn, shillelaghAbilities, setShillelagh, effectOn, isRangedWeapon, attackRollMode, thrownAttack, offHandAttack, dualWieldHands, swapHands, otherBladeAttack, revenantBladeApplies, reaperDex, insideWound, canHoldStackInBothHands, stackInBothHands, setBothHands, draconicBreath, breathDcFormula, breathUsesText, characterResources, armorPenalty, hasFeat, combineRolls, conditionRolls, effectRolls, hasDedicatedWeapon, dedicateProblem, hasBlessedStrikes, critRange, firearmStats, firearmRepair, loadedRound, gunslingerHitDice, roundRigged, calibratedSights, canEnchant, enchantmentOf, giantsMightDie, psionicStrike, classLevelOf, sneakAttack, sneakAttackWeapon, psychicBlades, soulknifeDie, elementalCleaver, barbarianNaturalWeapons, BEAST_FORMS, setDedicatedWeapon, isMonkWeapon, unwaveringMark, ferociousChargerDc, sunBolts, isKenseiWeapon, sharpenBonus, kiLeft, spendKi, martialArtsDie, rangerHitDice, clericHitDice, druidHitDice, warlockHitDice, hasPactOfTheBlade, spendSpellSlot, bardHitDice, bladeFlourish, spendResource, isMonk2024, kiSaveDc, kiAction, kiWord, kiActionProblem, payKiAction, flurryStrikes, canStunWith, grappleShoveDc, isMonkWeaponFor, martialArtsDieAt } from "../../core/helpers.js";
+import { cunningStrike, resourceLeft as resLeft, surprisingStrikes, isRogue2024, brutalStrike, frenzyDice, weaponAbility, fmtMod, escapeHtml, mod, profBonus, maxHp, weaponAttackBonus, weaponDamageBonus, weaponDamageDice, unarmedStrike, divineFury, parseDiceNotation, tryEquip, handsInUse, itemHands, equipProblems, chosenWeaponFeature, isMagicWeapon, isProficientWithArmor, armorStrengthShortfall, powerAttackFeat, powerAttackOn, canShillelagh, shillelaghOn, shillelaghAbilities, setShillelagh, effectOn, isRangedWeapon, attackRollMode, thrownAttack, offHandAttack, dualWieldHands, swapHands, otherBladeAttack, revenantBladeApplies, reaperDex, insideWound, canHoldStackInBothHands, stackInBothHands, setBothHands, draconicBreath, breathDcFormula, dcSum, breathUsesText, characterResources, armorPenalty, hasFeat, combineRolls, conditionRolls, effectRolls, hasDedicatedWeapon, dedicateProblem, hasBlessedStrikes, critRange, firearmStats, firearmRepair, loadedRound, gunslingerHitDice, roundRigged, calibratedSights, canEnchant, enchantmentOf, giantsMightDie, psionicStrike, classLevelOf, sneakAttack, sneakAttackWeapon, psychicBlades, soulknifeDie, elementalCleaver, barbarianNaturalWeapons, BEAST_FORMS, setDedicatedWeapon, isMonkWeapon, unwaveringMark, ferociousChargerDc, sunBolts, isKenseiWeapon, sharpenBonus, kiLeft, spendKi, martialArtsDie, rangerHitDice, clericHitDice, druidHitDice, warlockHitDice, hasPactOfTheBlade, spendSpellSlot, bardHitDice, bladeFlourish, spendResource, isMonk2024, kiSaveDc, kiAction, kiWord, kiActionProblem, payKiAction, flurryStrikes, canStunWith, grappleShoveDc, isMonkWeaponFor, martialArtsDieAt } from "../../core/helpers.js";
 import { ARMOR_DATA, armorDataOf, armorAcText } from "../../data/armor.js";
 import { renderArmorModelCard, renderElixirCard } from "./artificer.js";
 import { showActionToast } from "../../ui/toast.js";
@@ -34,7 +34,7 @@ import { magicItemDef, magicItemActive, ringRefuelLevels, ringRefuel, needsAttun
 import { pipChanged, pipsRefilled, flash } from "../../ui/fx.js";
 import { abilityScore } from "../../core/ability-scores.js";
 import { weaponDataOf } from "../../data/weapons.js";
-import { savageFollowUp, joinFollowUp, hasBattleMedic, isHealersKit, healingRerollAdjust, healSelf, brawlerRerolls, hasHealer2014 } from "../../core/feats-2024.js";
+import { savageFollowUp, joinFollowUp, hasBattleMedic, isHealersKit, healingRerollAdjust, healSelf, brawlerRerolls, hasHealer2014, dragonFearDc } from "../../core/feats-2024.js";
 
 var DAMAGE_TYPES = ["Slashing","Piercing","Bludgeoning","Acid","Cold","Fire","Force","Lightning","Necrotic","Poison","Psychic","Radiant","Thunder"];
 var ARMOR_CATEGORIES = [
@@ -1323,9 +1323,18 @@ function blessedStrikesButton(c, name){
    Metallic dragonborn of level 5+ also has its second breath here. */
 var SAVE_NAMES = {DEX: "Dexterity", CON: "Constitution", STR: "Strength"};
 function renderBreathCard(c, b){
-  var res = characterResources(c);
+  var res = characterResources(c), fear = dragonFearDc(c);
   var card = document.createElement("div");
   card.className = "ff-item-card inv-item-card is-equipped inv-breath-card";
+  var buttons = [{html: makeDicesSvg() + "Damage " + b.dice + "d" + b.die, title: "Roll the damage and use one breath",
+    roll: function(){ performRoll(b.die, b.dice, 0, "none", "Breath Weapon: Damage (" + b.damage + ")"); }}];
+  // Dragon Fear: a roar instead, for a use of the breath. Nothing to roll,
+  // the creatures save.
+  if(fear) buttons.push({html: "Roar · WIS DC " + fear, title: "Dragon Fear: use one breath to frighten creatures you choose within 30 feet",
+    roll: function(){
+      logRoll("Dragon Fear", "Each creature you choose within 30 ft: Wisdom save DC " + fear + " or frightened of you for 1 minute. It can save again when it takes damage.");
+      showActionToast("Roar: Wisdom save DC " + fear + " or frightened for 1 minute.");
+    }});
   breathBlock(card, c, res.find(function(r){ return r.key==="race:breath_weapon"; }), {
     name: "Breath Weapon",
     line: [b.damage, b.area, b.save + " save DC " + b.dc, b.attack ? "In place of one attack" : "Action"],
@@ -1334,10 +1343,11 @@ function renderBreathCard(c, b){
       "Each creature in the area makes a " + SAVE_NAMES[b.save] + " saving throw: it takes " + b.dice + "d" + b.die + " " + b.damage.toLowerCase() + " damage on a fail, half as much on a success.",
       "Save DC " + b.dc + " = " + breathDcFormula(b) + ".",
       breathUsesText(b) + ".",
-      b.next ? "The damage grows to " + b.next.dice + "d" + b.die + " at level " + b.next.level + "." : ""
+      b.next ? "The damage grows to " + b.next.dice + "d" + b.die + " at level " + b.next.level + "." : "",
+      fear ? "Roar (Dragon Fear): spend a use to roar instead. Each creature you choose within 30 feet makes a Wisdom saving throw or is frightened of you for 1 minute. It succeeds if it can't hear or see you, and it can save again when it takes damage." : "",
+      fear ? "Roar save DC " + fear + " = " + dcSum(b.pb, fear - 8 - b.pb, "Charisma") + "." : ""
     ],
-    buttons: [{html: makeDicesSvg() + "Damage " + b.dice + "d" + b.die, title: "Roll the damage and use one breath",
-      roll: function(){ performRoll(b.die, b.dice, 0, "none", "Breath Weapon: Damage (" + b.damage + ")"); }}]
+    buttons: buttons
   });
   if(b.metallic){
     var sep = document.createElement("div");

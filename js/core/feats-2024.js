@@ -11,7 +11,8 @@
    Rerolls rolls a 1 again (the new roll stands). */
 import { usesRules2024, featDef, featRequiresReason } from "./feat-picks.js";
 import { hasFeat } from "./vitals.js";
-import { profBonus, totalLevel } from "./basics.js";
+import { mod, profBonus, totalLevel } from "./basics.js";
+import { abilityScore } from "./ability-scores.js";
 
 /* Whether the character plays by the 2024 character rules (kept with
    the Origin feat code in feat-picks.js). */
@@ -72,6 +73,32 @@ export function savageReroll(die, qty, had, rng){
   var now = vals.reduce(function(a, b){ return a + b; }, 0);
   var gain = Math.max(0, now - had);
   return {bonus: gain, log: "Savage Attacker [" + vals.join(", ") + "], " + (gain ? "kept the new roll" : "kept the first roll")};
+}
+
+/* ---- Dragon Fear (Xanathar's Guide) ---- */
+/* The roar's Wisdom save DC, or 0 without the feat. It spends a use of the
+   Breath Weapon, so its button is on that card (Inventory tab). */
+export function dragonFearDc(c){
+  return hasFeat(c, "Dragon Fear") ? 8 + profBonus(c) + mod(abilityScore(c, "cha")) : 0;
+}
+
+/* ---- Inspiring Leader (2014 and 2024) ---- */
+/* The temporary hit points its speech gives to each of up to six creatures,
+   you too: the character level plus Charisma, or the ability the 2024 feat
+   raised. 0 without the feat. */
+export function speechTempHp(c){
+  return (c.feats||[]).reduce(function(most, f){
+    var name = (f.name||"").toLowerCase();
+    if(name!=="inspiring leader" && name!=="inspiring leader (2024)") return most;
+    var key = (name==="inspiring leader (2024)" && f.picks && f.picks.ability) || "cha";
+    return Math.max(most, totalLevel(c) + mod(abilityScore(c, key)));
+  }, 0);
+}
+/* At the end of a rest: yours, keeping the higher. What each one gets. */
+export function speechOnRest(c){
+  var n = speechTempHp(c);
+  if(n > (Number(c.hp.temp)||0)) c.hp.temp = n;
+  return n;
 }
 
 /* ---- Healer (2024) ---- */
