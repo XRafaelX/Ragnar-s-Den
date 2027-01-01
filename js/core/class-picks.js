@@ -69,7 +69,8 @@ import { totalLevel } from "./basics.js";
                  class's spells of that level already on the sheet
        grant     (spell) how the spell is had: "known" (the default for a
                  cantrip), "prepared" (always prepared, not counted) or
-                 "mastery" (still prepared as usual; Spell Mastery)
+                 "mastery" (Spell Mastery: prepared as usual in 2014,
+                 always prepared in 2024)
        ability   (spell) the ability it is cast with, for a class that
                  has none of its own (Giant's Power: "wis")
        initial   (spell) what a slot never filled starts on (a 2024 High

@@ -64,7 +64,7 @@ export function characterResources(c){
         perSpell.forEach(function(name){
           var k = key+":"+slug(name);
           list.push({key: k, name: r.perSpell.name.replace("{spell}", name), source: d.source, pool: false,
-            hint: r.perSpell.hint.replace("{spell}", name), max: 1, used: clamp(Number((c.resourcesUsed||{})[k])||0, 0, 1), reset: r.reset(lv)});
+            hint: r.perSpell.hint.replace("{spell}", name), casts: [name], max: 1, used: clamp(Number((c.resourcesUsed||{})[k])||0, 0, 1), reset: r.reset(lv)});
         });
         return;
       }
@@ -87,6 +87,8 @@ export function characterResources(c){
       // breath, which a minute brings back.)
       if(r.place) list[list.length - 1].place = r.place;
       if(r.every) list[list.length - 1].every = r.every;
+      // (What a use casts without a slot, for the Cast button.)
+      if(r.casts) list[list.length - 1].casts = typeof r.casts==="function" ? r.casts(c, lv) : r.casts;
     });
   });
   // Race traits with uses (Relentless Endurance, Fey Step), from the
@@ -130,22 +132,25 @@ export function characterResources(c){
         max: max, used: clamp(Number((c.resourcesUsed||{})[key])||0, 0, max),
         reset: r.reset(0), roll: roll, initiativeRegain: r.initiativeRegain ? (r.initiativeAmount || max) : 0
       });
+      if(r.casts) list[list.length - 1].casts = r.casts(feat);
+      if(r.castsRituals) list[list.length - 1].castsRituals = true;
     });
   });
   // A free cast of each spell a feat teaches (Shadow Touched's
-  // Invisibility, Telepathic's Detect Thoughts). Fey Touched's two keep
-  // the entries they have always had in FEAT_RESOURCES.
+  // Invisibility, Telepathic's Detect Thoughts), or its only casts
+  // (Svirfneblin Magic's "once"). Fey Touched's two and Magic Initiate's
+  // keep the entries they have always had in FEAT_RESOURCES.
   (c.feats||[]).forEach(function(feat){
     var def = featDef(feat.name);
-    if(!def || (FEAT_RESOURCES[feat.name]||[]).some(function(r){ return r.freeCast; })) return;
+    if(!def || (FEAT_RESOURCES[feat.name]||[]).some(function(r){ return r.freeCast || r.casts; })) return;
     featSpellEntries(def, feat.picks).forEach(function(e){
-      if(e.use!=="long" && e.use!=="short") return;
+      if(e.use!=="long" && e.use!=="short" && e.use!=="once") return;
       var key = "feat:" + slug(feat.name) + ":" + slug(e.name);
       if(list.some(function(x){ return x.key===key; })) return;
       list.push({
-        key: key, name: e.name + " (" + feat.name + ")", source: feat.name, pool: false,
-        hint: "Cast " + e.name + " once without a spell slot. Casting it with a slot you have doesn't use this.",
-        max: 1, used: clamp(Number((c.resourcesUsed||{})[key])||0, 0, 1), reset: e.use
+        key: key, name: e.name + " (" + feat.name + ")", source: feat.name, pool: false, casts: [e.name],
+        hint: "Cast " + e.name + " once without a spell slot" + (e.use==="once" ? ", at its lowest level." : ". Casting it with a slot you have doesn't use this."),
+        max: 1, used: clamp(Number((c.resourcesUsed||{})[key])||0, 0, 1), reset: e.use==="short" ? "short" : "long"
       });
     });
   });
@@ -158,7 +163,7 @@ export function characterResources(c){
     // (A forest gnome's Speak with Animals: proficiency bonus times a long rest.)
     var uses = e.use==="pb" ? m.pb : 1;
     list.push({
-      key: key, name: e.name + " (" + e.feature + ")", source: raceSource(c), pool: false,
+      key: key, name: e.name + " (" + e.feature + ")", source: raceSource(c), pool: false, casts: [e.name], trait: e.feature, castAt: e.at || 0,
       hint: "Cast " + e.name + (uses > 1 ? " without a spell slot." : " once without a spell slot.") + (e.slots ? " Casting it with a slot you have doesn't use this." : ""),
       max: uses, used: clamp(Number((c.resourcesUsed||{})[key])||0, 0, uses), reset: e.use==="pb" ? "long" : e.use
     });

@@ -309,16 +309,17 @@ var NOTE_BY_KIND = {
    entries ({name, data, level, kind, source, feature, note}). */
 export function invocationSpells(c){
   var out = [];
-  function add(name, kind, source, feature, note){
+  function add(name, kind, source, feature, note, ritual){
     if(!name || out.some(function(x){ return x.name===name; })) return;
     var data = SPELL_DATA[catalogSpellName(name)] || null;
     out.push({name: name, data: data, level: data ? data.level : 0, kind: kind, source: source, feature: feature, note: note, className: "Warlock"});
+    if(ritual) out[out.length - 1].ritual = true;
   }
   (c.classes||[]).forEach(function(cl){
     if(cl.name!=="Warlock") return;
     var boon = (Number(cl.level)||1) >= 3 && pactBoonDef(cl.pactBoon);
     if(boon){
-      (boon.spells||[]).forEach(function(s){ add(s.name, s.kind, "Pact Boon", boon.name, s.note); });
+      (boon.spells||[]).forEach(function(s){ add(s.name, s.kind, "Pact Boon", boon.name, s.note, s.ritual); });
       (cl.pactSpells||[]).forEach(function(n){ add(n, "known", "Pact Boon", boon.name, "From your Book of Shadows: cast it at will while the book is on you. It counts as a warlock spell."); });
     }
     knownInvocations(cl).forEach(function(e){
@@ -356,6 +357,9 @@ export function invocationResources(c, m){
       add("inv:" + inv.name + ":" + s.name, s.name + " (" + invocationLabel(inv.name) + ")", "Invocation",
         s.kind==="slot" ? "Cast " + s.name + " once with a warlock spell slot. It comes back on a long rest." : "Cast " + s.name + " once without a spell slot. It comes back on a long rest.",
         1, "long");
+      // (For the Cast button; `castSlot`: it costs a warlock slot as well.)
+      out[out.length - 1].casts = [s.name];
+      if(s.kind==="slot") out[out.length - 1].castSlot = true;
     });
   }
   (c.classes||[]).forEach(function(cl){

@@ -1,0 +1,22 @@
+
+/* Swipe to remove (js/ui/swipe-remove.js): a list card slides sideways over
+   a red strip that fills the gap. Nothing here shows until it's moving. */
+.swipe-card{
+  /* Sideways is ours, up and down scrolls the page. */
+  touch-action:pan-y;touch-action:pan-y pinch-zoom;
+  -webkit-user-select:none;user-select:none;
+}
+.swipe-list{position:relative;overflow-x:clip;}
+.swipe-list .swipe-card.swiping{position:relative;z-index:2;background:var(--parchment-dim);cursor:grabbing;transition:none;}
+.swipe-list .swipe-card.swiping.swipe-back{transition:transform .2s ease;}
+.swipe-under{
+  position:absolute;z-index:1;display:flex;align-items:center;justify-content:center;overflow:hidden;
+  border-radius:6px;white-space:nowrap;font-size:13px;font-weight:600;
+  color:#f2a9b6;background:color-mix(in srgb, var(--oxblood) 30%, var(--parchment));
+  transition:background-color .12s ease, color .12s ease;
+}
+.swipe-under.armed{color:#fff;background:var(--oxblood);}
+.swiping.swipe-back ~ .swipe-under{transition:width .2s ease, left .2s ease;}
+@media (prefers-reduced-motion: reduce){
+  .swipe-list .swipe-card.swiping.swipe-back, .swiping.swipe-back ~ .swipe-under{transition:none;}
+}

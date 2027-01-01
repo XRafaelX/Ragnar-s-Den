@@ -22,6 +22,7 @@ import { characterResources } from "./character-resources.js";
 import { optionSetDef } from "../data/class-options.js";
 import { WILD_SURGE } from "../data/wild-surge.js";
 import { SPELL_DATA } from "../data/spells.js";
+import { LUNAR_SPELLS } from "../data/resources.js";
 
 var POINTS = "Sorcerer:sorcery_points";
 function sorcererLevel(c){ return classLevelOf(c, "Sorcerer"); }
@@ -247,7 +248,7 @@ export function heartOfTheStorm(c){
 
 /* ---- Lunar Sorcery ---- */
 export var PHASES = ["Full Moon", "New Moon", "Crescent Moon"];
-export var LUNAR_SPELLS = {"Full Moon": "Shield", "New Moon": "Ray of Sickness", "Crescent Moon": "Color Spray"};
+export { LUNAR_SPELLS };
 export var LUNAR_SCHOOLS = {"Full Moon": "abjuration and divination", "New Moon": "enchantment and necromancy", "Crescent Moon": "illusion and transmutation"};
 export function lunarPhase(c){
   return origin(c, "Lunar Sorcery") ? c.lunarPhase || "" : "";
@@ -272,6 +273,12 @@ export function useLunarFree(c){
   c.lunarFree = c.lunarFree || {};
   c.lunarFree[c.lunarPhase] = true;
   return true;
+}
+/* The same from the Cast button, whichever phase the spell is of (the use
+   is spent there). */
+export function markLunarFree(c, spell){
+  c.lunarFree = c.lunarFree || {};
+  PHASES.forEach(function(p){ if(LUNAR_SPELLS[p].toLowerCase()===spell.trim().toLowerCase()) c.lunarFree[p] = true; });
 }
 /* Lunar Phenomenon: each phase's power once per long rest, then 5 points. */
 export function phenomenonSpent(c){

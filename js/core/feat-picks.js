@@ -112,18 +112,19 @@ export function featSpellOptions(def, picks, ctx){
 }
 /* Every spell the feat gives with these picks, as [{name, use}]: use is
    "long" or "short" (one free cast per rest), "atwill", "ritual" or
-   "known" (a cantrip). */
+   "known" (a cantrip). `limited`: never with a slot, so a class can still
+   learn the same spell (Svirfneblin Magic's). */
 export function featSpellEntries(def, picks){
   if(!def) return [];
   picks = picks || {};
   var out = [];
-  function add(name, use){
+  function add(name, use, limited){
     if(!name || out.some(function(e){ return e.name===name; })) return;
     var d = SPELL_DATA[name];
-    out.push({name: name, use: use || (d && d.level===0 ? "known" : "long")});
+    out.push(Object.assign({name: name, use: use || (d && d.level===0 ? "known" : "long")}, limited && {limited: true}));
   }
   (def.grantsSpells||[]).concat((def.grantsByOption && def.grantsByOption[picks.option]) || []).forEach(function(s){
-    if(typeof s==="string") add(s); else add(s.name, s.use);
+    if(typeof s==="string") add(s); else add(s.name, s.use, s.limited);
   });
   var groups = featSpellGroups(def, picks);
   (picks.spells||[]).forEach(function(name, i){

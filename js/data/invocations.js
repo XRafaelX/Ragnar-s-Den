@@ -153,7 +153,7 @@ export var PACT_BOONS = [
   {name:"Pact of the Blade", source:"PHB",
     summary:"Summon a magic melee weapon of any kind as an action. You're proficient with it.",
     text:"You can use your action to create a pact weapon in your empty hand, in any melee weapon form you choose each time. You are proficient with it while you wield it, and it counts as magical for overcoming resistance and immunity to nonmagical attacks and damage. It disappears if it's more than 5 feet from you for 1 minute, if you use this feature again, if you dismiss it (no action required) or if you die. With a 1-hour ritual you can bond a magic weapon to be your pact weapon instead, summoning it as an action."},
-  {name:"Pact of the Chain", source:"PHB", spells:[{name:"Find Familiar", kind:"known", note:"You can cast it as a ritual. It doesn't count against your spells known."}],
+  {name:"Pact of the Chain", source:"PHB", spells:[{name:"Find Familiar", kind:"known", ritual:true, note:"You can cast it as a ritual. It doesn't count against your spells known."}],
     summary:"Learn Find Familiar, with special forms (imp, pseudodragon, quasit, sprite).",
     text:"You learn the find familiar spell and can cast it as a ritual. It doesn't count against your spells known. Your familiar can take one of the normal forms or a special one: imp, pseudodragon, quasit, or sprite. When you take the Attack action, you can forgo one of your own attacks to let your familiar use its reaction to make one attack of its own."},
   {name:"Pact of the Tome", source:"PHB", spellPick:{count:3, level:0, label:"cantrips from any class"},

@@ -201,7 +201,8 @@ function closeRowMenus(){
 /* Enter or Space taps the row; the arrows go from row to row, and up from
    the first one back to the search. */
 function onRowKey(e){
-  if(e.key==="Enter" || e.key===" "){ e.preventDefault(); e.currentTarget.click(); return; }
+  // (Enter held down since the search doesn't press the row it landed on.)
+  if(e.key==="Enter" || e.key===" "){ e.preventDefault(); if(!e.repeat) e.currentTarget.click(); return; }
   if(e.key!=="ArrowDown" && e.key!=="ArrowUp") return;
   e.preventDefault();
   var rows = Array.prototype.slice.call(document.querySelectorAll("#catalog-list .catalog-row-left"));

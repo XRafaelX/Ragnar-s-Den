@@ -35,14 +35,26 @@
      card: "inventory" (a dragonborn's breath) or "wildshape" (the Circle
      of Dragons' breath, on the Wild Shape tab).
    every: what brings it back, in words, when it isn't a rest (the printed
-     sheet's "per minute" for the Circle of Dragons' breath in the shape). */
+     sheet's "per minute" for the Circle of Dragons' breath in the shape).
+   casts: the spells a use casts without a slot, which the Cast button on
+     the Spells tab offers (js/core/cast.js): their names, a feature's name
+     for any spell it gives ("Circle Spells"), or a function of (c, level),
+     or of the feat, giving the names. castsRituals: any ritual spell
+     that's prepared (Quick Ritual). */
 
 function atLeastOne(n){ return Math.max(1, n); }
 function always(value){ return function(){ return value; }; }
+/* Lunar Embodiment: the 1st-level spell of the current phase, once in each
+   phase (c.lunarFree). Waxing and Waning (sorcerer 6) changes the phase,
+   but another phase's spell is only free once you're in it. */
+export var LUNAR_SPELLS = {"Full Moon":"Shield", "New Moon":"Ray of Sickness", "Crescent Moon":"Color Spray"};
+function lunarSpells(c){
+  return LUNAR_SPELLS[c.lunarPhase] && !(c.lunarFree || {})[c.lunarPhase] ? [LUNAR_SPELLS[c.lunarPhase]] : [];
+}
 /* Primal Awareness (Tasha's, in place of Primeval Awareness): one free
    cast of each of its spells per long rest, from the ranger level it's learned. */
 function primalCast(spell, level){
-  return {id:"primal_" + spell.toLowerCase().replace(/ /g, "_"), name:spell + " (Primal Awareness)", level:level, variant:"Primal Awareness",
+  return {id:"primal_" + spell.toLowerCase().replace(/ /g, "_"), casts:[spell], name:spell + " (Primal Awareness)", level:level, variant:"Primal Awareness",
     max:always(1), reset:always("long"), hint:"Cast " + spell + " once without a spell slot. Casting it with a slot doesn't use this."};
 }
 
@@ -146,7 +158,7 @@ export var CLASS_RESOURCES = {
     // Paladin's Smite and Faithful Steed (2024): a cast without a slot.
     {id:"paladins_smite", name:"Divine Smite (free cast)", level:2, edition:"2024", max:always(1), reset:always("long"),
       hint:"Cast it once without a spell slot. The Divine Smite button on a melee weapon's card offers this."},
-    {id:"faithful_steed", name:"Find Steed (free cast)", level:5, edition:"2024", max:always(1), reset:always("long"),
+    {id:"faithful_steed", casts:["Find Steed"], name:"Find Steed (free cast)", level:5, edition:"2024", max:always(1), reset:always("long"),
       hint:"Cast it once without a spell slot. Track the steed on the Companions tab."},
     {id:"channel_divinity", name:"Channel Divinity", level:3, edition:"2024", max:function(lv){ return lv>=11 ? 3 : 2; }, reset:always("short"), shortRegain:1,
       hint:function(lv, m){ return "You regain one use on a short rest. Your save DC is " + (8 + m.pb + m.cha) + "."; }},
@@ -163,7 +175,7 @@ export var CLASS_RESOURCES = {
     {id:"favored_foe", name:"Favored Foe", level:1, variant:"Favored Foe", max:function(lv, m){ return m.pb; }, reset:always("long"),
       hint:"When you hit a creature, mark it for 1 minute (concentration) from Active effects. The extra damage is on your weapon's card."},
     // The 2024 ranger (pp. 119 and 120).
-    {id:"favored_enemy", name:"Hunter's Mark (free cast)", level:1, edition:"2024", max:function(lv){ return FAVORED_ENEMY_CASTS[Math.min(20, lv)]; }, reset:always("long"),
+    {id:"favored_enemy", casts:["Hunter's Mark"], name:"Hunter's Mark (free cast)", level:1, edition:"2024", max:function(lv){ return FAVORED_ENEMY_CASTS[Math.min(20, lv)]; }, reset:always("long"),
       hint:"Cast it without a spell slot. Mark a creature from Hunter's Mark on the Active effects card."},
     {id:"tireless", name:"Tireless", level:10, edition:"2024", max:function(lv, m){ return atLeastOne(m.wis); }, reset:always("long"),
       roll:{die:8, bonusAbility:"wis", min:1, temp:true, button:"Temporary HP", label:"Tireless: temporary HP"},
@@ -206,7 +218,7 @@ export var CLASS_RESOURCES = {
     // The 2024 warlock (pp. 154 and 155).
     {id:"magical_cunning", name:"Magical Cunning", level:2, edition:"2024", max:always(1), reset:always("long"),
       hint:function(lv){ return lv>=20 ? "A 1 minute rite: regain all your spent pact slots (Eldritch Master)." : "A 1 minute rite: regain spent pact slots, up to half your maximum (round up)."; }},
-    {id:"contact_patron", name:"Contact Patron (Free Contact Other Plane)", level:9, edition:"2024", max:always(1), reset:always("long"),
+    {id:"contact_patron", casts:["Contact Other Plane"], name:"Contact Patron (Free Contact Other Plane)", level:9, edition:"2024", max:always(1), reset:always("long"),
       hint:"Cast Contact Other Plane without a spell slot to contact your patron. You succeed on its saving throw."}
   ],
   "Wizard": [
@@ -258,7 +270,7 @@ export var SUBCLASS_RESOURCES = {
         hint:"Bonus action: up to ten allies within 60 ft have advantage on attack rolls and saves until the start of your next turn."}
     ],
     "Path of the Ancestral Guardian": [
-      {id:"consult_the_spirits", name:"Consult the Spirits", level:10, max:always(1), reset:always("short"),
+      {id:"consult_the_spirits", casts:["Augury", "Clairvoyance"], name:"Consult the Spirits", level:10, max:always(1), reset:always("short"),
         hint:"Cast Augury or Clairvoyance without a spell slot or material components."}
     ],
     "Path of Wild Magic": [
@@ -280,12 +292,12 @@ export var SUBCLASS_RESOURCES = {
   },
   "Artificer": {
     "Alchemist": [
-      {id:"restorative_reagents", name:"Restorative Reagents (Lesser Restoration)", level:9,
+      {id:"restorative_reagents", casts:["Lesser Restoration"], name:"Restorative Reagents (Lesser Restoration)", level:9,
         max:function(lv, m){ return atLeastOne(m.int); }, reset:always("long"),
         hint:"Cast Lesser Restoration without a spell slot, using alchemist's supplies as your focus."},
-      {id:"chemical_mastery_greater_restoration", name:"Chemical Mastery: Greater Restoration", level:15, max:always(1), reset:always("long"),
+      {id:"chemical_mastery_greater_restoration", casts:["Greater Restoration"], name:"Chemical Mastery: Greater Restoration", level:15, max:always(1), reset:always("long"),
         hint:"Cast Greater Restoration without a spell slot or material components."},
-      {id:"chemical_mastery_heal", name:"Chemical Mastery: Heal", level:15, max:always(1), reset:always("long"),
+      {id:"chemical_mastery_heal", casts:["Heal"], name:"Chemical Mastery: Heal", level:15, max:always(1), reset:always("long"),
         hint:"Cast Heal without a spell slot or material components."}
     ],
     "Artillerist": [
@@ -303,10 +315,10 @@ export var SUBCLASS_RESOURCES = {
     // Eberron: Forge of the Artificer's Cartographer and Ravenloft: The
     // Horrors Within's Reanimator (2024 artificer only).
     "Cartographer": [
-      {id:"illuminated_cartography", name:"Illuminated Cartography (Faerie Fire)", level:3,
+      {id:"illuminated_cartography", casts:["Faerie Fire"], name:"Illuminated Cartography (Faerie Fire)", level:3,
         max:function(lv, m){ return atLeastOne(m.int); }, reset:always("long"),
         hint:"Cast Faerie Fire without a spell slot."},
-      {id:"unerring_path", name:"Unerring Path (Find the Path)", level:15, max:always(1), reset:always("long"),
+      {id:"unerring_path", casts:["Find the Path"], name:"Unerring Path (Find the Path)", level:15, max:always(1), reset:always("long"),
         hint:"While you hold one of your maps: cast Find the Path without a spell slot or components."}
     ],
     "Reanimator": [
@@ -316,15 +328,15 @@ export var SUBCLASS_RESOURCES = {
         max:function(lv, m){ return Math.max(0, m.int); }, reset:always("long"),
         roll:{die:4, qtyAt:function(lv){ return lv>=17 ? 4 : lv>=11 ? 3 : 2; }, button:"Lightning", label:"Jolt to Life (Lightning, DEX save, half on a success)"},
         hint:function(lv){ return "Spare the Dying revives the target with " + lv + " hit points, and creatures you choose within 10 ft make a DEX save against lightning damage."; }},
-      {id:"facilitated_revival", name:"Facilitated Revival (Raise Dead)", level:15, max:always(1), reset:always("long"),
+      {id:"facilitated_revival", casts:["Raise Dead"], name:"Facilitated Revival (Raise Dead)", level:15, max:always(1), reset:always("long"),
         hint:"Cast Raise Dead without a spell slot or material components."}
     ],
     // The 2024 subclasses (Eberron: Forge of the Artificer).
     "Alchemist (2024)": [
-      {id:"restorative_reagents", name:"Restorative Reagents (Lesser Restoration)", level:9,
+      {id:"restorative_reagents", casts:["Lesser Restoration"], name:"Restorative Reagents (Lesser Restoration)", level:9,
         max:function(lv, m){ return atLeastOne(m.int); }, reset:always("long"),
         hint:"Cast Lesser Restoration without a spell slot, using alchemist's supplies as your focus."},
-      {id:"conjured_cauldron", name:"Conjured Cauldron: Tasha's Bubbling Cauldron", level:15, max:always(1), reset:always("long"),
+      {id:"conjured_cauldron", casts:["Tasha's Bubbling Cauldron"], name:"Conjured Cauldron: Tasha's Bubbling Cauldron", level:15, max:always(1), reset:always("long"),
         hint:"Cast Tasha's Bubbling Cauldron without a spell slot or material components."}
     ],
     "Artillerist (2024)": [
@@ -439,7 +451,7 @@ export var SUBCLASS_RESOURCES = {
         hint:"Bonus action: fly speed of twice your speed until the end of the turn. More uses cost a Psionic Energy Die."},
       {id:"bulwark_of_force", name:"Bulwark of Force", level:15, max:always(1), reset:always("long"),
         hint:"Bonus action: up to INT mod creatures within 30 ft (you included) gain half cover for 1 minute. More uses cost a Psionic Energy Die."},
-      {id:"telekinetic_master", name:"Telekinetic Master", level:18, max:always(1), reset:always("long"),
+      {id:"telekinetic_master", casts:["Telekinesis"], name:"Telekinetic Master", level:18, max:always(1), reset:always("long"),
         hint:"Cast Telekinesis free, with a weapon attack as a bonus action each turn while you concentrate. More uses cost a Psionic Energy Die."}
     ],
     "Battle Master": [
@@ -506,7 +518,7 @@ export var SUBCLASS_RESOURCES = {
         hint:"Bonus action: flying speed equal to twice your walking speed until the end of the turn. More uses cost a Psionic Energy die."},
       {id:"bulwark_of_force", name:"Bulwark of Force", level:15, max:always(1), reset:always("long"),
         hint:"Bonus action: up to INT mod creatures within 30 ft (you included) gain half cover for 1 minute. More uses cost a Psionic Energy die."},
-      {id:"telekinetic_master", name:"Telekinetic Master", level:18, max:always(1), reset:always("long"),
+      {id:"telekinetic_master", casts:["Telekinesis"], name:"Telekinetic Master", level:18, max:always(1), reset:always("long"),
         hint:"Cast Telekinesis without a slot. Make a weapon attack as a bonus action each turn you concentrate on it. More uses cost a Psionic Energy die."}
     ]
   },
@@ -633,9 +645,9 @@ export var SUBCLASS_RESOURCES = {
   "Ranger": {
     // The 2024 subclasses (pp. 124 to 126).
     "Fey Wanderer (2024)": [
-      {id:"fey_reinforcements", name:"Fey Reinforcements (Free Summon Fey)", level:11, max:always(1), reset:always("long"),
+      {id:"fey_reinforcements", casts:["Summon Fey"], name:"Fey Reinforcements (Free Summon Fey)", level:11, max:always(1), reset:always("long"),
         hint:"Cast Summon Fey without a spell slot. It can skip concentration and last 1 minute."},
-      {id:"misty_wanderer", name:"Misty Wanderer", level:15, max:function(lv, m){ return atLeastOne(m.wis); }, reset:always("long"),
+      {id:"misty_wanderer", casts:["Misty Step"], name:"Misty Wanderer", level:15, max:function(lv, m){ return atLeastOne(m.wis); }, reset:always("long"),
         hint:"Cast Misty Step without a spell slot, bringing one willing creature within 5 ft."}
     ],
     "Gloom Stalker (2024)": [
@@ -643,15 +655,15 @@ export var SUBCLASS_RESOURCES = {
         hint:function(lv, m){ return "Once per turn on a weapon hit: +" + (lv>=11 ? "2d8" : "2d6") + " psychic, from the weapon card." + (lv>=11 ? " Mass Fear's WIS save DC is " + (8 + m.pb + m.wis) + "." : ""); }}
     ],
     "Fey Wanderer": [
-      {id:"fey_reinforcements", name:"Fey Reinforcements (Free Summon Fey)", level:11, max:always(1), reset:always("long"),
+      {id:"fey_reinforcements", casts:["Summon Fey"], name:"Fey Reinforcements (Free Summon Fey)", level:11, max:always(1), reset:always("long"),
         hint:"Cast Summon Fey without a spell slot. It can skip concentration and last 1 minute."},
-      {id:"misty_wanderer", name:"Misty Wanderer", level:15, max:function(lv, m){ return atLeastOne(m.wis); }, reset:always("long"),
+      {id:"misty_wanderer", casts:["Misty Step"], name:"Misty Wanderer", level:15, max:function(lv, m){ return atLeastOne(m.wis); }, reset:always("long"),
         hint:"Cast Misty Step without a spell slot, bringing one willing creature within 5 ft."}
     ],
     "Horizon Walker": [
       {id:"detect_portal", name:"Detect Portal", level:3, max:always(1), reset:always("short"),
         hint:"Action: sense the distance and direction to the closest planar portal within 1 mile."},
-      {id:"ethereal_step", name:"Ethereal Step", level:7, max:always(1), reset:always("short"),
+      {id:"ethereal_step", casts:["Etherealness"], name:"Ethereal Step", level:7, max:always(1), reset:always("short"),
         hint:"Bonus action: cast Etherealness on yourself until the end of the turn."}
     ],
     "Drakewarden": [
@@ -704,7 +716,7 @@ export var SUBCLASS_RESOURCES = {
     "Draconic Sorcery": [
       {id:"dragon_wings", name:"Dragon Wings", level:14, max:always(1), reset:always("long"),
         hint:"Bonus action: fly 60 ft for 1 hour, from the Active effects card. More uses cost 3 sorcery points."},
-      {id:"dragon_companion", name:"Dragon Companion (Free Summon Dragon)", level:18, max:always(1), reset:always("long"),
+      {id:"dragon_companion", casts:["Summon Dragon"], name:"Dragon Companion (Free Summon Dragon)", level:18, max:always(1), reset:always("long"),
         hint:"Cast Summon Dragon without a spell slot. It can skip concentration and last 1 minute."}
     ],
     "Wild Magic": [
@@ -740,7 +752,7 @@ export var SUBCLASS_RESOURCES = {
         hint:"Action: drop your flying speed to 30 ft for 1 hour and give up to 3 + CHA mod creatures within 30 ft a 30-ft flying speed."}
     ],
     "Lunar Sorcery": [
-      {id:"lunar_embodiment", name:"Lunar Embodiment (Free Spell)", level:1, max:function(lv){ return lv>=6 ? 3 : 1; }, reset:always("long"),
+      {id:"lunar_embodiment", casts:lunarSpells, name:"Lunar Embodiment (Free Spell)", level:1, max:function(lv){ return lv>=6 ? 3 : 1; }, reset:always("long"),
         hint:function(lv){ return "Choose your phase after each long rest, and cast its 1st-level spell without a slot" + (lv>=6 ? ". With Waxing and Waning, each phase's spell once." : "."); }},
       {id:"lunar_boons", name:"Lunar Boons", level:6,
         max:function(lv, m){ return m.pb; }, reset:always("long"),
@@ -775,7 +787,7 @@ export var SUBCLASS_RESOURCES = {
     ],
     // The 2024 patrons (pp. 159 to 163).
     "Archfey Patron": [
-      {id:"steps_of_the_fey", name:"Steps of the Fey (Free Misty Step)", level:3, max:function(lv, m){ return atLeastOne(m.cha); }, reset:always("long"),
+      {id:"steps_of_the_fey", casts:["Misty Step"], name:"Steps of the Fey (Free Misty Step)", level:3, max:function(lv, m){ return atLeastOne(m.cha); }, reset:always("long"),
         roll:{die:10, temp:true, button:"Refreshing Step", label:"Refreshing Step: temporary HP"},
         hint:"Cast Misty Step without a spell slot, with one of its effects."},
       {id:"beguiling_defenses", name:"Beguiling Defenses (Halve Damage)", level:10, max:always(1), reset:always("long"), slotMin:1, pactSlot:true,
@@ -819,7 +831,7 @@ export var SUBCLASS_RESOURCES = {
     "The Fathomless": [
       {id:"tentacle_of_the_deeps", name:"Tentacle of the Deeps", level:1, max:function(lv, m){ return m.pb; }, reset:always("long"),
         hint:"Bonus action: a 1-minute spectral tentacle within 60 ft that strikes for 1d8 cold (2d8 from level 10) and slows."},
-      {id:"grasping_tentacles", name:"Grasping Tentacles (Free Casting)", level:10, max:always(1), reset:always("long"),
+      {id:"grasping_tentacles", casts:["Evard's Black Tentacles"], name:"Grasping Tentacles (Free Casting)", level:10, max:always(1), reset:always("long"),
         hint:"Cast Evard's Black Tentacles without a spell slot. Gain temp HP equal to your warlock level."},
       {id:"fathomless_plunge", name:"Fathomless Plunge", level:14, max:always(1), reset:always("short"),
         hint:"Action: teleport you and up to five willing creatures within 30 ft up to 1 mile, to water you've seen."}
@@ -895,9 +907,9 @@ export var SUBCLASS_RESOURCES = {
         hint:"Maximize a level 1 to 5 damaging spell with no drawback. Later uses before a long rest deal you 2d12 necrotic per slot level (and more each time)."}
     ],
     "Illusionist": [
-      {id:"phantasmal_beast", name:"Phantasmal Creatures (Free Summon Beast)", level:6, max:always(1), reset:always("long"),
+      {id:"phantasmal_beast", casts:["Summon Beast"], name:"Phantasmal Creatures (Free Summon Beast)", level:6, max:always(1), reset:always("long"),
         hint:"Cast Summon Beast as an illusion without a spell slot. The creature has half its hit points."},
-      {id:"phantasmal_fey", name:"Phantasmal Creatures (Free Summon Fey)", level:6, max:always(1), reset:always("long"),
+      {id:"phantasmal_fey", casts:["Summon Fey"], name:"Phantasmal Creatures (Free Summon Fey)", level:6, max:always(1), reset:always("long"),
         hint:"Cast Summon Fey as an illusion without a spell slot. The creature has half its hit points."},
       {id:"illusory_self", name:"Illusory Self", level:10, max:always(1), reset:always("short"), slotMin:2,
         hint:"Reaction when a creature hits you with an attack roll: it misses. A level 2+ slot uses it again."}
@@ -1021,7 +1033,7 @@ export var SUBCLASS_RESOURCES = {
         hint:"Reaction: turn a critical hit against you or a creature within 30 ft into a normal hit."}
     ],
     "Fate Domain": [
-      {id:"omens_and_portents", name:"Omens and Portents (Free Augury)", level:1, max:always(1), reset:always("long"),
+      {id:"omens_and_portents", casts:["Augury"], name:"Omens and Portents (Free Augury)", level:1, max:always(1), reset:always("long"),
         hint:"Cast Augury without a spell slot or components."},
       {id:"ties_that_bind", name:"Ties That Bind", level:1,
         max:function(lv, m){ return m.pb; }, reset:always("long"),
@@ -1029,7 +1041,7 @@ export var SUBCLASS_RESOURCES = {
       {id:"insightful_striking", name:"Insightful Striking", level:6,
         max:function(lv, m){ return m.pb; }, reset:always("long"),
         hint:"Bonus action: +1d6 to your next attack roll against a target within 30 ft, or -1d6 to its next save against your spell."},
-      {id:"visions_of_the_future", name:"Visions of the Future", level:17, max:always(1), reset:always("long"),
+      {id:"visions_of_the_future", casts:["Foresight"], name:"Visions of the Future", level:17, max:always(1), reset:always("long"),
         hint:"Cast Foresight without a spell slot (it still takes 1 minute to cast). It lasts 1 minute."}
     ]
   },
@@ -1038,7 +1050,7 @@ export var SUBCLASS_RESOURCES = {
     "Circle of the Land (2024)": [
       {id:"natural_recovery", name:"Natural Recovery", level:6, max:always(1), reset:always("long"),
         hint:"When you finish a short rest, recover spell slots with a combined level up to half your druid level (rounded up), none level 6 or higher."},
-      {id:"natural_recovery_spell", name:"Natural Recovery (free Circle Spell)", level:6, max:always(1), reset:always("long"),
+      {id:"natural_recovery_spell", casts:"Circle Spells", name:"Natural Recovery (free Circle Spell)", level:6, max:always(1), reset:always("long"),
         hint:"Cast one of your level 1+ Circle Spells without a spell slot."}
     ],
     "Circle of the Moon (2024)": [
@@ -1046,7 +1058,7 @@ export var SUBCLASS_RESOURCES = {
         hint:"Bonus action: teleport 30 ft, with advantage on your next attack this turn. More uses cost a level 2 or higher slot."}
     ],
     "Circle of the Stars (2024)": [
-      {id:"star_map_guiding_bolt", name:"Star Map: Free Guiding Bolt", level:3,
+      {id:"star_map_guiding_bolt", casts:["Guiding Bolt"], name:"Star Map: Free Guiding Bolt", level:3,
         max:function(lv, m){ return atLeastOne(m.wis); }, reset:always("long"),
         hint:"While holding your star map, cast Guiding Bolt without a spell slot."},
       {id:"cosmic_omen", name:"Cosmic Omen", level:6,
@@ -1058,7 +1070,7 @@ export var SUBCLASS_RESOURCES = {
         hint:"During a short rest, recover spell slots with a combined level up to half your druid level (rounded up), none 6th level or higher."}
     ],
     "Circle of Stars": [
-      {id:"star_map_guiding_bolt", name:"Star Map: Free Guiding Bolt", level:2,
+      {id:"star_map_guiding_bolt", casts:["Guiding Bolt"], name:"Star Map: Free Guiding Bolt", level:2,
         max:function(lv, m){ return m.pb; }, reset:always("long"),
         hint:"While holding your star map, cast Guiding Bolt without a spell slot."},
       {id:"cosmic_omen", name:"Cosmic Omen", level:6,
@@ -1080,7 +1092,7 @@ export var SUBCLASS_RESOURCES = {
       {id:"hidden_paths", name:"Hidden Paths", level:10,
         max:function(lv, m){ return atLeastOne(m.wis); }, reset:always("long"),
         hint:"Bonus action: teleport yourself up to 60 ft, or action: teleport a willing creature you touch up to 30 ft."},
-      {id:"walker_in_dreams", name:"Walker in Dreams", level:14, max:always(1), reset:always("long"),
+      {id:"walker_in_dreams", casts:["Dream", "Scrying", "Teleportation Circle"], name:"Walker in Dreams", level:14, max:always(1), reset:always("long"),
         hint:"After a short rest: cast Dream, Scrying or Teleportation Circle without a slot or material components."}
     ],
     "Circle of Spores": [
@@ -1206,7 +1218,7 @@ export var FEAT_RESOURCES = {
       hint:"When you fail an Intelligence, Wisdom or Charisma save, succeed instead."}
   ],
   "Ritual Caster (2024)": [
-    {id:"quick_ritual", name:"Quick Ritual", max:always(1), reset:always("long"),
+    {id:"quick_ritual", castsRituals:true, name:"Quick Ritual", max:always(1), reset:always("long"),
       hint:"Cast a prepared ritual spell at its normal casting time, without a spell slot."}
   ],
   "Boon of Fate": [
@@ -1231,15 +1243,15 @@ export var FEAT_RESOURCES = {
       hint:"A d6 that fuels your two Martial Adept maneuvers."}
   ],
   "Magic Initiate": [
-    {id:"magic_initiate", name:function(feat){ var sp = feat && feat.picks && (feat.picks.spells||[])[2]; return sp ? sp + " (Magic Initiate)" : "Magic Initiate Spell"; },
+    {id:"magic_initiate", casts:function(feat){ return [((feat && feat.picks && feat.picks.spells) || [])[2]]; }, name:function(feat){ var sp = feat && feat.picks && (feat.picks.spells||[])[2]; return sp ? sp + " (Magic Initiate)" : "Magic Initiate Spell"; },
       max:always(1), reset:always("long"), freeCast:true,
       hint:"Cast your Magic Initiate 1st-level spell once at its lowest level without a spell slot."}
   ],
   // name(feat) names the use after the spell the player picked.
   "Fey Touched": [
-    {id:"fey_touched_misty_step", name:"Misty Step (Fey Touched)", max:always(1), reset:always("long"), freeCast:true,
+    {id:"fey_touched_misty_step", casts:function(){ return ["Misty Step"]; }, name:"Misty Step (Fey Touched)", max:always(1), reset:always("long"), freeCast:true,
       hint:"Cast Misty Step once without a spell slot. Casting it with a slot you have doesn't use this."},
-    {id:"fey_touched_spell", name:function(feat){ var sp = feat && feat.picks && (feat.picks.spells||[])[0]; return (sp || "1st-level spell") + " (Fey Touched)"; },
+    {id:"fey_touched_spell", casts:function(feat){ return [((feat && feat.picks && feat.picks.spells) || [])[0]]; }, name:function(feat){ var sp = feat && feat.picks && (feat.picks.spells||[])[0]; return (sp || "1st-level spell") + " (Fey Touched)"; },
       max:always(1), reset:always("long"), freeCast:true,
       hint:"Cast your Fey Touched 1st-level spell once without a spell slot. Casting it with a slot you have doesn't use this."}
   ],

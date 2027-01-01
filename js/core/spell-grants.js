@@ -10,7 +10,7 @@ import { SPELL_DATA, catalogSpellName } from "../data/spells.js";
 import { MARK_SPELLS, GUILD_SPELLS } from "../data/origin-spells.js";
 import { mod, fmtMod, profBonus, totalLevel, ordinal } from "./basics.js";
 import { RACE_DATA } from "../data/race-data.js";
-import { characterIsCaster, classCasterType, classSpellAbility, classFeatureList } from "./class-features.js";
+import { characterIsCaster, classCasterType, classSpellAbility, classFeatureList, classEntryOf } from "./class-features.js";
 import { coinAttackBonus, magicItemSpellAttack } from "./magic-items.js";
 import { infusionSpellAttack } from "./infusion-effects.js";
 import { abilityScore, abilityScores } from "./ability-scores.js";
@@ -43,7 +43,9 @@ export function spellcastingAbilities(c){
    ritual-only (Spirit Seeker), or cast without a slot: at will (Thousand
    Forms), free a few times (Visions of the Future) or for ki (Shadow
    Arts), with the feature's tag and tooltip. Worked out from the current features, not
-   saved, so it follows level-ups and undo. `data` is the catalog entry. */
+   saved, so it follows level-ups and undo. `data` is the catalog entry.
+   A spell with more than one source is listed once, as the first gives it,
+   with the others in `also`: the Cast button offers what any of them allows. */
 export function featureSpells(c){
   var out = [];
   (c.classes||[]).forEach(function(cl, idx){
@@ -55,33 +57,45 @@ export function featureSpells(c){
       names.forEach(function(name){
         // A spell an earlier feature gives already (a Fey Wanderer's Misty
         // Step) takes this one's tag (Misty Wanderer's free casts).
-        var had = out.find(function(x){ return x.name===name; });
-        if(had){
-          if(f.spellLabel){ had.kindLabel = f.spellLabel; had.tip = f.spellTip || ""; }
-          return;
-        }
         var data = SPELL_DATA[catalogSpellName(name)] || null;
         var fs = { name: name, data: data, level: data ? data.level : 0, kind: f.spellKind || "prepared",
           source: f.subclass ? cl.subclass : cl.name, feature: f.name, className: cl.name };
         if(f.spellLabel) fs.kindLabel = f.spellLabel;
         if(f.spellTip) fs.tip = f.spellTip;
+        if(f.spellCost) fs.cost = spellCost(cl, f, fs.level);
+        if(f.skipConcentration) fs.skipConcentration = f.skipConcentration;
         if(f.spellAbility) fs.note = spellAbilityNote(c, f.spellAbility, "").trim();
-        out.push(fs);
+        var had = out.find(function(x){ return x.name===name; });
+        if(!had || had.kind==="expanded"){ addSource(out, fs); return; }
+        if(f.spellLabel){ had.kindLabel = f.spellLabel; had.tip = f.spellTip || ""; }
+        // (A Cartographer's Faerie Fire: free from Mapping Magic, and always prepared.)
+        if(had.kind==="free" && (fs.kind==="prepared" || fs.kind==="known")) had.kind = fs.kind;
+        addSource(out, fs);
+      });
+    });
+    // A feature that lets points pay for another one's spells (Psionic Sorcery).
+    classFeatureList(cl).forEach(function(f){
+      if(!f.spellCost || !f.spellCost.of) return;
+      out.forEach(function(x){
+        [x].concat(x.also || []).forEach(function(s){
+          if(s.className===cl.name && s.feature===f.spellCost.of && s.level) s.cost = spellCost(cl, f, s.level);
+        });
       });
     });
     // Spells picked for a feature (an Arcana cleric's wizard cantrips, a
     // wizard's Signature Spells; see class-picks.js). One picked from the
     // spellbook only counts while the spell is still in it.
     pickedProfs(cl, idx > 0).spells.forEach(function(p){
-      if(out.some(function(x){ return x.name===p.name; })) return;
       if(p.book && !(c.spells||[]).some(function(sp){ return sp.name===p.name; })) return;
       var data = SPELL_DATA[catalogSpellName(p.name)] || null;
       var fs = { name: p.name, data: data, level: data ? data.level : 0, kind: p.grant,
         source: p.subclass ? cl.subclass : cl.name, feature: p.feature, className: cl.name };
       if(p.kindLabel) fs.kindLabel = p.kindLabel;
+      // (The 2024 Spell Mastery keeps its two spells prepared.)
+      if(p.grant==="mastery" && cl.edition==="2024") fs.always = true;
       if(p.ability) fs.note = spellAbilityNote(c, p.ability, p.note || "A cantrip you always know from " + p.feature + ".");
       else if(p.note) fs.note = p.note;
-      out.push(fs);
+      addSource(out, fs);
     });
   });
   // Spirit Session (College of Spirits 6): one spell until the next long rest.
@@ -102,18 +116,20 @@ export function featureSpells(c){
     var hasAbility = !!(def.castAbility || def.castAbilityByOption || (def.ability && def.ability.length));
     var ability = featCastAbility(c, def, picks);
     featSpellEntries(def, picks).forEach(function(e){
-      if(out.some(function(x){ return x.name===e.name; })) return;
       var data = SPELL_DATA[catalogSpellName(e.name)] || null;
-      var lead = FEAT_SPELL_LEADS[e.use];
-      out.push({ name: e.name, data: data, level: data ? data.level : 0, kind: FEAT_SPELL_KINDS[e.use], source: feat.name, feature: feat.name,
-        note: hasAbility ? spellAbilityNote(c, ability, lead) : lead, kindLabel: e.use==="short" ? "Free 1/short rest" : undefined });
+      // Magic Initiate for a class of your own that knows its spells: yours to
+      // cast with slots too (Sage Advice). Others cast it once a day.
+      var use = e.use==="once" && OWN_LIST_KNOWERS.indexOf(picks.option)!==-1 && classEntryOf(c, picks.option) ? "long" : e.use;
+      var lead = FEAT_SPELL_LEADS[use];
+      addSource(out, { name: e.name, data: data, level: data ? data.level : 0, kind: FEAT_SPELL_KINDS[use], source: feat.name, feature: feat.name,
+        note: hasAbility ? spellAbilityNote(c, ability, lead) : lead, kindLabel: use==="short" ? "Free 1/short rest" : undefined,
+        slots: use==="long" || use==="short", limited: !!e.limited });
     });
   });
   // The race's innate spells (Drow Magic, a High Elf's cantrip). Most of
   // the free ones can't be cast with a slot (`limited`), so they don't
   // stop a class from learning the same spell.
   raceSpellEntries(c).forEach(function(e){
-    if(out.some(function(x){ return x.name===e.name; })) return;
     var data = SPELL_DATA[catalogSpellName(e.name)] || null;
     var kind = e.use==="known" ? "known" : e.use==="atwill" ? "atwill" : "free";
     var lead = raceSpellLead(e);
@@ -122,18 +138,42 @@ export function featureSpells(c){
         : e.ability ? spellAbilityNote(c, e.ability, lead) : lead };
     if(kind==="free"){
       fs.kindLabel = e.use==="short" ? "Free 1/short rest" : e.use==="pb" ? "Free (PB)/long rest" : "Free 1/long rest";
-      if(!e.slots) fs.limited = true;
+      if(e.slots) fs.slots = true; else fs.limited = true;
     }
     if(e.at) fs.castAt = e.at;
-    out.push(fs);
+    addSource(out, fs);
   });
   // The Pact Boon's and invocations' spells (Armor of Shadows' Mage Armor),
   // and Blessed / Druidic Warrior's cantrips.
   invocationSpells(c).concat(styleSpells(c)).forEach(function(fs){
-    if(!out.some(function(x){ return x.name===fs.name; })) out.push(fs);
+    addSource(out, fs);
   });
   return out;
 }
+/* List a granted spell, or add this source to the one already listed. One a
+   patron only offers to teach gives way to a source that really gives it
+   (Fey Touched's Sleep for an Archfey warlock). */
+function addSource(out, fs){
+  var at = out.findIndex(function(x){ return x.name===fs.name; }), had = out[at];
+  if(!had){ out.push(fs); return; }
+  if(had.kind==="expanded" && fs.kind!=="expanded"){
+    fs.also = (had.also || []).concat(had);
+    delete had.also;
+    out[at] = fs;
+  } else (had.also = had.also || []).push(fs);
+}
+/* Every source of a spell featureSpells lists: itself and its `also`. */
+export function spellSources(fs){
+  return [fs].concat(fs.also || []);
+}
+/* A feature's spellCost as the Cast button needs it: {key, amount, max (the
+   most it may spend), label, short (for its tile), slots}. */
+function spellCost(cl, f, level){
+  var s = f.spellCost, n = s.amount==="level" ? level : s.amount, points = s.resource==="sorcery_points";
+  var label = points ? n + " sorcery point" + (n===1 ? "" : "s") : s.label || f.spellLabel;
+  return {key: cl.name + ":" + s.resource, amount: n, max: s.upcast ? Math.floor((Number(cl.level)||1) / 2) : n, label: label, short: points ? n + " point" + (n===1 ? "" : "s") : s.short || label, slots: !!s.slots};
+}
+var OWN_LIST_KNOWERS = ["Bard", "Sorcerer", "Warlock"];
 var FEAT_SPELL_KINDS = {long: "free", short: "free", once: "free", atwill: "atwill", ritual: "ritual", known: "known", prepared: "prepared"};
 var FEAT_SPELL_LEADS = {
   long: "Free once per long rest, or cast it with a spell slot.",
@@ -217,8 +257,9 @@ export function spellHeldBy(c, name){
   if(!want) return "";
   if((c.spells||[]).some(function(sp){ return key(sp.name)===want; })) return "known";
   // (A race's once-a-day spell that can't use a slot doesn't count: Drow Magic's Darkness.)
-  var fs = featureSpells(c).find(function(f){ return f.kind!=="expanded" && !f.limited && key(f.name)===want; });
-  return fs ? "from " + fs.source : "";
+  var fs = featureSpells(c).find(function(f){ return key(f.name)===want; });
+  var from = fs && spellSources(fs).find(function(s){ return s.kind!=="expanded" && !s.limited; });
+  return from ? "from " + from.source : "";
 }
 /* "Uses Wisdom: save DC 13, spell attack +5." for a spell cast with
    `ability`, after `lead`. Without an ability yet, says where to pick it. */

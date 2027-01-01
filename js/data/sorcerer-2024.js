@@ -87,7 +87,7 @@ export var SORCERER_2024_SUBCLASSES = [
   }, {
     3:[{name:"Telepathic Speech", text:"As a bonus action, choose a creature you can see within 30 feet. You can speak telepathically with each other while within your Charisma modifier in miles (minimum 1), using a language the other knows, for minutes equal to your sorcerer level, or until you connect with someone else. Start it from the Active effects card."}],
     6:[
-      {name:"Psionic Sorcery", text:"You can cast a level 1 or higher Psionic Spell by spending sorcery points equal to its level instead of a slot. Cast that way, it needs no verbal or somatic components, and no material ones unless they're consumed or have a cost. On the Sorcery Points row."},
+      {name:"Psionic Sorcery", spellCost:{resource:"sorcery_points", amount:"level", of:"Psionic Spells", slots:true}, text:"You can cast a level 1 or higher Psionic Spell by spending sorcery points equal to its level instead of a slot. Cast that way, it needs no verbal or somatic components, and no material ones unless they're consumed or have a cost. On the Sorcery Points row."},
       {name:"Psychic Defenses", resist:["psychic"], saveNote:{abilities:["str","dex","con","int","wis","cha"], text:"Advantage on saves to avoid or end the charmed or frightened condition"}, text:"You have resistance to psychic damage, and advantage on saving throws to avoid or end the charmed or frightened condition."}
     ],
     14:[{name:"Revelation in Flesh", text:"As a bonus action, spend 1 or more sorcery points to alter your body for 10 minutes, one benefit per point: Aquatic Adaptation (a swim speed twice your speed, and you breathe water), Glistening Flight (a fly speed equal to your speed, and you hover), See the Invisible (within 60 feet), Wormlike Movement (squeeze through 1 inch, and 5 feet of movement escapes nonmagical restraints or a grapple). Start it from the Active effects card."}],
@@ -111,7 +111,7 @@ export var SORCERER_2024_SUBCLASSES = [
     6:[{name:"Elemental Affinity", text:"Choose acid, cold, fire, lightning or poison. You resist that damage (already on the sheet), and when you cast a spell that deals it, you add your Charisma modifier to one damage roll of the spell (in your spells' lines).",
       profs:{pick:[{kind:"choice", id:"draconicAffinity", noun:"damage type", count:1, options:AFFINITY, label:"Choose your elemental affinity"}]}}],
     14:[{name:"Dragon Wings", text:"As a bonus action, draconic wings give you a fly speed of 60 feet for 1 hour or until you dismiss them. Once per long rest, or spend 3 sorcery points to use it again. Start it from the Active effects card."}],
-    18:[{name:"Dragon Companion", spells:["Summon Dragon"], spellKind:"known", spellLabel:"Free 1/long rest", spellTip:"Dragon Companion: cast it without a material component, and once without a spell slot (counter on Vitals). It can skip concentration and last 1 minute.",
+    18:[{name:"Dragon Companion", spells:["Summon Dragon"], skipConcentration:"1 minute", spellKind:"known", spellLabel:"Free 1/long rest", spellTip:"Dragon Companion: cast it without a material component, and once without a spell slot (counter on Vitals). It can skip concentration and last 1 minute.",
       text:"You can cast Summon Dragon without a material component, and once without a spell slot, regained on a long rest. Whenever you cast it, you can make it not need concentration, and then it lasts 1 minute."}]
   })},
   {name:"Wild Magic Sorcery", edition:"2024", blurb:"Unleashes chaotic magic.", features:{

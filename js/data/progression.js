@@ -208,7 +208,7 @@ export var CLASS_PROGRESSION = {
       {name:"Wild Companion", adds:true, level:2, blurb:"Spend a use of Wild Shape to cast Find Familiar, a fey that lasts a few hours.",
         features:{
           2: [{name:"Wild Companion", text:"As an action, you can spend a use of Wild Shape to cast Find Familiar without material components. The familiar is a fey instead of a beast, and it disappears after a number of hours equal to half your druid level. Summon it from Wild Shape on the Vitals tab. Its card is on the Companions tab.",
-            spells:["Find Familiar"], spellKind:"free", spellLabel:"1 Wild Shape", spellTip:"Wild Companion: spend a use of Wild Shape to cast it without material components (from Wild Shape on the Vitals tab). The familiar is a fey and lasts half your druid level in hours."}]
+            spells:["Find Familiar"], spellKind:"free", spellLabel:"1 Wild Shape", spellCost:{resource:"wild_shape", amount:1}, spellTip:"Wild Companion: spend a use of Wild Shape to cast it without material components (from Wild Shape on the Vitals tab). The familiar is a fey and lasts half your druid level in hours."}]
         }}
     ],
     multiclassProfs: {armor:["Light armor","Medium armor","Shields"], weapons:[], tools:[], note:""},
@@ -325,7 +325,7 @@ export var CLASS_PROGRESSION = {
       15: [{name:"Timeless Body", remind:{when:"always", line:"You need no food or water, and magic can't age you"}, text:"You suffer none of the frailty of old age and can't be aged magically, but still die of old age. You no longer need food or water."}],
       17: [{name:"Martial Arts", replaces:"Martial Arts", remind:{when:"bonus", line:"An unarmed strike after you Attack with an unarmed strike or a monk weapon"}, text:"Use DEX instead of STR for unarmed strikes and monk weapons, which deal 1d10 damage. When you take the Attack action with them, you can make one unarmed strike as a bonus action."}],
       18: [
-        {name:"Empty Body", text:"As an action, spend 4 ki to become invisible for 1 minute, with resistance to all damage except force. Or spend 8 ki to cast Astral Projection on yourself only, without material components.", spells:["Astral Projection"], spellKind:"free", spellLabel:"8 ki", spellTip:"Empty Body: spend 8 ki to cast it on yourself only, without material components."},
+        {name:"Empty Body", text:"As an action, spend 4 ki to become invisible for 1 minute, with resistance to all damage except force. Or spend 8 ki to cast Astral Projection on yourself only, without material components.", spells:["Astral Projection"], spellKind:"free", spellLabel:"8 ki", spellCost:{resource:"ki", amount:8}, spellTip:"Empty Body: spend 8 ki to cast it on yourself only, without material components."},
         {name:"Unarmored Movement", replaces:"Unarmored Movement", remind:{when:"always", line:"On your turn, move along walls and across liquids without falling"}, text:"Your speed increases by 30 feet while you wear no armor and no shield. (Added to your speed while that's true.) You can also move along vertical surfaces and across liquids on your turn without falling during the move.", speed:5, speedWhen:"unarmored"}
       ],
       20: [{name:"Perfect Self", text:"When you roll initiative and have no ki points left, you regain 4 ki points."}]

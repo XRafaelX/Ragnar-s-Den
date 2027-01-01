@@ -129,10 +129,58 @@
 .spell-conc .spell-conc-ends{color:var(--text-on-parch-dim);}
 .spell-detail-text{margin:0 0 8px;font-size:14px;line-height:1.55;color:var(--text-on-parch);}
 #bottom-sheet .spell-scaling{font-size:13px;margin:6px 0 0;}
+/* The details scroll, their foot stays in sight: the way to cast it, what
+   that ends, and the buttons. */
+#bottom-sheet:has(.spell-detail-main), #bottom-sheet-body:has(> .spell-detail-main){display:flex;flex-direction:column;}
+#bottom-sheet-body:has(> .spell-detail-main){min-height:0;}
+#bottom-sheet:has(.spell-detail-main) > #bottom-sheet-handle{flex:none;}
+.spell-detail-main{min-height:0;overflow-y:auto;margin:0 -20px;padding:0 20px;}
+.spell-detail-foot{flex:none;margin-top:12px;padding-top:12px;border-top:1px solid var(--rule);}
+.spell-cast{display:flex;flex-direction:column;gap:6px;margin:0 0 12px;}
+/* How Cast will cast it, and the arrow that opens the other ways. */
+.cast-more{
+  display:flex;align-items:center;justify-content:space-between;gap:10px;width:100%;padding:0;
+  border:0;background:transparent;font:inherit;text-align:left;cursor:pointer;
+}
+.cast-more-arrow{
+  flex:none;display:flex;align-items:center;justify-content:center;width:38px;height:30px;
+  border:1px solid var(--rule);border-radius:8px;background:rgba(255,255,255,.04);color:var(--brass-bright);
+}
+.cast-more .spell-cast-how{color:var(--text-on-parch);}
+.cast-more-arrow svg{width:18px;height:18px;transition:transform .15s ease;}
+.cast-more[aria-expanded=true] .cast-more-arrow svg{transform:rotate(180deg);}
+@media (hover:hover){ .cast-more:hover .cast-more-arrow{border-color:var(--brass);} }
+.cast-more:focus-visible{outline:2px solid var(--brass-bright);outline-offset:3px;border-radius:8px;}
+.cast-effect:empty{display:none;}
+/* One tile for each way to cast it, and what the spell does that way. */
+.cast-ways{display:grid;grid-template-columns:repeat(auto-fit,minmax(62px,1fr));gap:8px;}
+.cast-way{
+  display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;min-height:48px;padding:5px 4px;
+  border:1px solid var(--rule);border-radius:8px;background:rgba(255,255,255,.04);
+  color:var(--text-on-parch);font:inherit;line-height:1.2;text-align:center;cursor:pointer;
+  transition:border-color .15s ease, background-color .15s ease;
+}
+.cast-way b{font-weight:600;font-size:15px;}
+.cast-way small{font-size:11.5px;color:var(--text-on-parch-dim);}
+@media (hover:hover){ .cast-way:not(.active):hover{border-color:var(--brass);} }
+.cast-way.active{border-color:var(--brass);background:color-mix(in srgb, var(--brass) 30%, transparent);}
+.cast-way.active small{color:var(--text-on-parch);}
+.cast-way:focus-visible{outline:2px solid var(--brass-bright);outline-offset:1px;}
+.cast-list{margin-top:2px;}
+.cast-effect{margin:8px 0 0;font-size:13px;line-height:1.4;color:var(--text-on-parch);}
+/* A phone on its side: one line of tiles that scrolls, to leave room. */
+@media (max-height:480px){
+  .cast-ways{display:flex;overflow-x:auto;scrollbar-width:none;}
+  .cast-way{flex:1 0 67px;min-height:42px;}
+}
+.spell-cast-how{font-size:13px;line-height:1.4;color:var(--text-on-parch-dim);}
+.spell-cast .spell-conc-ends{font-size:12.5px;color:var(--text-on-parch-dim);}
+.spell-cast-btn{min-width:130px;margin-left:auto;}
 /* Prepared, under the details sheet's title. */
 #bottom-sheet .bs-subtitle + .inv-eq-pill{width:max-content;margin:-4px 0 12px;font-size:13px;color:var(--text-on-parch);}
 .spell-detail-note{margin:6px 0 0;font-size:12.5px;line-height:1.45;color:var(--text-on-parch-dim);}
-.spell-detail-actions{display:flex;justify-content:space-between;gap:8px;margin-top:16px;}
+.spell-detail-actions{display:flex;justify-content:space-between;gap:8px;}
+.inv-type-fields + .spell-detail-actions{margin-top:16px;}
 
 /* "Spell choices" card: a subclass's land, genie kind or affinity */
 .spell-choice-row{padding:10px 0;border-top:1px dashed var(--rule);}

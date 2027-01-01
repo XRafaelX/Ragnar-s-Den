@@ -159,6 +159,15 @@ export function classSpellAbility(cl){
      spellLabel    the Spells tab tag for them ("Free 1/long rest", "2 ki");
      spellTip      its tooltip (the rule); spellAbility: the ability for
                    their save DC when the class doesn't cast
+     spellCost     {resource, amount}: a class resource that pays for a cast
+                   (Shadow Arts' 2 ki), for the Cast button. label: how the
+                   button names it when spellLabel doesn't, short: on its
+                   tile; slots: a spell slot can pay instead; of: for
+                   another feature's spells, amount "level" each (Psionic
+                   Sorcery); upcast: each point more casts it a level higher,
+                   up to half the class level in points (Searing Arc Strike)
+     skipConcentration  how long its spell lasts when cast without
+                   concentration ("1 minute": Fey Reinforcements)
      speeds        [{type, value, when}]: a fly, swim or climb speed. value
                    is feet, "walk" (equal to walking speed) or "2walk";
                    `when` says when it applies ("while raging (Eagle)"),
@@ -205,7 +214,7 @@ export function classSpellAbility(cl){
                    (Intimidating Presence: {save:"wis", ability:"cha"};
                    save "" when its effects ask for different saves),
                    shown as a chip on its Features card (featureDcs) */
-var FEATURE_FLAGS = ["advantage", "speed", "walkSpeed", "speedWhen", "halfProficiency", "initiative", "acHeavyArmor", "grants", "magicWeaponAbility", "chosenWeaponAbility", "abilityBonus", "abilityMax", "saveBonus", "saveBonusOff", "spells", "spellKind", "spellLabel", "spellTip", "spellAbility", "spellChoice", "speeds", "darkvision", "extraSpellList", "styleChoice", "attuneLimit", "saveDc", "rollButton", "skillBonus", "skillDouble", "resist", "saveNote", "skillNote", "sense", "chip", "immune", "conditionImmune", "remind"];
+var FEATURE_FLAGS = ["advantage", "speed", "walkSpeed", "speedWhen", "halfProficiency", "initiative", "acHeavyArmor", "grants", "magicWeaponAbility", "chosenWeaponAbility", "abilityBonus", "abilityMax", "saveBonus", "saveBonusOff", "spells", "spellKind", "spellLabel", "spellTip", "spellCost", "skipConcentration", "spellAbility", "spellChoice", "speeds", "darkvision", "extraSpellList", "styleChoice", "attuneLimit", "saveDc", "rollButton", "skillBonus", "skillDouble", "resist", "saveNote", "skillNote", "sense", "chip", "immune", "conditionImmune", "remind"];
 
 /* ---- Optional features that replace one of the class's own ----
    Tasha's Favored Foe for a ranger's Favored Enemy, Deft Explorer for

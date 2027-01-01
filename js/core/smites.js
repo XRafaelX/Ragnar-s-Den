@@ -119,6 +119,14 @@ export function castSmiteNow(c, def, slot, crit){
   var ended = def.lasts ? placeSmite(c, def, {name: def.name, level: slot.level, edition: def.edition, hit: true}) : "";
   return {qty: smiteSpellDice(def, slot.level, crit), die: def.dice[1], type: def.type, def: def, level: slot.level, ended: ended};
 }
+/* Cast without a slot (a Zariel tiefling's own): like the two above, a 2014
+   one waits for the next hit and a 2024 one goes on the hit just made.
+   {ended, text: what to do now}. */
+export function castSmiteFree(c, def, level){
+  var now = def.edition==="2024";
+  var ended = !now || def.lasts ? placeSmite(c, def, {name: def.name, level: level, edition: def.edition, hit: now}) : "";
+  return {ended: ended, text: now ? "Add " + smiteSpellDice(def, level) + "d" + def.dice[1] + " " + def.type + " damage to the hit." : "It goes on your next hit."};
+}
 /* The spell ends (concentration broken, the target saved, a minute), and
    your concentration on it with it. */
 export function endSmite(c){

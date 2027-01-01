@@ -24,7 +24,7 @@ import { KNOWN_CASTERS, SUBCLASS_CASTERS, EDITION_CASTERS, MAGICAL_SECRETS_LEVEL
 import { featureSpells, classFeatureList, classExtraSpellLists, classCasterType, ordinal, choiceEffectsOf, classEntryOf } from "./helpers.js";
 import { spellFromCatalog } from "./spell-edition.js";
 import { CLASS_PROGRESSION } from "../data/progression.js";
-import { originListSpells } from "./spell-grants.js";
+import { originListSpells, spellSources } from "./spell-grants.js";
 import { abilityScores } from "./ability-scores.js";
 import { dmApproved, approveByDm } from "./basics.js";
 
@@ -46,7 +46,7 @@ function spellKey(name){ return catalogSpellName((name || "").trim()).toLowerCas
 function grantedNames(c){
   // (A Spell Mastery spell is still an ordinary spellbook spell.)
   // (Nor a race's once-a-day spell cast without a slot: a class can learn it too.)
-  return featureSpells(c).filter(function(fs){ return fs.kind!=="expanded" && fs.kind!=="mastery" && !fs.limited; }).map(function(fs){ return spellKey(fs.name); });
+  return featureSpells(c).filter(function(fs){ return spellSources(fs).some(function(s){ return s.kind!=="expanded" && s.kind!=="mastery" && !s.limited; }); }).map(function(fs){ return spellKey(fs.name); });
 }
 /* The character with class entry `entry` as the level-up will leave it
    (new level, a subclass or spell choice picked in the dialog), so the
@@ -68,7 +68,7 @@ function afterLevelUp(c, entry){
    grants: an invocation's once-a-day or at-will spell, a ritual-only
    copy, a spell added to a wizard's spellbook (still prepared normally). */
 function freeNames(c){
-  return featureSpells(c).filter(function(fs){ return fs.kind==="prepared" || fs.kind==="known" || (fs.kind==="free" && !fs.className && !fs.limited); })
+  return featureSpells(c).filter(function(fs){ return spellSources(fs).some(function(s){ return s.kind==="prepared" || s.kind==="known" || (s.kind==="free" && !s.className && !s.limited); }); })
     .map(function(fs){ return spellKey(fs.name); });
 }
 /* Spells the level-up itself grants (an Aberrant Mind's Detect Thoughts
@@ -76,7 +76,7 @@ function freeNames(c){
    yet: [{name, key, source}]. They aren't offered as picks. */
 function comingSpells(c, entry){
   var have = (c.spells||[]).map(function(sp){ return spellKey(sp.name); }).concat(grantedNames(c));
-  return featureSpells(afterLevelUp(c, entry)).filter(function(fs){ return fs.kind!=="expanded" && !fs.limited && have.indexOf(spellKey(fs.name))===-1; })
+  return featureSpells(afterLevelUp(c, entry)).filter(function(fs){ return have.indexOf(spellKey(fs.name))===-1 && spellSources(fs).some(function(s){ return s.kind!=="expanded" && !s.limited; }); })
     .map(function(fs){ return {name: catalogSpellName(fs.name), key: spellKey(fs.name), source: fs.source}; });
 }
 
@@ -545,7 +545,9 @@ export function preparingClassFor(c, sp){
 /* {have, max}, with `approved` when it's past the limit and the DM
    approved that. */
 function preparedCount(c, known, max){
-  var out = {have: known.spells.filter(function(sp){ return sp.prepared; }).length, max: max};
+  // (The 2024 Spell Mastery's two don't count, ticked before or not.)
+  var always = featureSpells(c).filter(keepsPrepared).map(function(fs){ return spellKey(fs.name); });
+  var out = {have: known.spells.filter(function(sp){ return sp.prepared && always.indexOf(spellKey(sp.name))===-1; }).length, max: max};
   if(out.have > max && dmApproved(c, "prepare")) out.approved = true;
   return out;
 }
@@ -558,11 +560,16 @@ export function preparedState(c, className){
   if(!known.certain) return null;
   return preparedCount(c, known, max);
 }
+/* Whether a feature keeps its spell always prepared (a domain spell, the
+   2024 Spell Mastery). */
+export function keepsPrepared(fs){
+  return spellSources(fs).some(function(s){ return s.kind==="prepared" || !!s.always; });
+}
 /* The feature that keeps a sheet spell always prepared (a domain spell
    also on the spell list), or null. */
 export function alwaysPrepared(c, sp){
   var key = spellKey(sp.name);
-  return featureSpells(c).find(function(fs){ return fs.kind==="prepared" && spellKey(fs.name)===key; }) || null;
+  return featureSpells(c).find(function(fs){ return spellKey(fs.name)===key && keepsPrepared(fs); }) || null;
 }
 /* Why a preparing class can't prepare `sp` yet because of its level
    ("Lesser Restoration is a 2nd-level spell: clerics prepare those from

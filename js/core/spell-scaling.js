@@ -45,8 +45,29 @@ function scalingBody(c, name, level, how){
   return "Higher slots: " + (entry.rule || entry.per + " per slot level above " + ordinal(level)) + ".";
 }
 
+/* What a leveled spell does cast at a level: "At 4th level: 2d8 + your
+   spellcasting modifier force damage." One that gains nothing there says so
+   ("At 3rd level: the same as at 2nd level."), so nobody wastes a slot. ""
+   for a homebrew spell, which the table doesn't know. */
+export function spellAtLevel(name, level, slot){
+  name = catalogSpellName((name||"").trim());
+  var entry = SPELL_SCALING[name], d = SPELL_DATA[name];
+  if(!entry) return !d || d.custom ? "" : slot > level ? "At " + ordinal(slot) + " level: the same as at " + ordinal(level) + " level." : "A higher slot adds nothing to this spell.";
+  var text = entry.at(slot - level, slot), from = level;
+  while(from < slot && entry.at(from - level, from)!==text) from++;
+  return "At " + ordinal(slot) + " level: " + text + "." + (from < slot ? " The same as at " + ordinal(from) + " level." : "");
+}
+
 /* Eldritch Blast with the warlock's invocations (Agonizing Blast's
    damage, Eldritch Spear's range); other cantrips from the table. */
+/* Whether the spell needs no concentration cast with that slot, though it
+   does at its own level (Bestow Curse from 5th, Major Image from 6th). */
+export function dropsConcentration(name, slot){
+  name = catalogSpellName((name||"").trim());
+  var entry = SPELL_SCALING[name], level = (SPELL_DATA[name] || {}).level || 0;
+  return !!(entry && level && slot > level) && /no concentration/.test(entry.at(slot - level, slot));
+}
+
 function cantripEffect(c, name, entry, n){
   var b = catalogSpellName(name)==="Eldritch Blast" && eldritchBlastSummary(c);
   if(!b) return entry.at(n);

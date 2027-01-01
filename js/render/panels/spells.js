@@ -6,6 +6,7 @@ import { rollAttack } from "./sheet-rolls.js";
 import { playDelete } from "../../ui/sound.js";
 import { confirmDialog, askDm } from "../../ui/confirm-modal.js";
 import { openBottomSheet } from "../../ui/bottom-sheet.js";
+import { swipeToRemove } from "../../ui/swipe-remove.js";
 import { SPELL_LEVEL_LABELS, spellLevelLabel, SPELL_DATA, catalogSpellName } from "../../data/spells.js";
 import { openSpellPicker, addCatalogSpell } from "./spell-picker.js";
 import { renderSpellChoiceOptions } from "../../ui/spell-choice.js";
@@ -15,11 +16,13 @@ import { showActionToast } from "../../ui/toast.js";
 import { pipChanged, pipsRefilled } from "../../ui/fx.js";
 import { themedPicker } from "../../ui/themed-picker.js";
 import { spellCounts, spellNeedsPreparing, classKnownSpells, casterDef, preparingClassFor, preparedState, prepareProblem, prepareNeedsDm, prepareWithDm, prepareLevelProblem, spellOwner, cantripFormulas, swapCantripFormula } from "../../core/spells-known.js";
-import { classPrepares } from "../../core/spells-known.js";
+import { classPrepares, keepsPrepared } from "../../core/spells-known.js";
 import { spellScalingLine, spellRangeText, healingNote, circleSpellNote } from "../../core/spell-scaling.js";
 import { spellcastingStats } from "../../core/sheet-numbers.js";
 import { renderSmitesCard } from "./smite-spells.js";
 import { characterSmiteSpells } from "../../core/smites.js";
+import { castOptions, usualWay, castEffect, castEnds, castSpell, needsConcentration } from "../../core/cast.js";
+import { spellFromCatalog } from "../../core/spell-edition.js";
 import { SPELL_PURPOSES } from "../../data/spell-purpose.js";
 import { spellPurpose, catalogPurpose, purposeDef, spellShortLine, spellTiming } from "../../core/spell-purpose.js";
 
@@ -35,11 +38,6 @@ function spellSubtitle(sp, c){
    badges, then the spell's level (`showLevel`: the heading above doesn't
    say it) and the favourite star. Everything else about a spell is in the
    details sheet, which a tap anywhere on the row opens. */
-/* A concentration spell: its own flag, or the catalog's when a saved
-   entry doesn't say (an older or hand-made one). */
-function needsConcentration(name, d){
-  return d.concentration!=null ? !!d.concentration : !!(SPELL_DATA[catalogSpellName(name)] || {}).concentration;
-}
 function spellHeader(c, name, d, level, showLevel){
   var header = document.createElement("div");
   header.className = "inv-card-header";
@@ -168,6 +166,9 @@ function appendScaling(card, text){
   card.appendChild(p);
 }
 
+// When Cast was last pressed: the second tap of a double tap on it lands on
+// the row behind the closing sheet, and shouldn't open that one.
+var lastCast = 0;
 /* The whole card is the tap target for the details sheet. Taps on its
    own controls (Prepared, Learn) stop before they reach it. */
 function makeCardOpen(card, name, open, blocked){
@@ -177,7 +178,7 @@ function makeCardOpen(card, name, open, blocked){
   card.setAttribute("aria-label", (name || "Spell") + (blocked ? ", can't be cast in your dragon shape" : "") + ", show details");
   // (Draconic Magic: greyed, with the reason, while the shape can't cast it.)
   if(blocked){ card.classList.add("spell-shape-blocked"); card.title = blocked; }
-  card.addEventListener("click", open);
+  card.addEventListener("click", function(){ if(Date.now() - lastCast > 400) open(); });
   card.addEventListener("keydown", function(e){
     if(e.target !== card) return;
     if(e.key==="Enter" || e.key===" "){ e.preventDefault(); open(); }
@@ -233,6 +234,7 @@ function renderSpellCard(c, sp, patron, granted, showLevel){
   // Mastery, can still leave it to prepare.)
   if(!sp.prepared && spellNeedsPreparing(c, sp)) actions.insertBefore(preparedSwitch(c, sp), actions.lastChild);
   var blocked = dragonShapeCastProblem(c, sp);
+  swipeToRemove(card, function(){ removeSpell(c, sp); });
   makeCardOpen(card, sp.name, function(){
     openSpellDetails(c, {sp: sp, fs: granted, patron: !granted && patron, lines: spellCardLines(c, sp), blocked: blocked});
   }, blocked);
@@ -241,8 +243,8 @@ function renderSpellCard(c, sp, patron, granted, showLevel){
 
 /* Read-only details for a new player: the facts as tiles, what
    Concentration and Ritual mean, the whole summary, the at-your-level
-   lines and where the spell comes from. A spell on the sheet adds the
-   Edit and Remove buttons. Personal notes belong in the Journal. */
+   lines and where the spell comes from. Cast is at the bottom, with Edit
+   for a spell on the sheet. Personal notes belong in the Journal. */
 var CONCENTRATION_TEXT = "Concentration: the spell ends early if you cast another concentration spell, or if you take damage and fail a Constitution save (DC 10 or half the damage, whichever is higher).";
 var RITUAL_TEXT = "Ritual: if your class can cast rituals, you can cast it without a spell slot by taking 10 minutes longer.";
 
@@ -252,7 +254,11 @@ function openSpellDetails(c, o){
   var name = sp ? (sp.name || "Unnamed spell") : fs.name;
   var level = sp ? (sp.level||0) : fs.level;
   var catalog = SPELL_DATA[catalogSpellName(name)] || {};
-  openBottomSheet(function(body, refresh, close){
+  var scrolled = 0;        // (kept when the sheet redraws)
+  openBottomSheet(function(sheet, refresh, close){
+    // The spell scrolls, and the buttons stay in sight below it.
+    var body = ce("div", "spell-detail-main"), foot = ce("div", "spell-detail-foot");
+    sheet.appendChild(body);
     var head = ce("div", "bs-header");
     var title = ce("div", "bs-title");
     title.textContent = name;
@@ -270,11 +276,22 @@ function openSpellDetails(c, o){
     subtitle.textContent = kind;
     body.appendChild(subtitle);
     if(sp && spellNeedsPreparing(c, sp)) body.appendChild(preparedSwitch(c, sp, refresh));
+    // One a feature wrote in the spellbook (Undead Thralls' Animate Dead) is
+    // prepared like the rest: that puts it on the sheet.
+    else if(!sp && fs.kind==="spellbook" && fs.data){
+      var copy = Object.assign(spellFromCatalog(fs.name, fs.data), {learnedBy: fs.className});
+      body.appendChild(preparedSwitch(c, copy, function(){
+        c.spells.push(copy);
+        sp = d = copy;
+        save(); renderAll(); refresh();
+      }));
+    }
     if(o.blocked){
       var warn = ce("div", "fx-note warn spell-shape-warn");
       warn.textContent = o.blocked;
       body.appendChild(warn);
     }
+    var cast = o.blocked ? null : castOptions(c, {sp: sp, fs: fs});
 
     if(fs){
       var tags = ce("div", "spell-detail-tags");
@@ -310,7 +327,10 @@ function openSpellDetails(c, o){
       explain.forEach(function(t){
         var p = ce("p"); p.textContent = t; box.appendChild(p);
         // (Not for a patron spell you haven't learned.)
-        if(t===CONCENTRATION_TEXT && !o.patron) box.appendChild(concentrateControl(c, name, close, o.blocked));
+        if(t===CONCENTRATION_TEXT && (sp || !o.patron)){
+          var conc = concentrateControl(c, name, close, o.blocked, !!(cast && cast.ways.length));
+          if(conc) box.appendChild(conc);
+        }
       });
       body.appendChild(box);
     }
@@ -321,7 +341,7 @@ function openSpellDetails(c, o){
       body.appendChild(text);
     }
     (o.lines||[]).forEach(function(t){ appendScaling(body, t); });
-    var tip = fs && !o.patron && (fs.tip || (fs.kind==="prepared" && level > 0 ? "Always prepared: it doesn't count against your prepared spells." : ""));
+    var tip = fs && !o.patron && (fs.tip || (keepsPrepared(fs) && level > 0 ? "Always prepared: it doesn't count against your prepared spells." : ""));
     [fs && !o.patron && fs.note, tip].forEach(function(t){
       if(!t) return;
       var p = ce("p", "spell-detail-note");
@@ -329,35 +349,127 @@ function openSpellDetails(c, o){
       body.appendChild(p);
     });
 
-    if(!sp) return;
+    if(!sp && !cast) return;
     var btns = ce("div", "spell-detail-actions");
-    var editBtn = ce("button", "btn small");
-    editBtn.type = "button"; editBtn.textContent = "Edit spell";
-    editBtn.addEventListener("click", function(){ openSpellSheet(c, sp); });
-    var rmBtn = ce("button", "btn small danger");
-    rmBtn.type = "button"; rmBtn.textContent = "Remove";
-    // The sheet closes first: the confirm dialog sits under it.
-    rmBtn.addEventListener("click", function(){
-      close();
-      confirmDialog("Remove "+(sp.name||"this spell")+"?", "This cannot be undone.", function(){
-        var at = (c.spells||[]).indexOf(sp);
-        if(at >= 0) c.spells.splice(at, 1);
-        save(); renderAll(); playDelete();
-      });
-    });
-    btns.appendChild(editBtn); btns.appendChild(rmBtn);
-    body.appendChild(btns);
+    if(sp){
+      var editBtn = ce("button", "btn");
+      editBtn.type = "button"; editBtn.textContent = "Edit spell";
+      editBtn.addEventListener("click", function(){ openSpellSheet(c, sp); });
+      btns.appendChild(editBtn);
+    }
+    if(cast) castControl(c, {sp: sp, fs: fs}, cast, foot, btns, close);
+    foot.appendChild(btns);
+    sheet.appendChild(foot);
+    body.scrollTop = scrolled;
+    body.addEventListener("scroll", function(){ scrolled = body.scrollTop; });
   });
 }
 
-/* Under Concentration's explanation: start concentrating on it (what you
-   were concentrating on ends), or stop. The sheet tracks it for the
-   save when you take damage (the HP card asks). `blocked`: why it can't
-   be cast now (the dragon shape), so only stopping is offered. */
-function concentrateControl(c, name, close, blocked){
+/* Take a spell off the sheet, after asking. */
+function removeSpell(c, sp){
+  confirmDialog("Remove "+(sp.name||"this spell")+"?", "This cannot be undone.", function(){
+    var at = (c.spells||[]).indexOf(sp);
+    if(at >= 0) c.spells.splice(at, 1);
+    save(); renderAll(); playDelete();
+  });
+}
+
+/* Cast, at the bottom of the details: how, and what it ends, in `foot`, the
+   button among the others in `btns`. It's cast at its own level unless the
+   arrow is pressed: that opens a tile for each way, with how many are left,
+   and a line for what the spell does at that level. With only higher slots left
+   the list is open and one has to be picked. Without a way left it says why. */
+function castControl(c, o, cast, foot, btns, close){
+  var name = o.sp ? o.sp.name || "Unnamed spell" : o.fs.name, d = o.sp || o.fs.data || {};
+  var level = Number(o.sp ? o.sp.level : o.fs.level) || 0;
+  var way = usualWay(cast.ways), b = ce("button", "btn primary spell-cast-btn");
+  var box = ce("div", "spell-cast"), how = ce("span", "spell-cast-how");
+  var skip = null, ends = ce("span", "spell-conc-ends");
+  function say(){
+    how.textContent = way ? way.label
+      : cast.problem || "No " + ordinal(level) + "-level slots left. Pick a higher one.";
+    b.disabled = !way;
+    // (Bestow Curse needs no concentration with a 5th-level slot.)
+    var held = !(skip && skip.checked) && castEnds(c, name, d, way ? way.level : level);
+    ends.hidden = !held;
+    ends.textContent = held ? concentrationLabel(held) + " ends." : "";
+  }
+  say();
+  if(cast.ways.length > 1 || (cast.ways.length && !way)){
+    var head = ce("button", "cast-more"), list = ce("div", "cast-list"), tiles = ce("div", "cast-ways"), effect = ce("p", "cast-effect");
+    head.type = "button"; head.title = "Other ways to cast it";
+    var arrow = ce("span", "cast-more-arrow");
+    arrow.innerHTML = makeStatArrowSvg("down");
+    head.appendChild(how); head.appendChild(arrow);
+    var open = function(on){
+      list.hidden = !on;
+      head.setAttribute("aria-expanded", on ? "true" : "false");
+    };
+    var pick = function(w){
+      way = w; say();
+      cast.ways.forEach(function(x, i){
+        tiles.children[i].classList.toggle("active", x===w);
+        tiles.children[i].setAttribute("aria-pressed", x===w ? "true" : "false");
+      });
+      effect.textContent = w ? castEffect(name, level, cast.ways, w) : "";
+    };
+    tiles.setAttribute("role", "group"); tiles.setAttribute("aria-label", "Cast it with");
+    effect.setAttribute("aria-live", "polite");
+    cast.ways.forEach(function(w){
+      var t = ce("button", "cast-way"), top = ce("b"), sub = ce("small");
+      t.type = "button"; t.setAttribute("aria-label", w.label + (w.left ? ", " + w.left : ""));
+      top.textContent = w.tile[0]; sub.textContent = w.tile[1];
+      t.appendChild(top); t.appendChild(sub);
+      t.addEventListener("click", function(){ pick(w); });
+      tiles.appendChild(t);
+    });
+    pick(way);
+    list.appendChild(tiles); list.appendChild(effect);
+    open(!way);
+    head.addEventListener("click", function(){ open(list.hidden); });
+    box.appendChild(head); box.appendChild(list);
+  } else if(how.textContent) box.appendChild(how);
+  b.type = "button"; b.textContent = "Cast";
+  b.setAttribute("aria-label", "Cast " + name);
+  b.addEventListener("click", function(){
+    b.disabled = true; // (it keeps the focus while the sheet slides away)
+    var done = castSpell(c, o, way, skip && skip.checked ? cast.skip : "");
+    if(!done) return;
+    lastCast = Date.now();
+    close();
+    save(); renderAll();
+    // The last full pip of the slot it took empties.
+    if(way.slot) pipChanged(slotPipsRow(way.slot.pact ? "Pact" : ordinal(way.slot.level) + " level"), way.slot.left - 1, true);
+    var over = done.ended ? " " + done.ended + " ends." : "";
+    logRoll(name, done.log + over);
+    showActionToast(name + ": " + done.log.charAt(0).toLowerCase() + done.log.slice(1) + over);
+  });
+  btns.appendChild(b);
+  if(cast.ways.some(function(w){ return castEnds(c, name, d, w.level); })) box.appendChild(ends);
+  // (Fey Reinforcements and Dragon Companion can do without.)
+  if(cast.skip && cast.ways.length){
+    var without = ce("label", "inv-prof-label cast-skip");
+    skip = ce("input", "chk"); skip.type = "checkbox";
+    skip.addEventListener("change", say);
+    without.appendChild(skip);
+    without.appendChild(document.createTextNode("Without concentration, for " + cast.skip));
+    box.appendChild(without);
+  }
+  if(box.firstChild) foot.appendChild(box);
+}
+
+/* Under Concentration's explanation: stop concentrating on it, or, when
+   Cast can't start it (`castable`: it can), start without casting: a spell
+   from a scroll or an item. What you were concentrating on ends. The
+   sheet tracks it for the save when you take damage (the HP card asks).
+   `blocked`: why it can't be cast now (the dragon shape), so only stopping
+   is offered. Null when there's nothing to offer. */
+function concentrateControl(c, name, close, blocked, castable){
   var row = ce("div", "spell-conc");
   var held = concentratingOn(c);
   var mine = held && !held.effect && held.name===name;
+  if(castable && !mine) return null;
+  if(c.rage && c.rage.active) blocked = blocked || "You can't concentrate on spells while raging.";
   if(mine){
     var on = ce("span");
     on.textContent = "You're concentrating on it.";
@@ -473,6 +585,15 @@ function openSpellSheet(c, sp){
     details.appendChild(descField);
 
     body.appendChild(details);
+
+    // (A swipe on its row does the same.)
+    var btns = ce("div", "spell-detail-actions");
+    var rmBtn = ce("button", "btn small danger");
+    rmBtn.type = "button"; rmBtn.textContent = "Remove spell";
+    // The sheet closes first: the confirm dialog sits under it.
+    rmBtn.addEventListener("click", function(){ close(); removeSpell(c, sp); });
+    btns.appendChild(rmBtn);
+    body.appendChild(btns);
   });
 }
 
@@ -943,7 +1064,7 @@ export function openPrepareSheet(c, onlyWithChoices){
     lead.textContent = "After a long rest you choose which spells are ready today. Cantrips are always ready.";
     body.appendChild(lead);
 
-    var granted = featureSpells(c).filter(function(fs){ return fs.kind==="prepared" && fs.level > 0; });
+    var granted = featureSpells(c).filter(function(fs){ return keepsPrepared(fs) && fs.level > 0; });
     classes.forEach(function(cls){
       var st = preparedState(c, cls);
       var head = ce("div", "prep-head");

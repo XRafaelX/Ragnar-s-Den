@@ -11,7 +11,7 @@ export var OTHER_BOOK_FEATS = [
     name: "Svirfneblin Magic",
     source: "MTF",
     castAbility:"int",
-    grantsSpells:[{name:"Nondetection", use:"atwill"}, "Blindness/Deafness", "Blur", "Disguise Self"],
+    grantsSpells:[{name:"Nondetection", use:"atwill"}, {name:"Blindness/Deafness", use:"once", limited:true}, {name:"Blur", use:"once", limited:true}, {name:"Disguise Self", use:"once", limited:true}],
     requires:{races:["Deep Gnome (Svirfneblin)"], raceLabel:"a deep gnome"},
     prerequisite: "Gnome (deep gnome)",
     category: "Magic",

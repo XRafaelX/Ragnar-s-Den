@@ -119,7 +119,7 @@ export var MONK_2024_SUBCLASSES = [
   {name:"Warrior of Shadow", edition:"2024", blurb:"A ninja who hides in darkness and steps from shadow to shadow.", features:{
     3:[
       {name:"Shadow Arts", text:"You can spend 1 Focus to cast Darkness without spell components. You can see within it, and while it lasts you can move its area to a space within 60 feet of you at the start of each of your turns. You also know the Minor Illusion cantrip, with Wisdom as your spellcasting ability, and gain darkvision out to 60 feet (60 feet more if you already have it).",
-        spells:["Minor Illusion","Darkness"], spellKind:"known", spellLabel:"1 Focus", spellAbility:"wis", spellTip:"Shadow Arts: spend 1 Focus to cast Darkness without components. Minor Illusion is a cantrip you always know.",
+        spells:["Minor Illusion","Darkness"], spellKind:"known", spellLabel:"1 Focus", spellCost:{resource:"ki", amount:1}, spellAbility:"wis", spellTip:"Shadow Arts: spend 1 Focus to cast Darkness without components. Minor Illusion is a cantrip you always know.",
         darkvision:{range:60, add:60}}
     ],
     6:[{name:"Shadow Step", text:"While entirely in dim light or darkness, as a bonus action you can teleport up to 60 feet to an unoccupied space you can see that is also in dim light or darkness. You then have advantage on the next melee attack you make before the end of the turn."}],
