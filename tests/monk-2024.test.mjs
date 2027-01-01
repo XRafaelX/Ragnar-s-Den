@@ -356,3 +356,12 @@ test("the Martial Arts die at each monk level, for the sheet that explains it", 
   assert.deepEqual([1, 5, 11, 17].map((lv) => H.martialArtsDieAt(monk(3), lv)), [4, 6, 8, 10], "2014: d4 to d10");
   assert.equal(H.martialArtsDie(m24(5)), 8);
 });
+
+test("Warrior of Mercy: one button per hand on the Focus row, its versions inside", () => {
+  const of = (lv, g) => H.kiActions(m24(lv, "Warrior of Mercy")).filter((a) => a.group === g).map((a) => a.name + " " + a.cost);
+  assert.deepEqual(of(3, "Hand of Healing"), ["As an action 1", "In place of a Flurry strike 0"]);
+  assert.deepEqual(of(3, "Hand of Harm"), [], "only one version until 11, so a button of its own");
+  assert.equal(H.kiAction(m24(3, "Warrior of Mercy"), "harm24").name, "Hand of Harm");
+  assert.deepEqual(of(11, "Hand of Harm"), ["On an unarmed hit 1", "With a Flurry strike 0"]);
+  assert.deepEqual(of(11, "Hand of Healing"), ["As an action 1", "In place of a Flurry strike 0", "In place of another Flurry strike 0"]);
+});

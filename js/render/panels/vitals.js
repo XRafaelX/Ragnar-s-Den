@@ -1208,19 +1208,30 @@ function resourceRowEl(c, r){
   var setUsed = ctx.setUsed;
   // What it can be spent on, each block in its place (one gives an element,
   // a list of them, or nothing).
+  // (`res-wide`, a row of spend buttons: under the text and the counter, as
+  // wide as the card, so a phone fits two side by side.)
+  var wide = [];
   resourceBlocks().forEach(function(block){
-    [].concat(block(c, r, ctx) || []).forEach(function(el){ info.appendChild(el); });
+    [].concat(block(c, r, ctx) || []).forEach(function(el){
+      if(el.classList.contains("res-wide")) wide.push(el); else info.appendChild(el);
+    });
   });
+  function addWide(){
+    if(wide.length) row.classList.add("has-wide");
+    wide.forEach(function(el){ row.appendChild(el); });
+  }
   row.appendChild(info);
 
   // Unlimited (Archdruid's Wild Shape): nothing to count or spend, so no
   // controls (the pill by the name says it).
   if(r.max===Infinity){
+    addWide();
     return row;
   }
   var ctrl = document.createElement("div");
   ctrl.className = "res-ctrl";
   row.appendChild(ctrl);
+  addWide();
   if(!resourceIsNumber(r)){
     var pips = document.createElement("div");
     pips.className = "res-pips";

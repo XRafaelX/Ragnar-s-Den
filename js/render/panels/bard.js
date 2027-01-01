@@ -10,9 +10,10 @@ import { showActionToast } from "../../ui/toast.js";
 import { performRoll, logRoll } from "../../dice/dice.js";
 import { rollAttack } from "./sheet-rolls.js";
 import { sheetTop, lead, sheetButton } from "./paladin.js";
+import { spendRow, wideRow } from "./spend-buttons.js";
 
 /* ---------------- Bard ----------------
-   What a Bardic Inspiration row can do (Vitals): the list of what it pays
+   What a Bardic Inspiration row can do (Vitals): a button for what it pays
    for, the tale in mind and Spirit Session, plus Blade Flourish's sheet and
    Song of Rest's button. */
 function buttonRow(){
@@ -49,18 +50,16 @@ function toYou(c, gain, label){
 export function bardResourceRow(c, r){
   if(r.key==="Bard:spirit_session") return sessionPicker(c, r);
   if(r.key!=="Bard:bardic_inspiration") return null;
-  var wrap = document.createElement("div");
-  var actions = bardicActions(c);
-  // (With nothing but inspiring, the Use button says it all.)
-  if(actions.length > 1) wrap.appendChild(actionPicker(c, actions));
+  var out = [], actions = bardicActions(c);
   var tale = spiritTale(c);
-  if(tale) wrap.appendChild(taleRow(c, tale));
+  if(tale) out.push(taleRow(c, tale));
+  // (With nothing but inspiring, the arrow beside the uses says it all.)
+  var row = actions.length > 1 ? actionRow(c, actions) : null;
   // Font of Inspiration (2024 bard 5): a spell slot for a use, no action needed.
   var bard = (c.classes||[]).find(function(x){ return x.name==="Bard" && x.edition==="2024" && (Number(x.level)||1) >= 5; });
   if(bard && r.used > 0){
     var slots = spellSlotsLeft(c).filter(function(s){ return !s.pact; });
-    var row = document.createElement("div");
-    row.className = "inv-roll-actions fx-rolls";
+    if(!row) row = wideRow();
     var b = document.createElement("button");
     b.type = "button"; b.className = "btn small inv-roll-btn res-roll-btn";
     b.textContent = slots.length ? "A " + ordinal(slots[0].level) + "-level slot for a use" : "No slot for a use";
@@ -74,27 +73,24 @@ export function bardResourceRow(c, r){
       save(); renderAll();
     });
     row.appendChild(b);
-    wrap.appendChild(row);
   }
-  return wrap.childNodes.length ? wrap : null;
+  if(row) out.push(row);
+  return out;
 }
-function actionPicker(c, actions){
-  function find(id){ return actions.find(function(a){ return a.id===id; }); }
-  var wrap = document.createElement("div");
-  wrap.className = "res-pick";
-  wrap.appendChild(themedPicker({key: "bardic:spend", groups: {"": actions.map(function(a){ return {value: a.id, label: a.name}; })}, value: "",
-    placeholder: "Spend Bardic Inspiration on...", ariaLabel: "Spend Bardic Inspiration on", sheet: true,
-    reasonFor: function(){ return bardicProblem(c); },
-    detailFor: function(id){ return find(id).detail; },
-    onPick: function(id){
-      var a = find(id);
+/* A button for each thing a use pays for (spend-buttons.js). Each costs one
+   use, so they don't name a price. */
+function actionRow(c, actions){
+  return spendRow({actions: actions,
+    problem: function(){ return bardicProblem(c); },
+    cost: function(){ return {short: "", long: ""}; },
+    spend: function(a){
       if(!spendBardic(c)) return;
       if(a.log) logRoll(a.name, a.log);
       save(); renderAll();
       if(a.tale) tellTale(c);
       else if(a.roll) performRoll(a.roll.die, a.roll.qty, a.roll.bonus, "none", a.roll.label);
-    }}));
-  return wrap;
+      else showActionToast(a.log);
+    }});
 }
 /* A roll on the Spirit Tales table. Mystical Connection: two rolls and a
    choice, or any tale if they match. */

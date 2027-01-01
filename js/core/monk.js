@@ -1,13 +1,16 @@
 /* ---------------- What ki can pay for ----------------
-   The Ki row's "Spend ki on..." list on Vitals: every ki feature the monk
-   has now, by class level and tradition (checked against the Player's
-   Handbook, Xanathar's Guide, the Sword Coast Adventurer's Guide, Tasha's
-   Cauldron and Fizban's Treasury on 5etools' data 2026-10-30).
+   The Ki row's buttons on Vitals: every ki feature the monk has now, by
+   class level and tradition (checked against the Player's Handbook,
+   Xanathar's Guide, the Sword Coast Adventurer's Guide, Tasha's Cauldron
+   and Fizban's Treasury on 5etools' data 2026-10-30).
 
-   Each action: {id, name, group, cost (ki), detail, log, roll: {qty, die,
-   bonus, label}, temp (temporary HP), useKey (a resource it spends instead
-   of ki while one is left), payKey (a resource it spends as well), sharpen
-   (Sharpen the Blade's bonus), reason (why it can't be used now)}. */
+   Each action: {id, name, short (its words on the button, when the name is
+   long), group (versions of one thing, behind one button), cost (ki),
+   detail, log, toast (the message after it, when it isn't just the price),
+   roll: {qty, die, bonus, label}, temp (temporary HP), useKey (a resource it
+   spends instead of ki while one is left), payKey (a resource it spends as
+   well), sharpen (Sharpen the Blade's bonus), reason (why it can't be used
+   now)}. */
 import { mod, profBonus, clamp } from "./basics.js";
 import { classLevelOf, isMonk2024, classVariants, classEntryOf } from "./class-features.js";
 import { MONK_2024_SWAPS } from "../data/monk-2024.js";
@@ -124,7 +127,9 @@ function disciplineActions(c, lv, dc){
       if(o.dmg) a.roll = {qty: o.dmg.qty + n - base, die: o.dmg.die, bonus: 0, label: o.name + " (" + (o.save ? o.save.toUpperCase() + " DC " + dc + ", " : "") + o.dmg.type + ")"};
       out.push(a);
     }
-    if(o.onHit) out.push({id: "disc-hit-" + o.name, name: o.onHit.name, cost: 1, detail: "When that attack hits: an extra 1d" + o.onHit.die + " " + o.onHit.type + ".",
+    // (Fangs of the Fire Snake: starting it, then 1 more ki on a hit.)
+    if(o.onHit) Object.assign(out[out.length - 1], {group: o.name, name: "Start it"});
+    if(o.onHit) out.push({id: "disc-hit-" + o.name, group: o.name, name: "On a hit", cost: 1, detail: "When that attack hits: an extra 1d" + o.onHit.die + " " + o.onHit.type + ".",
       roll: {qty: 1, die: o.onHit.die, bonus: 0, label: o.onHit.name + " (" + o.onHit.type + ")"}});
   });
   return out;
@@ -167,7 +172,7 @@ export function kiActions(c){
   // Deflect Missiles' throw back (2014 monk 3), also on the unarmed strike
   // card after the reduction roll: a ranged attack, so it rolls to hit.
   if(lv >= 3 && !focus){
-    out.push({id: "deflect-throw", name: "Deflect Missiles: throw it back", cost: 1, detail: "When Deflect Missiles brings a ranged weapon attack's damage to 0 and you catch the missile: throw it back as part of the same reaction, a ranged attack (20/60 feet) with proficiency, as a monk weapon.",
+    out.push({id: "deflect-throw", name: "Deflect Missiles: throw it back", short: "Deflect: throw back", cost: 1, detail: "When Deflect Missiles brings a ranged weapon attack's damage to 0 and you catch the missile: throw it back as part of the same reaction, a ranged attack (20/60 feet) with proficiency, as a monk weapon.",
       log: "Caught the missile and threw it back.",
       attack: {bonus: dex + profBonus(c), hit: {qty: 1, die: die, bonus: dex, label: "Caught missile", offerDamage: true}}});
   }
@@ -175,17 +180,18 @@ export function kiActions(c){
   // card after the reduction roll. Any damage type from monk 13 (Deflect Energy).
   if(lv >= 3 && focus){
     var redirect = "When Deflect Attacks brings an attack's damage to 0" + (lv >= 13 ? "" : " (bludgeoning, piercing or slashing)") + ": a creature you can see within 5 feet (melee attack) or 60 feet and not behind total cover (ranged attack) makes a DEX save, DC " + dc + ", or takes two rolls of your Martial Arts die + DEX, of the attack's damage type.";
-    out.push({id: "deflect-redirect", name: "Deflect Attacks: redirect", cost: 1, detail: redirect, log: "Redirected: the target makes a DEX save, DC " + dc + ".",
+    out.push({id: "deflect-redirect", name: "Deflect Attacks: redirect", short: "Deflect: redirect", cost: 1, detail: redirect, log: "Redirected: the target makes a DEX save, DC " + dc + ".",
       roll: {qty: 2, die: die, bonus: dex, label: "Deflect Attacks: redirected (DEX save DC " + dc + ")"}});
   }
+  var stunToast = "Stunning Strike: CON save DC " + dc + ".";
   if(lv >= 5 && focus){
     var stun = "Once per turn, on a hit with a monk weapon or an unarmed strike: CON save DC " + dc + ". On a failure it is stunned until the start of your next turn. On a success its speed is halved and the next attack against it has advantage, until the start of your next turn.";
-    out.push({id: "stun", name: "Stunning Strike", cost: 1, detail: stun, log: stun});
+    out.push({id: "stun", name: "Stunning Strike", cost: 1, detail: stun, log: stun, toast: stunToast});
   }
-  else if(lv >= 5) out.push({id: "stun", name: "Stunning Strike", cost: 1, detail: "On a melee weapon hit: CON save DC " + dc + " or stunned until the end of your next turn.", log: "CON save DC " + dc + " or stunned until the end of your next turn."});
+  else if(lv >= 5) out.push({id: "stun", name: "Stunning Strike", cost: 1, detail: "On a melee weapon hit: CON save DC " + dc + " or stunned until the end of your next turn.", log: "CON save DC " + dc + " or stunned until the end of your next turn.", toast: stunToast});
   if(way("Way of the Open Hand", 17)){
-    out.push({id: "quiver", name: "Quivering Palm", cost: 3, detail: "On an unarmed hit: start the vibrations, which last " + lv + " days.", log: "Vibrations started. They last " + lv + " days."});
-    out.push({id: "quiver-end", name: "Quivering Palm: end it", cost: 0, detail: "An action: CON save DC " + dc + ". On a failure it drops to 0 hit points, on a success it takes 10d10 necrotic.",
+    out.push({id: "quiver", group: "Quivering Palm", name: "Start the vibrations", cost: 3, detail: "On an unarmed hit: start the vibrations, which last " + lv + " days.", log: "Vibrations started. They last " + lv + " days."});
+    out.push({id: "quiver-end", group: "Quivering Palm", name: "End them", cost: 0, detail: "An action: CON save DC " + dc + ". On a failure it drops to 0 hit points, on a success it takes 10d10 necrotic.",
       roll: {qty: 10, die: 10, bonus: 0, label: "Quivering Palm: necrotic if it saves (CON DC " + dc + ")"}});
   }
   if(lv >= 18 && !focus) out.push({id: "astral", name: "Astral Projection", cost: 8, detail: "Empty Body: cast Astral Projection without material components. You can't take any other creatures with you.", log: "Astral Projection, on yourself only."});
@@ -209,12 +215,12 @@ export function kiActions(c){
     out.push({id: "heal", name: "Hand of Healing", cost: 1, detail: "An action: restore hit points to a creature you touch." + (touch ? " Physician's Touch: you can also end a disease, or blinded, deafened, paralyzed, poisoned or stunned." : ""),
       roll: {qty: 1, die: die, bonus: wis, label: "Hand of Healing: hit points restored"}});
   }
-  if(way("Way of Mercy", 17)) out.push({id: "ultimate", name: "Hand of Ultimate Mercy", cost: 5, payKey: "Monk:hand_of_ultimate_mercy", detail: "An action: bring back a creature that died within 24 hours. Once per long rest.",
+  if(way("Way of Mercy", 17)) out.push({id: "ultimate", name: "Hand of Ultimate Mercy", short: "Ultimate Mercy", cost: 5, payKey: "Monk:hand_of_ultimate_mercy", detail: "An action: bring back a creature that died within 24 hours. Once per long rest.",
     roll: {qty: 4, die: 10, bonus: wis, label: "Hand of Ultimate Mercy: hit points regained"}, reason: resourceLeft(c, "Monk:hand_of_ultimate_mercy") > 0 ? "" : "Used until a long rest"});
   // ---- The 2024 subclasses (Player's Handbook 2024, pp. 104 to 107) ----
   if(way("Warrior of the Open Hand", 17)){
-    out.push({id: "quiver24", name: "Quivering Palm", cost: 4, detail: "On an unarmed hit: start harmless vibrations that last " + lv + " days. Only one creature at a time.", log: "Vibrations started. They last " + lv + " days."});
-    out.push({id: "quiver24-end", name: "Quivering Palm: end it", cost: 0, detail: "An action, or give up one attack of the Attack action: CON save DC " + dc + ", 10d12 force damage on a failure, half on a success.",
+    out.push({id: "quiver24", group: "Quivering Palm", name: "Start the vibrations", cost: 4, detail: "On an unarmed hit: start harmless vibrations that last " + lv + " days. Only one creature at a time.", log: "Vibrations started. They last " + lv + " days."});
+    out.push({id: "quiver24-end", group: "Quivering Palm", name: "End them", cost: 0, detail: "An action, or give up one attack of the Attack action: CON save DC " + dc + ", 10d12 force damage on a failure, half on a success.",
       roll: {qty: 10, die: 12, bonus: 0, label: "Quivering Palm: force damage (CON DC " + dc + ", half on a success)"}});
   }
   if(way("Warrior of Shadow", 3)) out.push({id: "shadow24-darkness", name: "Darkness", cost: 1, detail: "Cast Darkness without components. You can see within it, and you can move its area to a space within 60 feet at the start of each of your turns.", log: "Cast Darkness."});
@@ -225,26 +231,28 @@ export function kiActions(c){
     var touch24 = way("Warrior of Mercy", 6), harmRoll = {qty: 1, die: die, bonus: wis, label: "Hand of Harm (Necrotic)"}, healRoll = {qty: 1, die: die, bonus: wis, label: "Hand of Healing: hit points restored"};
     var harmText = "Once per turn, on an unarmed hit: extra necrotic damage." + (touch24 ? " Physician's Touch: you can also poison it until the end of your next turn." : "");
     var healText = (touch24 ? " Physician's Touch: you can also end blinded, deafened, paralyzed, poisoned or stunned." : "");
-    out.push({id: "harm24", name: "Hand of Harm", cost: 1, detail: harmText, roll: harmRoll});
-    out.push({id: "heal24", name: "Hand of Healing", cost: 1, detail: "A Magic action: restore hit points to a creature you touch." + healText, roll: healRoll});
-    out.push({id: "heal24-flurry", name: "Hand of Healing in a Flurry", cost: 0, detail: "In place of one Flurry of Blows strike, with no Focus for the healing." + healText, roll: healRoll});
-    if(way("Warrior of Mercy", 11)){
+    // (One button per hand, its versions inside. Hand of Harm has one until 11.)
+    var more = way("Warrior of Mercy", 11);
+    out.push({id: "harm24", group: more ? "Hand of Harm" : undefined, name: more ? "On an unarmed hit" : "Hand of Harm", cost: 1, detail: harmText, roll: harmRoll});
+    out.push({id: "heal24", group: "Hand of Healing", name: "As an action", cost: 1, detail: "A Magic action: restore hit points to a creature you touch." + healText, roll: healRoll});
+    out.push({id: "heal24-flurry", group: "Hand of Healing", name: "In place of a Flurry strike", cost: 0, detail: "In place of one Flurry of Blows strike, with no Focus for the healing." + healText, roll: healRoll});
+    if(more){
       var mercyLeft = resourceLeft(c, "Monk:flurry_of_healing_and_harm") > 0 ? "" : "Used up until a long rest";
-      out.push({id: "harm24-flurry", name: "Hand of Harm with a Flurry strike", cost: 0, payKey: "Monk:flurry_of_healing_and_harm", reason: mercyLeft, detail: "Flurry of Healing and Harm: with a Flurry of Blows strike that deals damage, no Focus. Still once per turn." + (touch24 ? " You can also poison it." : ""), roll: harmRoll});
-      out.push({id: "heal24-more", name: "Hand of Healing on another Flurry strike", cost: 0, payKey: "Monk:flurry_of_healing_and_harm", reason: mercyLeft, detail: "Flurry of Healing and Harm: another strike of the same Flurry becomes Hand of Healing, no Focus." + healText, roll: healRoll});
+      out.push({id: "harm24-flurry", group: "Hand of Harm", name: "With a Flurry strike", cost: 0, payKey: "Monk:flurry_of_healing_and_harm", reason: mercyLeft, detail: "Flurry of Healing and Harm: with a Flurry of Blows strike that deals damage, no Focus. Still once per turn." + (touch24 ? " You can also poison it." : ""), roll: harmRoll});
+      out.push({id: "heal24-more", group: "Hand of Healing", name: "In place of another Flurry strike", cost: 0, payKey: "Monk:flurry_of_healing_and_harm", reason: mercyLeft, detail: "Flurry of Healing and Harm: another strike of the same Flurry becomes Hand of Healing, no Focus." + healText, roll: healRoll});
     }
   }
-  if(way("Warrior of Mercy", 17)) out.push({id: "ultimate24", name: "Hand of Ultimate Mercy", cost: 5, payKey: "Monk:hand_of_ultimate_mercy", detail: "A Magic action: bring back a creature that died within 24 hours, free of blinded, deafened, paralyzed, poisoned and stunned. Once per long rest.",
+  if(way("Warrior of Mercy", 17)) out.push({id: "ultimate24", name: "Hand of Ultimate Mercy", short: "Ultimate Mercy", cost: 5, payKey: "Monk:hand_of_ultimate_mercy", detail: "A Magic action: bring back a creature that died within 24 hours, free of blinded, deafened, paralyzed, poisoned and stunned. Once per long rest.",
     roll: {qty: 4, die: 10, bonus: wis, label: "Hand of Ultimate Mercy: hit points regained"}, reason: resourceLeft(c, "Monk:hand_of_ultimate_mercy") > 0 ? "" : "Used until a long rest"});
   if(way("Way of the Drunken Master", 6)) out.push({id: "redirect", name: "Redirect Attack", cost: 1, detail: "Reaction: when a creature misses you with a melee attack, it hits another creature of your choice within 5 feet of you.", log: "The missed attack hits another creature within 5 feet of you."});
   if(way("Way of the Drunken Master", 11)) out.push({id: "luck", name: "Drunkard's Luck", cost: 2, detail: "Cancel the disadvantage on an ability check, attack roll or saving throw.", log: "Disadvantage cancelled for that roll."});
-  if(way("Way of the Sun Soul", 3)) out.push({id: "bolt", name: "Radiant Sun Bolt: two more", cost: 1, detail: "After using it with the Attack action, make the special attack twice as a bonus action.", log: "Two more Radiant Sun Bolts as a bonus action."});
+  if(way("Way of the Sun Soul", 3)) out.push({id: "bolt", name: "Radiant Sun Bolt: two more", short: "Two Sun Bolts", cost: 1, detail: "After using it with the Attack action, make the special attack twice as a bonus action.", log: "Two more Radiant Sun Bolts as a bonus action."});
   if(way("Way of the Kensei", 6)) out.push({id: "deft", name: "Deft Strike", cost: 1, detail: "On a hit with a kensei weapon, once per turn: extra damage of the weapon's type.", roll: {qty: 1, die: die, bonus: 0, label: "Deft Strike"}});
   if(way("Way of the Kensei", 11)){
     var held = heldKensei(c);
     [1, 2, 3].forEach(function(n){
       out.push({id: "sharpen" + n, group: "Sharpen the Blade", name: "+" + n + " for 1 minute", cost: n, sharpen: held ? {item: held.id, bonus: n, name: held.name} : null,
-        detail: "A bonus action: +" + n + " to attack and damage with the kensei weapon in your hand.", reason: held ? "" : "Hold a kensei weapon first"});
+        detail: "A bonus action: a bonus to attack and damage with the kensei weapon in your hand.", reason: held ? "" : "Hold a kensei weapon first"});
     });
   }
   if(way("Way of the Ascendant Dragon", 3)){

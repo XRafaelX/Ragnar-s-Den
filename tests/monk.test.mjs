@@ -242,3 +242,18 @@ test("Purity of Body: immune to poison and the poisoned condition", () => {
   assert.ok(w.immune.some((r) => r.type === "poison"));
   assert.ok(w.conditionImmune.some((r) => r.type === "poisoned"));
 });
+
+test("the Ki row's buttons: versions of one thing share one, long names have a short one", () => {
+  // What a button is for: a group, or the action itself.
+  const buttons = (c) => [...new Set(H.kiActions(c).map((a) => a.group || a.short || a.name))];
+  assert.deepEqual(buttons(monk("Way of the Open Hand", 5)), ["Flurry of Blows", "Patient Defense", "Step of the Wind", "Deflect: throw back", "Stunning Strike"]);
+  assert.deepEqual(buttons(monk("Way of Shadow", 3)).at(-1), "Shadow Arts");
+  const palm = H.kiActions(monk("Way of the Open Hand", 17)).filter((a) => a.group === "Quivering Palm");
+  assert.deepEqual(palm.map((a) => [a.name, a.cost]), [["Start the vibrations", 3], ["End them", 0]]);
+  const fangs = H.kiActions(known(monk("Way of the Four Elements", 3), ["Fangs of the Fire Snake"])).filter((a) => a.group === "Fangs of the Fire Snake");
+  assert.deepEqual(fangs.map((a) => a.name), ["Start it", "On a hit"]);
+  // The blade's three sizes do the same, so the sheet says it once.
+  const edge = H.kiActions(monk("Way of the Kensei", 11)).filter((a) => a.group === "Sharpen the Blade");
+  assert.equal(new Set(edge.map((a) => a.detail)).size, 1);
+  assert.equal(action(monk("Way of the Open Hand", 5), "stun").toast, "Stunning Strike: CON save DC " + H.kiSaveDc(monk("Way of the Open Hand", 5)) + ".");
+});

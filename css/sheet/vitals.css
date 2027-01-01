@@ -469,6 +469,9 @@
 /* Between the counts of uses (pips) and the point pools (numbers). */
 .res-divider{height:1px;background:var(--rule);margin:2px 0;}
 .res-info{min-width:0;flex:1;}
+/* A row of spend buttons (spend-buttons.js): its own line under both. */
+.res-row.has-wide{flex-wrap:wrap;}
+.res-wide{flex:0 0 100%;min-width:0;}
 .res-name{font-size:14px;font-weight:600;display:flex;align-items:center;gap:8px;flex-wrap:wrap;}
 .res-reset{
   font-size:10px;font-weight:500;text-transform:uppercase;letter-spacing:.05em;

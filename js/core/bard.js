@@ -37,7 +37,7 @@ export function mantleTempHp(lv){
 export function bardicActions(c){
   var die = bardicDie(c), chaTargets = Math.max(1, chaMod(c)), out = [];
   var mote = college(c, "College of Creation") >= 3;
-  out.push({id: "inspire", name: "Inspire a creature", log: "A creature within 60 feet gained a d" + die + ".",
+  out.push({id: "inspire", name: "Inspire a creature", short: "Inspire", log: "A creature within 60 feet gained a d" + die + ".",
     detail: "Bonus action: a creature other than you within 60 ft that can hear you gets a d" + die + " for 10 minutes." + (mote ? " It can also get a mote of potential." : "")});
   if(college(c, "College of Lore") >= 3) out.push({id: "cutting_words", name: "Cutting Words",
     detail: "Reaction: subtract the die from an attack roll, ability check or damage roll of a creature you can see within 60 ft. It has to hear you and can't be immune to being charmed.",
