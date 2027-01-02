@@ -166,6 +166,16 @@ function addSource(out, fs){
 export function spellSources(fs){
   return [fs].concat(fs.also || []);
 }
+/* What a warlock's patron offers to teach: its spells the character has
+   from nowhere else. (A race's once-a-day one that takes no slot doesn't
+   count, as in spellHeldBy: a Drow can still learn Faerie Fire.) */
+export function patronSpells(c){
+  return featureSpells(c).map(function(fs){
+    var sources = spellSources(fs);
+    if(sources.some(function(s){ return s.kind!=="expanded" && !s.limited; })) return null;
+    return sources.find(function(s){ return s.kind==="expanded"; });
+  }).filter(Boolean);
+}
 /* A feature's spellCost as the Cast button needs it: {key, amount, max (the
    most it may spend), label, short (for its tile), slots}. */
 function spellCost(cl, f, level){

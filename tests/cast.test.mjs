@@ -8,7 +8,7 @@ import { kiActions } from "../js/core/monk.js";
 import { optionSetDef } from "../js/data/class-options.js";
 import { spellAtLevel } from "../js/core/spell-scaling.js";
 import { newCharacter, ensureShape } from "../js/core/character.js";
-import { featureSpells, characterResources, startConcentration, effectOn, longRest, spellHeldBy } from "../js/core/helpers.js";
+import { featureSpells, characterResources, startConcentration, effectOn, longRest, spellHeldBy, patronSpells } from "../js/core/helpers.js";
 import { armedSmite, landSmite } from "../js/core/smites.js";
 import { classKnownSpells, spellNeedsPreparing, preparedState } from "../js/core/spells-known.js";
 import { lunarFreeUsed, useLunarFree, setLunarPhase } from "../js/core/sorcerer.js";
@@ -200,6 +200,29 @@ test("Cast uses the spell's own level: a higher slot is only ever picked by the 
   assert.equal(usual(m, "Hex"), "1st-level slot");
 });
 
+test("a pact slot above the spell's level: Cast's own choice for the warlock's spells only", () => {
+  const usual = (c, name) => { const w = usualWay(options(c, name).ways); return w && w.label; };
+  const spells = [spell("Magic Missile", { prepared: true, learnedBy: "Wizard" }), spell("Hex", { learnedBy: "Warlock" }), spell("Fireball", { prepared: true, learnedBy: "Wizard" })];
+  const c = make([["Wizard", 5], ["Warlock", 5]], { spells, feats: [{ id: "f", name: "Fey Touched", picks: { ability: "int", spells: ["Bless"] } }] });
+  assert.equal(usual(c, "Magic Missile"), "1st-level slot");
+  c.spellcasting.slots[1].used = 4;
+  assert.equal(usual(c, "Magic Missile"), null, "a wizard's spell: the 3rd-level pact slot has to be picked");
+  assert.ok(labels(c, "Magic Missile").includes("Pact slot (3rd level), 2 left"), "it's still offered");
+  assert.equal(usual(c, "Hex"), "Pact slot (3rd level)", "the warlock's own spell");
+  c.spellcasting.slots[3].used = 2;
+  assert.equal(usual(c, "Fireball"), "Pact slot (3rd level)", "at the spell's own level it's no upcast");
+  cast(c, "Bless"); // (the feat's free cast)
+  assert.equal(usual(c, "Bless"), null, "a feat's spell is no class's");
+  // Untagged spells (an older sheet): the classes that have them on their list.
+  c.spells.forEach((s) => { delete s.learnedBy; s.prepared = true; });
+  assert.equal(usual(c, "Magic Missile"), null);
+  assert.equal(usual(c, "Hex"), "Pact slot (3rd level)");
+  // With pact slots only, they're what every spell is cast with.
+  const w = make([["Warlock", 5]], { feats: [{ id: "f", name: "Fey Touched", picks: { ability: "cha", spells: ["Bless"] } }] });
+  cast(w, "Bless");
+  assert.equal(usual(w, "Bless"), "Pact slot (3rd level)");
+});
+
 test("the tiles: a short name and what's left, for every kind of way", () => {
   const tiles = (c, name) => options(c, name).ways.map((w) => w.tile.join(": "));
   const w = make([["Wizard", 5]], { spells: [spell("Detect Magic", { prepared: true })], feats: [{ id: "f", name: "Fey Touched", picks: { ability: "int", spells: ["Bless"] } }] });
@@ -389,6 +412,22 @@ test("a patron's spell a feat really gives is the feat's, castable and held", ()
   assert.deepEqual(labels(c, "Sleep"), ["Free (Fey Touched)", "Pact slot (3rd level), 2 left"]);
   assert.equal(granted(c, "Faerie Fire").kind, "expanded", "the others are still to learn");
   assert.equal(options(c, "Faerie Fire"), null);
+  assert.ok(!patronSpells(c).some((f) => f.name === "Sleep") && patronSpells(c).some((f) => f.name === "Faerie Fire"), "the card offers what's left");
+});
+
+test("a patron's spell the race gives once a day is still one to learn", () => {
+  [["Dark Elf (Drow)", "The Archfey", "Faerie Fire"], ["Tiefling (Mephistopheles)", "The Fiend", "Burning Hands"]].forEach(([race, patron, name]) => {
+    const c = make([["Warlock", 5, patron]], { race }), human = make([["Warlock", 5, patron]]);
+    const names = (x) => patronSpells(x).map((f) => f.name).sort();
+    assert.equal(granted(c, name).limited, true, "from " + race);
+    assert.deepEqual(names(c), names(human), patron + ": the whole list");
+    const fs = patronSpells(c).find((f) => f.name === name);
+    assert.deepEqual([fs.kind, fs.source, fs.className], ["expanded", patron, "Warlock"]);
+    // Learned: the race's free cast, then the pact slots.
+    c.spells.push(spell(name, { learnedBy: "Warlock" }));
+    const ways = options(c, name).ways;
+    assert.deepEqual([ways.length, ways[0].id === "pact3", ways[1].id], [2, false, "pact3"]);
+  });
 });
 
 test("a 2014 druid's Beast Spells: druid spells only. A 2024 one's: any", () => {

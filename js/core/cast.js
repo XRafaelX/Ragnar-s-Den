@@ -13,6 +13,7 @@
    In order: what costs nothing, then the slots from the lowest, then the
    ritual (10 minutes longer). `upcast` marks a slot (or ki) above the spell's own
    level: the player picks those, Cast never takes one by itself (usualWay).
+   A warlock's pact slot isn't one for the warlock's own spells.
 
    Kept out of helpers.js (it reads spells-known.js, which reads helpers). */
 import { SPELL_DATA, catalogSpellName } from "../data/spells.js";
@@ -48,6 +49,13 @@ function sourcesOf(fs){
 }
 function known(s){ return s.kind==="prepared" || s.kind==="known"; }
 
+/* The character's classes a sheet spell can belong to: its own, or, for an
+   untagged one that two classes could own, any that has it on its list. */
+function ownersOf(c, sp){
+  var owner = spellOwner(c, sp), lists = (SPELL_DATA[catalogSpellName(sp.name)] || {}).classes || [];
+  return (c.classes || []).filter(function(cl){ return owner ? cl.name===owner : lists.indexOf(cl.name)!==-1; });
+}
+
 /* The classes that cast rituals in the 2014 rules: a wizard from the
    spellbook, the others what they know or prepared. In the 2024 rules
    anyone can with a spell they have ready. */
@@ -59,9 +67,7 @@ function canRitual(c, sp, sources, d, ready){
   }
   if(sources.some(function(s){ return s.kind==="ritual" || s.ritual || can(s.className && classEntryOf(c, s.className), known(s) || !!s.slots, false); })) return true;
   if(!sp) return false;
-  // (Two classes could own an untagged one: any that has it on its list.)
-  var owner = spellOwner(c, sp), lists = (SPELL_DATA[catalogSpellName(sp.name)] || {}).classes || [];
-  var owners = (c.classes || []).filter(function(cl){ return owner ? cl.name===owner : lists.indexOf(cl.name)!==-1; });
+  var owners = ownersOf(c, sp);
   return owners.length ? owners.some(function(cl){ return can(cl, ready, cl.name==="Wizard"); }) : can(null, ready, false);
 }
 
@@ -88,10 +94,22 @@ function usesSlots(sp, sources, ready){
   if(sp && ready && !sp.arcanum) return true;
   return sources.some(function(s){ return s.cost ? s.cost.slots : known(s) || (s.kind==="free" && !!s.slots); });
 }
+function hasPlainSlots(c){
+  var slots = (c.spellcasting || {}).slots || {};
+  for(var l = 1; l <= 9; l++) if(Number((slots[l] || {}).max) > 0) return true;
+  return false;
+}
 function hasAnySlots(c){
-  var sc = c.spellcasting || {}, max = (sc.pact && Number(sc.pact.max)) || 0;
-  for(var l = 1; l <= 9; l++) max += Number(((sc.slots || {})[l] || {}).max) || 0;
-  return max > 0;
+  var pact = (c.spellcasting || {}).pact;
+  return !!(pact && Number(pact.max) > 0) || hasPlainSlots(c);
+}
+/* Whether a pact slot is simply what this spell is cast with, whatever its
+   level: a warlock's spell, or a character with no other slots. For a
+   wizard's spell a Wizard / Warlock's pact slot is a higher one. */
+function pactIsUsual(c, sp, sources){
+  if(!hasPlainSlots(c) || sources.some(function(s){ return s.className==="Warlock"; })) return true;
+  var owners = sp ? ownersOf(c, sp) : [];
+  return owners.length > 0 && owners.every(function(cl){ return cl.name==="Warlock"; });
 }
 /* Whether a counter's use casts this spell. (Quick Ritual: any ritual
    that's prepared.) */
@@ -161,7 +179,8 @@ export function castOptions(c, o){
   if(!onCard && usesSlots(sp, sources, ready) && hasAnySlots(c)){
     var drake = dragonShapeStats(c);
     var slots = spellSlotsLeft(c).filter(function(s){ return s.level >= level && !(drake && s.level > 3); });
-    ways = ways.concat(slots.map(function(s){ var w = slotWay(s); if(!s.pact && s.level > level) w.upcast = true; return w; }));
+    var pact = pactIsUsual(c, sp, sources);
+    ways = ways.concat(slots.map(function(s){ var w = slotWay(s); if(s.level > level && !(s.pact && pact)) w.upcast = true; return w; }));
     if(!slots.length) short = "No spell slots of " + ordinal(level) + " level or higher left.";
   }
   ways = ways.concat(points);
@@ -175,8 +194,8 @@ export function castOptions(c, o){
 }
 
 /* The way Cast uses unless another is picked: the first at the spell's own
-   level (a pact slot is always the warlock's level). Null when only higher
-   slots are left. */
+   level (a warlock's spells are always cast at the pact slot's). Null when
+   only higher slots are left. */
 export function usualWay(ways){
   return ways.find(function(w){ return !w.upcast; }) || null;
 }

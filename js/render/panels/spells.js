@@ -1,5 +1,5 @@
 import { save } from "../../core/state.js";
-import { wildShapeSpellNote, dragonShapeCastProblem, fmtMod, clamp, ce, featureSpells, characterIsCaster, classSpellChoices, spellOptionText, ordinal, plainAttackRollMode, classEntryOf, concentratingOn, startConcentration, concentrationLabel } from "../../core/helpers.js";
+import { wildShapeSpellNote, dragonShapeCastProblem, fmtMod, clamp, ce, featureSpells, patronSpells, characterIsCaster, classSpellChoices, spellOptionText, ordinal, plainAttackRollMode, classEntryOf, concentratingOn, startConcentration, concentrationLabel } from "../../core/helpers.js";
 import { logRoll } from "../../dice/dice.js";
 import { makeCard, renderAll } from "../sheet.js";
 import { rollAttack } from "./sheet-rolls.js";
@@ -1337,7 +1337,7 @@ export function renderSpellsPanel(c){
   if(choices) panel.appendChild(choices);
   var all = featureSpells(c);
   var granted = all.filter(function(fs){ return fs.kind!=="expanded"; });
-  var expanded = all.filter(function(fs){ return fs.kind==="expanded"; });
+  var expanded = patronSpells(c);
   if(expanded.length) panel.appendChild(renderPatronSpellsCard(c, expanded));
 
   // The smite spells ready to cast have their own card, with their

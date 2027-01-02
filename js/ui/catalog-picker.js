@@ -414,6 +414,9 @@ export function showCatalogCustomView(){
    changed (something was added, edited or deleted). */
 export function refreshCatalog(){
   if(!state) return;
+  // The category picked can be gone: the last homebrew entry deleted, or
+  // the other edition's list.
+  if(state.activeGroup!=="all" && !(activeSection().groups || {})[state.activeGroup]) state.activeGroup = "all";
   renderCustomForm();
   renderPills();
   renderList();

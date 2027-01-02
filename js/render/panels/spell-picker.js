@@ -8,7 +8,7 @@ import { showActionToast } from "../../ui/toast.js";
 import { confirmDialog } from "../../ui/confirm-modal.js";
 import { facts, textField, homebrewShell, pickerField, previewCard } from "../../ui/homebrew-form.js";
 import { themedPicker } from "../../ui/themed-picker.js";
-import { escapeHtml, featureSpells, classExtraSpellLists, spellHeldBy, originListSpells } from "../../core/helpers.js";
+import { escapeHtml, patronSpells, classExtraSpellLists, spellHeldBy, originListSpells } from "../../core/helpers.js";
 import {
   getCustomSpell, saveCustomSpell, deleteCustomSpell,
   spellNameProblem, charactersWithSpell, SPELL_HOMEBREW_GROUP
@@ -298,7 +298,7 @@ export function buildSpellSections(c){
     var groups = buildSpellGroups(name, tasha);
     // A warlock patron's expanded list, and another class's whole list a
     // feature opens (Divine Soul: cleric), join the class's own spells.
-    var extra = featureSpells(c).filter(function(fs){ return fs.kind==="expanded" && fs.className===name; })
+    var extra = patronSpells(c).filter(function(fs){ return fs.className===name; })
       .map(function(fs){ return catalogSpellName(fs.name); });
     classExtraSpellLists(cl).forEach(function(list){ extra = extra.concat(Object.keys(spellDataForClass(list, tasha))); });
     // A dragonmark's or a guild background's spells.
