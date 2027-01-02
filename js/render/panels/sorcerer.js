@@ -8,6 +8,7 @@ import { showActionToast } from "../../ui/toast.js";
 import { performRoll, logRoll } from "../../dice/dice.js";
 import { sheetTop, lead, sheetButton } from "./paladin.js";
 import { spendRow, wideRow, spendButton, choiceList } from "./spend-buttons.js";
+import { concentrateOnCast } from "../../core/cast.js";
 
 /* ---------------- Sorcerer ----------------
    The sorcery points' buttons and sheets, the Wild Magic table, Unearthly
@@ -45,10 +46,11 @@ function points(n){ return n + (n===1 ? " point" : " points"); }
 function spendPoints(c, a, key){
   if(!payForSorcery(c, a, key)) return;
   var paid = a.cost ? " (" + points(a.cost) + ")" : "";
-  if(a.log) logRoll(a.group==="Metamagic" ? "Metamagic" : a.name, a.log + paid);
+  var ended = a.spell ? concentrateOnCast(c, a.spell) : "", ends = ended ? " " + ended + " ends." : "";
+  if(a.log) logRoll(a.group==="Metamagic" ? "Metamagic" : a.name, a.log + paid + ends);
   save(); renderAll();
   if(a.roll) performRoll(a.roll.die, a.roll.qty, a.roll.bonus, "none", a.roll.label);
-  else showActionToast(a.sheet==="trade" || a.discount || a.phase ? a.log : a.name + ": " + (a.cost ? points(a.cost) + " spent" : "no points needed"));
+  else showActionToast(a.sheet==="trade" || a.discount || a.phase ? a.log : a.name + ": " + (a.cost ? points(a.cost) + " spent" : "no points needed") + (ends && "." + ends));
 }
 /* How the shared buttons (spend-buttons.js) price, check and pay for them. */
 function spending(c, key, actions){

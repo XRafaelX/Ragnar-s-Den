@@ -114,12 +114,12 @@ export function sorceryActions(c, key){
   });
   if(origin(c, "Divine Soul") >= 6) out.push({id: "empowered_healing", group: mine, name: "Empowered Healing", cost: 1,
     detail: "When you or an ally within 5 ft rolls a spell's healing: reroll any number of the dice once. Once per turn.", log: "Rerolled the healing dice."});
-  if(origin(c, "Shadow Magic") >= 3) out.push({id: "darkness", group: mine, name: "Cast Darkness", short: "Darkness", cost: 2,
+  if(origin(c, "Shadow Magic") >= 3) out.push({id: "darkness", group: mine, name: "Cast Darkness", short: "Darkness", cost: 2, spell: "Darkness",
     detail: "You can see through this darkness.", log: "Cast Darkness with sorcery points. You can see through it."});
   if(origin(c, "Shadow Magic") >= 6) out.push({id: "hound", group: mine, name: "Hound of Ill Omen", cost: 3,
     detail: "Bonus action: it hunts a creature you can see within 120 ft. Its stats are on the Companions tab.", log: "A hound of ill omen hunts its target."});
   if(origin(c, "Aberrant Mind") >= 6) featureSpells(c).filter(function(s){ return s.feature==="Psionic Spells" && s.level >= 1; }).forEach(function(s){
-    out.push({id: "psionic:" + s.name, group: "Psionic Sorcery", sheet: "psionic", name: "Cast " + s.name, short: s.name, cost: s.level,
+    out.push({id: "psionic:" + s.name, group: "Psionic Sorcery", sheet: "psionic", name: "Cast " + s.name, short: s.name, cost: s.level, spell: s.name,
       detail: "No verbal or somatic components, and no material ones unless the spell consumes them.", log: "Cast " + s.name + " with sorcery points, no components."});
   });
   if(origin(c, "Lunar Sorcery") >= 6) PHASES.filter(function(p){ return p!==c.lunarPhase; }).forEach(function(p){

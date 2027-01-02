@@ -1,5 +1,5 @@
 import { save } from "../../core/state.js";
-import { isSorcerer2024, wrathDice, landWard, isCleric2024, isRanger2024, isPaladin2024, surprisingStrikes, rovingAim, isBarbarian2024, wizardDc, deflectingShroud, spendSpellSlot, tentacleDice, warlockDc, warlockSpellAttack, hexCurseHealing, dragonType, sorcererDc, bastionDice, bardDc, druidDc, druidSpellAttack, starryDice, canChangeConstellation, hasEnhancedBond, defileGround, fmtMod, characterEffects, startEffect, endEffect, pruneEffects, bladesongBonus, symbioticTempHp, haloOfSporesDie, astralArmsAttack, plainAttackRollMode, draconicBreath, classLevelOf, fightingSpiritTempHp, effectOn, mod, profBonus, maxHp, ordinal, paladinDc, favoredFoeDie, spellSlotsLeft, sanctuaryBonus, insightfulAttack, clericDc, computeSpeed, hasCondition, removeCondition, kiSaveDc, concentratingOn, endConcentration, concentrationLabel, durableMagicOn } from "../../core/helpers.js";
+import { isSorcerer2024, wrathDice, landWard, isCleric2024, isRanger2024, isPaladin2024, surprisingStrikes, rovingAim, isBarbarian2024, wizardDc, deflectingShroud, spendSpellSlot, tentacleDice, warlockDc, warlockSpellAttack, hexCurseHealing, dragonType, sorcererDc, bastionDice, bardDc, druidDc, druidSpellAttack, starryDice, canChangeConstellation, hasEnhancedBond, defileGround, fmtMod, characterEffects, startEffect, endEffect, pruneEffects, bladesongBonus, symbioticTempHp, haloOfSporesDie, astralArmsAttack, plainAttackRollMode, draconicBreath, classLevelOf, fightingSpiritTempHp, effectOn, mod, profBonus, maxHp, ordinal, paladinDc, favoredFoeDie, spellSlotsLeft, sanctuaryBonus, insightfulAttack, clericDc, computeSpeed, hasCondition, removeCondition, kiSaveDc, concentratingOn, concentrationLabel } from "../../core/helpers.js";
 import { themedPicker } from "../../ui/themed-picker.js";
 import { openBottomSheet } from "../../ui/bottom-sheet.js";
 import { abilityScore } from "../../core/ability-scores.js";
@@ -11,9 +11,9 @@ import { showActionToast } from "../../ui/toast.js";
 import { openRevelationSheet, bastionPicker } from "./sorcerer.js";
 
 /* ---------------- Active effects ----------------
-   On the Vitals tab, for a spell you're concentrating on (its own row
-   first) and for characters with a feature they switch on
-   for a while (js/data/effects.js): Bladesong, the Astral Self, Symbiotic
+   On the Vitals tab, for characters with a feature they switch on
+   for a while (js/data/effects.js; a spell you concentrate on is with the
+   spell slots, see concentration-row.js): Bladesong, the Astral Self, Symbiotic
    Entity, Steady Aim, Nature's Veil, and race traits (a tortle's Shell Defense, a drow in sunlight). Start pays the cost from Class resources; the bonuses then show
    where they apply (AC, speed, skills, saves, senses, weapon damage), so
    the card itself only says what's on and rolls what has no other home. */
@@ -22,19 +22,13 @@ export function renderEffectsCard(c){
   // Dragon Shape is taken and shown on the Wild Shape tab.)
   var shown = function(){ return characterEffects(c).filter(function(e){ return (e.on || !e.def.channel) && e.def.id!=="dragon_shape"; }); };
   var effects = shown();
-  // A spell you're concentrating on shows here too (an effect that needs
-  // concentration is its own row).
-  var held = concentratingOn(c);
-  // (Polymorph has its own card.)
-  if(held && (held.effect || held.shape)) held = null;
-  if(!effects.length && !held) return null;
+  if(!effects.length) return null;
   // Symbiotic Entity ends with its temporary HP; an undone level takes the feature away.
   if(pruneEffects(c)){ save(); effects = shown(); }
 
   var card = makeCard("Active effects");
   var list = document.createElement("div");
   list.className = "res-list";
-  if(held) list.appendChild(concentrationRow(c, held));
   effects.forEach(function(e){ list.appendChild(effectRow(c, e)); });
   card.appendChild(list);
   return card;
@@ -50,43 +44,6 @@ export function concentrationSwapNote(c, before){
   logRoll(concentrationLabel(before), "Ended: " + now.name + " needs your concentration.");
   return text;
 }
-/* What you're concentrating on: the spell, Durable Magic's bonus while
-   it lasts, and End. */
-function concentrationRow(c, held){
-  var row = document.createElement("div");
-  row.className = "res-row fx-row on conc-row";
-  var info = document.createElement("div");
-  info.className = "res-info";
-  var name = document.createElement("div");
-  name.className = "res-name";
-  name.textContent = "Concentration";
-  info.appendChild(name);
-  var now = document.createElement("div");
-  now.className = "fx-now";
-  now.textContent = held.name + (durableMagicOn(c) ? ". Durable Magic: +2 AC and +2 to all saving throws" : "");
-  info.appendChild(now);
-  var hint = document.createElement("div");
-  hint.className = "res-hint";
-  hint.textContent = "Taking damage asks for a CON save. It ends if you concentrate on something else, drop to 0 HP or are incapacitated.";
-  info.appendChild(hint);
-  row.appendChild(info);
-  var ctrl = document.createElement("div");
-  ctrl.className = "res-ctrl";
-  var btn = document.createElement("button");
-  btn.type = "button";
-  btn.className = "btn small";
-  btn.textContent = "End";
-  btn.setAttribute("aria-label", "End concentration on " + held.name);
-  btn.addEventListener("click", function(){
-    endConcentration(c);
-    logRoll(held.name, "Stopped concentrating.");
-    save(); renderAll();
-  });
-  ctrl.appendChild(btn);
-  row.appendChild(ctrl);
-  return row;
-}
-
 function effectRow(c, e){
   var def = e.def;
   var row = document.createElement("div");

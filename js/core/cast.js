@@ -194,13 +194,32 @@ export function castEnds(c, name, d, level){
   return held && held.name!==name && needsConcentration(name, d, level) ? held : null;
 }
 
+/* The concentration a spell just cast takes, if it needs it. What you held
+   until now ("Concentration on Bless"), or "". */
+function concentrateOn(c, name, d, level){
+  if(!needsConcentration(name, d, level)) return "";
+  var ends = castEnds(c, name, d, level);
+  var effect = characterEffects(c).find(function(e){ return e.def.concentration && key(e.def.name)===key(name); });
+  var was = startConcentration(c, name, effect ? {effect: effect.def.id} : null);
+  if(effect){ if(!c.effects) c.effects = {}; c.effects[effect.def.id] = true; }
+  return ends ? was : "";
+}
+/* The same for a catalog spell cast from another button: a sorcerer's
+   points or a monk's ki on Vitals (their actions' `spell`). Never in a
+   rage, which ends concentration. */
+export function concentrateOnCast(c, name){
+  if(c.rage && c.rage.active) return "";
+  return concentrateOn(c, name, SPELL_DATA[catalogSpellName(name)] || {}, 0);
+}
+
 /* Cast it one of those ways: pay, and concentrate on it if it needs that
    (`skip`: cast without, castOptions' `skip` says for how long). One with a
    row on Active effects (the 2024 Hunter's Mark) goes on there.
    {log: what happened in words, ended: what your concentration was on, or
    ""}, or null when what pays for it is gone. */
 export function castSpell(c, o, way, skip){
-  var d = o.sp || (o.fs && o.fs.data) || {}, name = o.sp ? o.sp.name : o.fs.name;
+  // (A spell added by hand may have no name yet. It's still held.)
+  var d = o.sp || (o.fs && o.fs.data) || {}, name = o.sp ? o.sp.name || "Unnamed spell" : o.fs.name;
   var slot = way.slot && spellSlotsLeft(c).find(function(s){ return s.level===way.slot.level && s.pact===way.slot.pact; });
   if(way.slot && !slot) return null;
   if(way.resource && !spendResource(c, way.resource, way.cost)) return null;
@@ -212,13 +231,7 @@ export function castSpell(c, o, way, skip){
   if(smite){
     var hit = castSmiteFree(c, smite, way.level);
     ended = hit.ended; more = " " + hit.text;
-  } else if(needsConcentration(name, d, way.level) && !skip){
-    var ends = castEnds(c, name, d, way.level);
-    var effect = characterEffects(c).find(function(e){ return e.def.concentration && key(e.def.name)===key(name); });
-    var was = startConcentration(c, name, effect ? {effect: effect.def.id} : null);
-    if(ends) ended = was;
-    if(effect){ if(!c.effects) c.effects = {}; c.effects[effect.def.id] = true; }
-  }
+  } else if(!skip) ended = concentrateOn(c, name, d, way.level);
   var base = Number(o.sp ? o.sp.level : o.fs.level) || 0;
   return {log: way.log + (!way.slot && way.level > base ? " As a " + ordinal(way.level) + "-level spell." : "") + (skip ? " It lasts " + skip + ", without concentration." : "") + more, ended: ended};
 }

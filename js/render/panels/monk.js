@@ -9,6 +9,7 @@ import { performRoll, logRoll } from "../../dice/dice.js";
 import { showActionToast } from "../../ui/toast.js";
 import { rollAttack } from "./sheet-rolls.js";
 import { spendRow } from "./spend-buttons.js";
+import { concentrateOnCast } from "../../core/cast.js";
 
 export function monkResourceRow(c, r, ctx){
   if(r.key!=="Monk:ki") return null;
@@ -33,8 +34,11 @@ function spendKi(c, a, word){
   var paid = a.useKey && a.freeUse ? "1 use" : a.cost ? a.cost + " " + word : "";
   if(!payKiAction(c, a)) return;
   var name = (a.group ? a.group + ": " : "") + a.name;
-  if(a.log) logRoll(name, a.log + (paid ? " (" + paid + ")" : ""));
+  var ended = a.spell ? concentrateOnCast(c, a.spell) : "", ends = ended ? " " + ended + " ends." : "";
+  if(a.log) logRoll(name, a.log + (paid ? " (" + paid + ")" : "") + ends);
   save(); renderAll();
+  // (The dice take the place of the message below.)
+  if(ended && a.roll) showActionToast(ended + " ends: " + a.spell + " needs your concentration.");
   // A roll that gives temporary hit points (Heightened Focus): the
   // higher of what you have and the roll, as they don't stack.
   if(a.roll && a.roll.temp) performRoll(a.roll.die, a.roll.qty, a.roll.bonus, "none", a.roll.label, {onResult: function(r){
@@ -45,7 +49,7 @@ function spendKi(c, a, word){
   else if(a.attack) rollAttack(c, a.attack.bonus, "none", a.attack.hit.label + ": Attack", Object.assign({}, a.attack.hit));
   else showActionToast(a.toast ? a.toast : a.sharpen ? a.sharpen.name + " sharpened: +" + a.sharpen.bonus + " to attack and damage for 1 minute."
     : a.temp ? a.name + ": " + a.log
-    : (a.group ? a.group + " (" + a.name + ")" : a.name) + ": " + (paid ? paid + " spent" : "no " + word + " needed"));
+    : (a.group ? a.group + " (" + a.name + ")" : a.name) + ": " + (paid ? paid + " spent" : "no " + word + " needed") + (ends && "." + ends));
 }
 
 /* Quickened Healing (Tasha's, monk 4): 2 ki for a Martial Arts die

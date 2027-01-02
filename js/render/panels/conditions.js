@@ -1,5 +1,5 @@
 import { save } from "../../core/state.js";
-import { conditionEndsRage, endRage, isBarbarian2024, maxHp, activeConditions, exhaustionLevel, exhaustionSummary, addCondition, removeCondition, conditionDef, raceConditionImmunity, rageSuspends, classLevelOf, isMonk2024, endIncapacitatedEffects } from "../../core/helpers.js";
+import { conditionEndsRage, endRage, isBarbarian2024, maxHp, activeConditions, exhaustionLevel, exhaustionSummary, addCondition, removeCondition, conditionDef, raceConditionImmunity, rageSuspends, classLevelOf, isMonk2024, endIncapacitatedEffects, hasSpellsTab } from "../../core/helpers.js";
 import { CONDITIONS, EXHAUSTION_LEVELS, EXHAUSTION_RULES } from "../../data/conditions.js";
 import { makeCard, renderAll } from "../sheet.js";
 import { makeConditionSvg, makeInfoSvg } from "../../ui/svg-icons.js";
@@ -8,6 +8,7 @@ import { confirmDialog } from "../../ui/confirm-modal.js";
 import { logRoll } from "../../dice/dice.js";
 import { showActionToast } from "../../ui/toast.js";
 import { conditionTakesHold, conditionEnds, exhaustionChanged } from "../../ui/fx.js";
+import { concentrationRow } from "./concentration-row.js";
 import { playConditionOn, playConditionOff, playExhaustion, playDeath } from "../../ui/sound.js";
 
 /* ---------------- Conditions ----------------
@@ -38,13 +39,16 @@ export function renderConditionsButton(c){
   return btn;
 }
 
-/* The chips for what's on (exhaustion first), or null when nothing is. */
+/* The chips for what's on (exhaustion first), or null when nothing is.
+   What you concentrate on is on the Spells tab, and damage asks for its
+   save by itself. Only a character without that tab has its row here. */
 export function renderConditionsStrip(c){
   var list = activeConditions(c);
-  var level = exhaustionLevel(c);
-  if(!list.length && !level) return null;
+  var level = exhaustionLevel(c), held = hasSpellsTab(c) ? null : concentrationRow(c);
+  if(!list.length && !level && !held) return null;
   var strip = document.createElement("div");
   strip.className = "cond-chips cond-strip";
+  if(held) strip.appendChild(held);
   if(level){
     var ex = document.createElement("div");
     ex.className = "cond-chip cond-exhaustion" + (level >= 6 ? " dead" : "");

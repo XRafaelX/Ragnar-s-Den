@@ -41,6 +41,7 @@
 /* The chips' row inside the HP card. */
 .cond-strip{margin-top:12px;}
 .cond-chip.cond-exhaustion .cond-icon{color:color-mix(in srgb, var(--hue) 55%, white);}
+.cond-strip .conc-row{flex:1 1 100%;}
 
 /* ---- Exhaustion ---- */
 .cond-ex{display:flex;flex-direction:column;gap:7px;}

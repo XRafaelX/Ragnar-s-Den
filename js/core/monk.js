@@ -116,9 +116,12 @@ function disciplineActions(c, lv, dc){
     if(!o || !o.cost) return;
     var base = Number(o.cost), left = resourceLeft(c, "Monk:ki");
     var top = o.upcast==="spell" ? Math.max(base, spellKiCap(lv)) : o.upcast==="ki" ? Math.max(base, left) : base;
+    // (The spell it casts: "Cast Hold Person: a humanoid you can see...")
+    var casts = /^Cast (.+?)(?: on yourself)?:/.exec(o.text);
     var detail = (o.save ? o.save.toUpperCase() + " save DC " + dc + ". " : "") + o.text;
     for(var n = base; n <= top; n++){
       var a = {id: "disc-" + o.name + "-" + n, name: o.name, cost: n, detail: detail, log: o.name + "."};
+      if(casts) a.spell = casts[1];
       if(top > base){
         a.group = o.name;
         var more = n - base;
@@ -201,7 +204,7 @@ export function kiActions(c){
     ["Pass without Trace", "You and creatures within 30 feet get +10 to Stealth for up to 1 hour (concentration)."],
     ["Silence", "No sound in a 20-foot radius for up to 10 minutes (concentration)."]
   ].forEach(function(s){
-    out.push({id: "shadow-" + s[0], group: "Shadow Arts", name: s[0], cost: 2, detail: "An action. " + s[1], log: "Cast " + s[0] + "."});
+    out.push({id: "shadow-" + s[0], group: "Shadow Arts", name: s[0], cost: 2, spell: s[0], detail: "An action. " + s[1], log: "Cast " + s[0] + "."});
   });
   if(way("Way of the Sun Soul", 6)) for(var arc = 2; arc <= Math.floor(lv / 2); arc++){
     out.push({id: "arc" + arc, group: "Searing Arc Strike", name: (arc + 1) + "d6 fire", cost: arc, detail: "Burning Hands as a bonus action, right after the Attack action: a 15-foot cone, DEX save DC " + dc + " for half.",
@@ -223,7 +226,7 @@ export function kiActions(c){
     out.push({id: "quiver24-end", group: "Quivering Palm", name: "End them", cost: 0, detail: "An action, or give up one attack of the Attack action: CON save DC " + dc + ", 10d12 force damage on a failure, half on a success.",
       roll: {qty: 10, die: 12, bonus: 0, label: "Quivering Palm: force damage (CON DC " + dc + ", half on a success)"}});
   }
-  if(way("Warrior of Shadow", 3)) out.push({id: "shadow24-darkness", name: "Darkness", cost: 1, detail: "Cast Darkness without components. You can see within it, and you can move its area to a space within 60 feet at the start of each of your turns.", log: "Cast Darkness."});
+  if(way("Warrior of Shadow", 3)) out.push({id: "shadow24-darkness", name: "Darkness", cost: 1, spell: "Darkness", detail: "Cast Darkness without components. You can see within it, and you can move its area to a space within 60 feet at the start of each of your turns.", log: "Cast Darkness."});
   if(way("Warrior of Shadow", 11)) out.push({id: "improved-step", name: "Improved Shadow Step", cost: 1, detail: "With Shadow Step: you don't need to start and end in dim light or darkness, and you can make an unarmed strike right after you teleport.", log: "Shadow Step without the darkness, with an unarmed strike after it."});
   if(way("Warrior of the Elements", 6)) out.push({id: "burst", name: "Elemental Burst", cost: 2, detail: "A Magic action: a 20-foot-radius sphere within 120 feet, acid, cold, fire, lightning or thunder. DEX save DC " + dc + " for half.",
     roll: {qty: 3, die: die, bonus: 0, label: "Elemental Burst (DEX DC " + dc + ", half on a success)"}});

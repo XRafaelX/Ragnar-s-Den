@@ -51,12 +51,48 @@
 .slot-left{font-size:12px;color:var(--brass-bright);white-space:nowrap;text-align:right;min-width:48px;}
 .slot-left.empty{color:var(--text-on-parch-dim);}
 .slot-left small{display:block;font-size:10px;color:var(--text-on-parch-dim);}
+/* What you're concentrating on: a lit row with one glowing circle, in line
+   with the slots' circles. Rings leave it slowly for as long as it's held. */
+.conc-row{border-color:var(--brass);background:color-mix(in srgb, var(--brass) 12%, transparent);}
+.conc-open{
+  display:flex;align-items:center;gap:16px;min-width:0;padding:0;
+  background:none;border:none;border-radius:6px;color:inherit;text-align:left;cursor:pointer;
+}
+.conc-open:focus-visible{outline:2px solid var(--brass-bright);outline-offset:4px;}
+.conc-open .slot-row-name{min-width:0;}
+.conc-open b{color:var(--brass-bright);}
+.conc-pip{
+  position:relative;flex:none;width:22px;height:22px;border-radius:50%;
+  background:radial-gradient(circle, #fff 0 14%, var(--brass-bright) 18% 34%, var(--brass) 38%);
+  box-shadow:0 0 14px var(--brass);
+}
+.conc-pip::before,.conc-pip::after{
+  content:"";position:absolute;inset:0;border-radius:50%;border:2px solid var(--brass-bright);
+  opacity:0;pointer-events:none;animation:conc-ring 3.2s ease-out infinite;
+}
+.conc-pip::after{animation-delay:1.6s;}
+@keyframes conc-ring{0%{opacity:.75;transform:scale(1);}70%,100%{opacity:0;transform:scale(1.9);}}
+/* It starts: the circle lights up and the row flashes once. */
+.conc-starts{animation:conc-flash .9s ease-out;}
+.conc-starts .conc-pip{animation:conc-light .55s cubic-bezier(.3,1.6,.5,1);}
+@keyframes conc-flash{0%{background:color-mix(in srgb, var(--brass) 45%, transparent);box-shadow:0 0 22px var(--brass);}}
+@keyframes conc-light{0%{transform:scale(.2);opacity:0;}}
+@media (prefers-reduced-motion: reduce){
+  .conc-pip::before,.conc-pip::after,.conc-starts,.conc-starts .conc-pip{animation:none;}
+  .conc-pip{box-shadow:0 0 0 4px color-mix(in srgb, var(--brass) 35%, transparent), 0 0 14px var(--brass);}
+}
 .slot-stepper .stat-score-val{min-width:18px;text-align:center;}
 .slot-empty{font-size:13px;color:var(--text-on-parch-dim);margin:0 0 4px;}
 
 @media (max-width:560px){
   .slot-row{grid-template-columns:58px 1fr auto;gap:8px;padding:8px 10px;}
   .slot-pip{width:26px;height:26px;} /* bigger tap targets on phones */
+  .conc-pip{width:26px;height:26px;}
+}
+/* The smallest iPhones (Display Zoom): the name needs "Active spell"'s room. */
+@media (max-width:350px){
+  .conc-row{grid-template-columns:1fr auto;}
+  .conc-row > .slot-row-name{display:none;}
 }
 
 /* Spells panel */

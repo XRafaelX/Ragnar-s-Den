@@ -1,5 +1,5 @@
 import { save } from "../../core/state.js";
-import { wildShapeSpellNote, dragonShapeCastProblem, fmtMod, clamp, ce, featureSpells, characterIsCaster, classSpellChoices, spellOptionText, ordinal, plainAttackRollMode, classEntryOf, concentratingOn, startConcentration, endConcentration, concentrationLabel } from "../../core/helpers.js";
+import { wildShapeSpellNote, dragonShapeCastProblem, fmtMod, clamp, ce, featureSpells, characterIsCaster, classSpellChoices, spellOptionText, ordinal, plainAttackRollMode, classEntryOf, concentratingOn, startConcentration, concentrationLabel } from "../../core/helpers.js";
 import { logRoll } from "../../dice/dice.js";
 import { makeCard, renderAll } from "../sheet.js";
 import { rollAttack } from "./sheet-rolls.js";
@@ -23,6 +23,7 @@ import { renderSmitesCard } from "./smite-spells.js";
 import { characterSmiteSpells } from "../../core/smites.js";
 import { castOptions, usualWay, castEffect, castEnds, castSpell, needsConcentration } from "../../core/cast.js";
 import { spellFromCatalog } from "../../core/spell-edition.js";
+import { concentrationRow, stopConcentrating } from "./concentration-row.js";
 import { SPELL_PURPOSES } from "../../data/spell-purpose.js";
 import { spellPurpose, catalogPurpose, purposeDef, spellShortLine, spellTiming } from "../../core/spell-purpose.js";
 
@@ -61,7 +62,7 @@ function spellHeader(c, name, d, level, showLevel){
     tag.className = "inv-qty-badge";
     tag.textContent = t[1]; tag.title = t[2];
     // Lit while you're concentrating on it.
-    if(t[1]==="C" && held && !held.effect && held.name===name){ tag.className += " conc-on"; tag.title = "You're concentrating on it"; }
+    if(t[1]==="C" && held && held.name===(name || "Unnamed spell")){ tag.className += " conc-on"; tag.title = "You're concentrating on it"; }
     titleGroup.appendChild(tag);
   });
   header.appendChild(titleGroup);
@@ -248,6 +249,19 @@ function renderSpellCard(c, sp, patron, granted, showLevel){
 var CONCENTRATION_TEXT = "Concentration: the spell ends early if you cast another concentration spell, or if you take damage and fail a Constitution save (DC 10 or half the damage, whichever is higher).";
 var RITUAL_TEXT = "Ritual: if your class can cast rituals, you can cast it without a spell slot by taking 10 minutes longer.";
 
+/* The details of one of the character's spells, by name. False when it
+   isn't theirs. */
+export function openSpellNamed(c, name){
+  var all = featureSpells(c), sp = (c.spells||[]).find(function(x){ return (x.name || "Unnamed spell")===name; });
+  if(sp){
+    var granted = featureSpellFor(all.filter(function(x){ return x.kind!=="expanded"; }), sp);
+    openSpellDetails(c, {sp: sp, fs: granted, patron: !granted && featureSpellFor(all, sp), lines: spellCardLines(c, sp), blocked: dragonShapeCastProblem(c, sp)});
+    return true;
+  }
+  var fs = all.find(function(x){ return x.name===name && x.kind!=="expanded"; });
+  if(fs) openSpellDetails(c, {fs: fs, lines: featureSpellLines(c, fs), blocked: dragonShapeCastProblem(c, fs)});
+  return !!fs;
+}
 function openSpellDetails(c, o){
   var sp = o.sp, fs = o.fs || o.patron || null;
   var d = sp || (fs && fs.data) || {};
@@ -467,7 +481,7 @@ function castControl(c, o, cast, foot, btns, close){
 function concentrateControl(c, name, close, blocked, castable){
   var row = ce("div", "spell-conc");
   var held = concentratingOn(c);
-  var mine = held && !held.effect && held.name===name;
+  var mine = held && held.name===name;
   if(castable && !mine) return null;
   if(c.rage && c.rage.active) blocked = blocked || "You can't concentrate on spells while raging.";
   if(mine){
@@ -481,15 +495,13 @@ function concentrateControl(c, name, close, blocked, castable){
   if(!mine && blocked){ b.disabled = true; b.title = blocked; }
   b.addEventListener("click", function(){
     close();
-    if(mine){
-      endConcentration(c);
-      logRoll(name, "Stopped concentrating.");
-    } else {
+    if(mine) stopConcentrating(c);
+    else {
       var ended = startConcentration(c, name);
       logRoll(name, "Concentrating." + (ended ? " " + ended + " ends." : ""));
       showActionToast("Concentrating on " + name + "." + (ended ? " " + ended + " ends." : ""));
+      save(); renderAll();
     }
-    save(); renderAll();
   });
   row.appendChild(b);
   if(!mine && held){
@@ -751,7 +763,8 @@ function maxStepper(s){
   return st;
 }
 
-function renderSlotsCard(c){
+/* `held`: the row for what you're concentrating on, or null. */
+function renderSlotsCard(c, held){
   var sc = c.spellcasting;
   var pact = sc.pact && sc.pact.max ? sc.pact : null;
   var card = makeCard("Spell slots");
@@ -812,6 +825,7 @@ function renderSlotsCard(c){
     empty.textContent = "No spell slots. Spellcasting classes get them automatically as they level. Use Edit to add slots from items or homebrew.";
     card.appendChild(empty);
   }
+  if(held) list.appendChild(held);
   card.appendChild(list);
   return card;
 }
@@ -1308,10 +1322,16 @@ export function renderSpellsPanel(c){
     panel.appendChild(shapeLine);
   }
   // Non-casters reach this tab only through a granted spell (a Shadow
-  // monk's Minor Illusion), so skip the spellcasting and slot cards.
+  // monk's Minor Illusion), so skip the spellcasting and slot cards. What
+  // they concentrate on has a card to itself.
+  var held = concentrationRow(c);
   if(characterIsCaster(c)){
     panel.appendChild(renderSpellcastingCard(c));
-    panel.appendChild(renderSlotsCard(c));
+    panel.appendChild(renderSlotsCard(c, held));
+  } else if(held){
+    var heldCard = ce("div", "card");
+    heldCard.appendChild(held);
+    panel.appendChild(heldCard);
   }
   var choices = renderSpellChoicesCard(c);
   if(choices) panel.appendChild(choices);
@@ -1328,16 +1348,7 @@ export function renderSpellsPanel(c){
       var sp = (c.spells||[]).find(function(x){ return x.name===def.name; });
       return sp && !featureSpellFor(granted, sp) && spellNeedsPreparing(c, sp) ? preparedSwitch(c, sp) : null;
     },
-    details: function(def){
-      var sp = (c.spells||[]).find(function(x){ return x.name===def.name; });
-      if(sp){
-        var g = featureSpellFor(granted, sp), pat = featureSpellFor(expanded, sp);
-        openSpellDetails(c, {sp: sp, fs: g, patron: !g && pat, lines: spellCardLines(c, sp)});
-        return;
-      }
-      var fs = granted.find(function(x){ return x.name===def.name; });
-      if(fs) openSpellDetails(c, {fs: fs, lines: featureSpellLines(c, fs)});
-    }
+    details: function(def){ openSpellNamed(c, def.name); }
   });
   if(smites) panel.appendChild(smites);
 

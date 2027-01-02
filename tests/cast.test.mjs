@@ -2,7 +2,10 @@
    now, what each one costs, and the concentration it starts and ends. */
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { castOptions, usualWay, castSpell, castEffect, castEnds, needsConcentration } from "../js/core/cast.js";
+import { castOptions, usualWay, castSpell, castEffect, castEnds, needsConcentration, concentrateOnCast } from "../js/core/cast.js";
+import { sorceryActions } from "../js/core/sorcerer.js";
+import { kiActions } from "../js/core/monk.js";
+import { optionSetDef } from "../js/data/class-options.js";
 import { spellAtLevel } from "../js/core/spell-scaling.js";
 import { newCharacter, ensureShape } from "../js/core/character.js";
 import { featureSpells, characterResources, startConcentration, effectOn, longRest, spellHeldBy } from "../js/core/helpers.js";
@@ -451,6 +454,49 @@ test("Searing Arc Strike: each ki more is a level higher, up to half the monk le
   assert.equal(options(c, "Burning Hands").problem, "It costs 2 ki, and you have 1 left.");
   assert.equal(labels(make([["Monk", 6, "Way of the Sun Soul"]]), "Burning Hands").length, 2, "3 ki at monk 6");
   assert.equal(labels(make([["Monk", 10, "Way of Shadow"]]), "Darkness").length, 1, "Shadow Arts has one price");
+});
+
+test("a spell cast with points or ki from Vitals takes your concentration too", () => {
+  const c = make([["Sorcerer", 6, "Shadow Magic"]]);
+  startConcentration(c, "Fog Cloud");
+  const dark = sorceryActions(c, "Sorcerer:sorcery_points").find((a) => a.id === "darkness");
+  assert.equal(concentrateOnCast(c, dark.spell), "Concentration on Fog Cloud");
+  assert.equal(c.concentration.name, "Darkness");
+  assert.equal(concentrateOnCast(c, "Darkness"), "", "the same one again ends nothing");
+  const angry = make([["Sorcerer", 6, "Shadow Magic"], ["Barbarian", 1]]);
+  angry.rage = { active: true };
+  concentrateOnCast(angry, "Darkness");
+  assert.equal(angry.concentration, undefined, "not in a rage");
+  const mind = make([["Sorcerer", 9, "Aberrant Mind"]]);
+  const psi = sorceryActions(mind, "Sorcerer:sorcery_points").filter((a) => a.sheet === "psionic");
+  assert.ok(psi.length >= 8 && psi.every((a) => SPELL_DATA[catalogSpellName(a.spell)]), psi.map((a) => a.spell).join());
+  concentrateOnCast(mind, "Arms of Hadar");
+  assert.equal(mind.concentration, undefined, "Arms of Hadar needs none");
+  [["Way of Shadow"], ["Warrior of Shadow", { edition: "2024" }]].forEach(([sub, ed]) => {
+    const m = make([["Monk", 3, sub, ed]]), dark = kiActions(m).find((a) => a.name === "Darkness");
+    assert.equal(dark.spell, "Darkness", sub);
+    concentrateOnCast(m, dark.spell);
+    assert.equal(m.concentration.name, "Darkness", sub);
+  });
+});
+
+test("a spell with no name yet is held like any other", () => {
+  const c = make([["Cleric", 5, "Life Domain"]], { spells: [{ name: "", level: 1, prepared: true, concentration: true }] });
+  startConcentration(c, "Guidance");
+  const o = { sp: c.spells[0] }, done = castSpell(c, o, usualWay(castOptions(c, o).ways));
+  assert.equal(done.ended, "Concentration on Guidance");
+  assert.equal(c.concentration.name, "Unnamed spell");
+});
+
+test("every elemental discipline that says it casts a spell names one from the catalog", () => {
+  const set = optionSetDef("disciplines").options.filter((o) => /^Cast /.test(o.text));
+  assert.ok(set.length >= 8, String(set.length));
+  const c = make([["Monk", 17, "Way of the Four Elements", { options: { disciplines: set.map((o, i) => ({ id: "d" + i, name: o.name })) } }]]);
+  assert.equal(kiActions(c).find((a) => /^disc-Clench/.test(a.id)).spell, "Hold Person");
+  const named = new Set(kiActions(c).filter((a) => /^disc-/.test(a.id)).map((a) => a.spell));
+  assert.ok(named.size >= 8, [...named].join());
+  named.forEach((n) => assert.ok(SPELL_DATA[n], String(n)));
+  set.forEach((o) => assert.ok(SPELL_DATA[(/^Cast (.+?)(?: on yourself)?:/.exec(o.text) || [])[1]], o.name + ": " + o.text.slice(0, 50)));
 });
 
 /* ---- The data ---- */
