@@ -58,11 +58,14 @@ export function swipeToRemove(card, onRemove){
 
   card.addEventListener("pointerdown", function(e){
     slid = false;
-    if(slide || e.button > 0 || e.target.closest("button, input, label, select, a")) return;
+    // (A new press starts over, a second finger doesn't.)
+    if((slide && (slide.on || !e.isPrimary)) || e.button > 0 || e.target.closest("button, input, label, select, a")) return;
     slide = {id: e.pointerId, x: e.clientX, y: e.clientY, on: false, armed: false, under: null};
   });
   card.addEventListener("pointermove", function(e){
     if(!slide || e.pointerId !== slide.id) return;
+    // A mouse let go outside the card before the slide began: nobody said so.
+    if(!slide.on && !e.buttons){ slide = null; return; }
     var dx = e.clientX - slide.x, dy = e.clientY - slide.y;
     if(!slide.on){
       if(Math.abs(dy) > 10 && Math.abs(dy) > Math.abs(dx)){ slide = null; return; }

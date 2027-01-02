@@ -32,6 +32,7 @@ import { featDef } from "./feat-picks.js";
 import { RACE_DATA, RACE_TRAIT_REMINDS } from "../data/race-data.js";
 import { totalLevel } from "./basics.js";
 import { speechTempHp } from "./feats-2024.js";
+import { usesAllSpells } from "./spells-known.js";
 
 export var REMIND_GROUPS = [
   {when: "bonus", label: "Bonus actions"},
@@ -63,6 +64,8 @@ export function characterReminders(c){
     classFeatureList(cl).forEach(function(f){
       var r = featureRemind(cl, f);
       if(!r || out.some(function(x){ return x.name===r.name; })) return;
+      // (Swapping a prepared spell, for someone who doesn't prepare.)
+      if(f.name==="Memorize Spell" && usesAllSpells(c)) return;
       // (By the level the reminder first came at: Martial Arts at 1, not
       // its upgrade at 17, and walking up walls at 9.)
       var lv = f.remindLevel || f.level;

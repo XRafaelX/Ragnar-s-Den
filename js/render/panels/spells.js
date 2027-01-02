@@ -1057,7 +1057,8 @@ function countState(n){ return n.have > n.max ? (n.approved ? "full" : "over") :
    spell too high a level is blocked). Opened from the Known / prepared card and after a long rest
    on the Vitals tab (only when there's a spell to choose). A table that
    doesn't prepare spells turns it all off at the top (usesAllSpells): then
-   it never opens, and the Information tab's Optional rules turn it back on. */
+   it only opens for a cantrip swap due after a long rest, with just that, and
+   the Information tab's Optional rules turn preparing back on. */
 function preparingClasses(c){
   return (c.classes||[]).filter(function(cl){ return preparedState(c, cl.name); }).map(function(cl){ return cl.name; });
 }
@@ -1069,16 +1070,19 @@ export function askToUseAllSpells(c, done){
 }
 export function openPrepareSheet(c, onlyWithChoices){
   var classes = preparingClasses(c);
-  if(!classes.length) return;
   // After a long rest, only when there's a spell the player could tick.
   // Cantrip Formulas is offered only right after a long rest.
   var formulas = onlyWithChoices ? cantripFormulas(c) : null;
+  if(!classes.length && !formulas) return;
+  // (Tasha's Cantrip Formulas for a 2014 wizard; a 2024 class's own swap otherwise.)
+  var swap2024 = !!formulas && (formulas.className!=="Wizard" || (c.classes||[]).some(function(cl){ return cl.name==="Wizard" && cl.edition==="2024"; }));
+  var swapTitle = swap2024 ? "Swap a cantrip" : "Cantrip Formulas";
   var formulaOut = "", formulaDone = "";
   if(onlyWithChoices && !formulas && !(c.spells||[]).some(function(sp){ return preparingClassFor(c, sp) && !prepareLevelProblem(c, sp); })) return;
   openBottomSheet(function(body, refresh, close){
     var header = ce("div", "bs-header");
     var title = ce("h3", "prep-title");
-    title.textContent = "Prepare today's spells";
+    title.textContent = classes.length ? "Prepare today's spells" : swapTitle;
     header.appendChild(title);
     var closeBtn = ce("button", "bs-close");
     closeBtn.type = "button"; closeBtn.textContent = "✕"; closeBtn.title = "Close";
@@ -1086,6 +1090,7 @@ export function openPrepareSheet(c, onlyWithChoices){
     closeBtn.addEventListener("click", close);
     header.appendChild(closeBtn);
     body.appendChild(header);
+    if(!classes.length){ addSwapAndDone(); return; } // (nothing to prepare)
     var lead = ce("p", "bs-subtitle");
     lead.textContent = "After a long rest you choose which spells are ready today. Cantrips are always ready.";
     body.appendChild(lead);
@@ -1156,23 +1161,23 @@ export function openPrepareSheet(c, onlyWithChoices){
       body.appendChild(list);
     });
 
-    if(formulas) body.appendChild(cantripFormulasBlock());
+    addSwapAndDone();
     function cantripFormulasBlock(){
-      var box = ce("div", "prep-formulas");
-      var head = ce("div", "prep-head");
+      var box = ce("div", "prep-formulas" + (classes.length ? "" : " alone"));
       var cf = cantripFormulas(c), cls = cf.className.toLowerCase();
-      // (Tasha's Cantrip Formulas for a 2014 wizard; a 2024 class's own swap otherwise.)
-      var w2024 = cf.className!=="Wizard" || (c.classes||[]).some(function(cl){ return cl.name==="Wizard" && cl.edition==="2024"; });
-      var name = ce("b"); name.textContent = w2024 ? "Swap a cantrip" : "Cantrip Formulas";
-      head.appendChild(name);
-      box.appendChild(head);
+      if(classes.length){ // (alone, it's the window's title)
+        var head = ce("div", "prep-head"), name = ce("b");
+        name.textContent = swapTitle;
+        head.appendChild(name);
+        box.appendChild(head);
+      }
       var note = ce("p", "prep-note");
       if(formulaDone){
         note.textContent = formulaDone + " Your next chance is after your next long rest.";
         box.appendChild(note);
         return box;
       }
-      note.textContent = (w2024 ? "After a long rest" : "Tasha's optional features: after a long rest") + " you may replace one " + cls + " cantrip you know with another from the " + cls + " spell list. Most players keep theirs.";
+      note.textContent = (swap2024 ? "After a long rest" : "Tasha's optional features: after a long rest") + " you may replace one " + cls + " cantrip you know with another from the " + cls + " spell list. Most players keep theirs.";
       box.appendChild(note);
       var outField = ce("div", "field rt-field fp-field");
       outField.appendChild(themedPicker({
@@ -1199,12 +1204,15 @@ export function openPrepareSheet(c, onlyWithChoices){
       return box;
     }
 
-    var actions = ce("div", "prep-actions");
-    var done = ce("button", "btn small primary");
-    done.type = "button"; done.textContent = "Done";
-    done.addEventListener("click", close);
-    actions.appendChild(done);
-    body.appendChild(actions);
+    function addSwapAndDone(){
+      if(formulas) body.appendChild(cantripFormulasBlock());
+      var actions = ce("div", "prep-actions");
+      var done = ce("button", "btn small primary");
+      done.type = "button"; done.textContent = "Done";
+      done.addEventListener("click", close);
+      actions.appendChild(done);
+      body.appendChild(actions);
+    }
   });
 }
 

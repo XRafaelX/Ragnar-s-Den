@@ -7,7 +7,7 @@ import { BACKGROUND_INFO, BACKGROUND_LANGUAGES, BACKGROUND_LANGUAGE_RULES } from
 import { RACE_LANGUAGES, RACE_LANGUAGES_FALLBACK, RACE_CHOICES } from "../data/races.js";
 import { LANGUAGES, ANY_LANGUAGES, STANDARD_LANGUAGES_2024 } from "../data/languages.js";
 import { RACE_DATA } from "../data/race-data.js";
-import { mod, ce, uid, wizardScrollSave, wizardScrollRestore, wizardScrollReset, maxHp, featureSpells, classSpellChoices, classExtraSpellLists, originListSpells, classVariantSwaps, classFeaturesAt, isProficientWithWeapon, classEdition, classHasEdition } from "../core/helpers.js";
+import { mod, ce, uid, wizardScrollSave, wizardScrollRestore, wizardScrollReset, maxHp, noteFeatHp, featureSpells, classSpellChoices, classExtraSpellLists, originListSpells, classVariantSwaps, classFeaturesAt, isProficientWithWeapon, classEdition, classHasEdition } from "../core/helpers.js";
 import { weaponDataOf } from "../data/weapons.js";
 import { armorProficiencies } from "../core/equipment.js";
 import { backgroundKit, addBackgroundKit, gearItem } from "../core/background-gear.js";
@@ -1190,6 +1190,7 @@ export function finishWizard(){
   }
   var conMod = mod(c.abilities.con);
   c.hp.max = HIT_DICE_BY_CLASS[w.classId] + conMod + (subclassGrants(info, w.classChoices).hpPerLevel||0);
+  noteFeatHp(c); // (a feat's +1 Constitution is in there)
   c.hp.current = maxHp(c); // a Variant Human's Tough counts too
   // AC is derived on the sheet from equipped armor (see computeArmorClass);
   // no armor is equipped yet, so it starts from unarmored / class defense.

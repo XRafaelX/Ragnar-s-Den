@@ -96,9 +96,12 @@ export function spendHitDieToHeal(c, size, roll){
 /* ---- A feat's Constitution ----
    Raising CON enough to change its modifier changes the hit point maximum
    by 1 for every level. The wizard and the level-up work that into the hit
-   points themselves. A feat added or removed on the sheet does it here,
-   remembered on the feat as applied.conHp = {mod, level}: the modifier it
-   raised and the level it was added at. (Feats added before 2027-01-01 have
+   points themselves. A feat added or removed on the sheet does it here.
+   Undo takes off what the level-up's record says it gave (its hpGain), so
+   the records are kept as if the feat had been there all along (shareLevels).
+   A feat that no level-up gave remembers it as applied.conHp = {mod, level}:
+   the modifier it raised, and the level from which the records have it.
+   (Feats added on the sheet before 2027-01-01 and the older wizard's have
    none, so removing one leaves the hit points its player set by hand.) */
 function conMod(c){ return mod(Number(c.abilities.con)||10); }
 /* The maximum by n, and the hit points you have with it. 0 hit points stay
@@ -109,32 +112,61 @@ function changeMaxHp(c, n){
   var cur = Number(c.hp.current)||0;
   c.hp.current = Math.min(n > 0 && cur > 0 ? cur + n : cur, maxHp(c));
 }
-/* applyFeatPicks for a feat added on the sheet. The hit points it gave. */
+function conRaised(feat){ return (feat && feat.applied && feat.applied.abilities && feat.applied.abilities.con) || 0; }
+/* What of the modifier the feat makes up. */
+function conModFrom(c, feat){ return conMod(c) - mod((Number(c.abilities.con)||10) - conRaised(feat)); }
+/* The level-up that gave the feat, if one did. */
+function levelUpOf(c, feat){
+  return (c.levelHistory||[]).find(function(r){ return !!feat.id && (r.featId===feat.id || r.bonusFeatId===feat.id); });
+}
+/* Whether the feat's Constitution is known to be in the hit points. */
+function hpCounted(c, feat){ return conRaised(feat) > 0 && !!(feat.applied.conHp || levelUpOf(c, feat)); }
+/* Puts the feat's part in the records of the levels it was there for (way
+   1) or takes it out (-1), while its Constitution is on the sheet. From the
+   last level back, with the Constitution before and after each one. */
+function shareLevels(c, feat, way){
+  if(!hpCounted(c, feat)) return;
+  var raised = conRaised(feat), own = levelUpOf(c, feat), note = feat.applied.conHp;
+  var history = c.levelHistory||[], level = totalLevel(c), after = Number(c.abilities.con)||10;
+  for(var i = history.length - 1; i >= 0 && level > (note ? note.level : 1); i--, level--){
+    var r = history[i], before = after - ((r.asi && r.asi.con) || 0);
+    (c.feats||[]).forEach(function(f){ if(levelUpOf(c, f)===r) before -= conRaised(f); });
+    var gave = mod(after) * level - mod(before) * (level - 1);
+    var without = mod(after - raised) * level - mod(r===own ? before : before - raised) * (level - 1);
+    r.hpGain = (Number(r.hpGain)||0) + way * (gave - without);
+    if(r===own) return;
+    after = before;
+  }
+}
+/* applyFeatPicks for a feat added on the sheet, or a level-up's whose picks
+   are finished there. The hit points it gave. */
 export function giveFeatPicks(c, feat, picks){
-  var was = conMod(c), before = feat.applied, old = before && before.conHp;
+  var was = conMod(c), unknown = conRaised(feat) > 0 && !hpCounted(c, feat);
+  shareLevels(c, feat, -1);
   applyFeatPicks(c, feat, picks);
-  var up = conMod(c) - was, gain = up * totalLevel(c);
+  var gain = (conMod(c) - was) * totalLevel(c);
   if(gain) changeMaxHp(c, gain);
-  // (A level-up's feat whose picks are finished later keeps none: its hit
-  // points are the level-up's.)
-  if(feat.applied && feat.applied.abilities.con && (up || old || !before))
-    feat.applied.conHp = {mod: (old ? old.mod : 0) + up, level: old && !up ? old.level : totalLevel(c)};
+  if(conRaised(feat) && !unknown){
+    if(!levelUpOf(c, feat)) feat.applied.conHp = {mod: conModFrom(c, feat), level: Math.max(1, totalLevel(c) - (c.levelHistory||[]).length)};
+    shareLevels(c, feat, 1);
+  }
   return gain;
 }
-/* The hit points removing this feat takes back. */
-export function featHpBack(c, feat){
-  var a = feat && feat.applied, raised = a && a.conHp && a.abilities && a.abilities.con;
-  if(!raised) return 0;
-  return (conMod(c) - mod((Number(c.abilities.con)||10) - raised)) * totalLevel(c);
+/* The wizard's feats, once their Constitution is in the hit points. */
+export function noteFeatHp(c){
+  (c.feats||[]).forEach(function(f){ if(conRaised(f)) f.applied.conHp = {mod: conModFrom(c, f), level: totalLevel(c)}; });
 }
+/* The hit points removing this feat takes back. */
+export function featHpBack(c, feat){ return hpCounted(c, feat) ? conModFrom(c, feat) * totalLevel(c) : 0; }
 /* revertFeatPicks for a feat removed on the sheet. */
 export function takeFeatBack(c, feat){
   var back = featHpBack(c, feat);
+  shareLevels(c, feat, -1);
   revertFeatPicks(c, feat);
   if(back) changeMaxHp(c, -back);
 }
-/* A level undone that was gained before the feat was added: that level's
-   own hit points don't have the feat's part, so it goes here. */
+/* A level undone that a feat isn't in the record of (one added on the sheet
+   on 2027-01-01, before they had it): its part goes here. */
 export function featHpOnUndo(c){
   var level = totalLevel(c), off = 0;
   (c.feats||[]).forEach(function(f){

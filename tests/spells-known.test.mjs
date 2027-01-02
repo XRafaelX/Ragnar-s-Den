@@ -16,6 +16,7 @@ import * as H from "../js/core/helpers.js";
 import { state } from "../js/core/state.js";
 import { withFakeDom } from "./fake-dom.mjs";
 import { originListSpells } from "../js/core/spell-grants.js";
+import { characterReminders } from "../js/core/reminders.js";
 
 function makeChar(classes, spells = [], abilities = {}){
   const c = newCharacter("Test");
@@ -335,6 +336,15 @@ test("use all my spells: nothing needs preparing, and the ticks come back when i
   const has = (name, level, edition) => SK.hasPreparingClass(makeChar([{ name, subclass: "", level, edition }]));
   assert.deepEqual([has("Bard", 5), has("Warlock", 5), has("Ranger", 5), has("Paladin", 1), has("Fighter", 5)], [false, false, false, false, false]);
   assert.deepEqual([has("Wizard", 1), has("Druid", 1), has("Paladin", 2), has("Artificer", 1), has("Ranger", 1, "2024")], [true, true, true, true, true]);
+});
+
+test("use all my spells: the 2024 wizard isn't reminded to swap a prepared spell", () => {
+  const c = newCharacter("Wizard");
+  c.classes = [{ name: "Wizard", level: 5, edition: "2024" }];
+  const reminded = () => characterReminders(c).some((r) => r.name === "Memorize Spell");
+  assert.equal(reminded(), true);
+  SK.setUseAllSpells(c, true);
+  assert.equal(reminded(), false);
 });
 
 test("use all my spells: a level-up adds new spells, and never asks to prepare one on the sheet", () => {
