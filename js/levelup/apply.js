@@ -22,7 +22,7 @@ import { openInfoModal } from "../ui/info-modal.js";
 import { playAdd, playDelete } from "../ui/sound.js";
 import { showActionToast } from "../ui/toast.js";
 import { featDef, featHasPicks, applyFeatPicks, revertFeatPicks, featSpellEntries, campaignFeatCopy } from "../core/feat-picks.js";
-import { applyLearn, undoLearn, preparedMax } from "../core/spells-known.js";
+import { applyLearn, undoLearn, preparedMax, usesAllSpells } from "../core/spells-known.js";
 import { lu, luEdition, learnActive, abilityName, progFor, target, stepApplicable, optionPlans, optChoice, profPicksToApply, variantsToApply, invChoice, chosenSubclass, dueSpellChoices, currentLearnPlan, learnSections, close, featureAbilityBonus, hpGain } from "./session.js";
 
 /* ---------------- Apply & undo ---------------- */
@@ -389,7 +389,7 @@ function showUnlocked(c, s){
     // a 2014 class's with its level and its spellcasting ability.
     var prepCl = classEntryOf(c, s.className), prepEd = (prepCl || {}).edition;
     var prepNow = prepCl ? preparedMax(c, prepCl) : 0, prepWas = s.preparedBefore || 0;
-    if(prepNow > prepWas) stat("Prepared spells", prepNow+" a day"+(prepWas ? " (was "+prepWas+")" : ""));
+    if(prepNow > prepWas && !usesAllSpells(c)) stat("Prepared spells", prepNow+" a day"+(prepWas ? " (was "+prepWas+")" : ""));
     // The Circle of Dragons' breath grows with the druid level (its words are in Dragon Shape).
     var breathNow = dragonBreathStep(c), breathWas = s.breathBefore;
     if(breathNow && breathWas && breathNow.dice > breathWas.dice) stat("Breath Weapon", breathNow.dice+"d6 in a "+breathNow.cone+" ft cone (was "+breathWas.dice+"d6, "+breathWas.cone+" ft)");

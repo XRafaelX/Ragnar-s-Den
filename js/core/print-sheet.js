@@ -26,6 +26,7 @@ import { spellcastingStats, characterProficiencies } from "./sheet-numbers.js";
 import { storyShape, storyTables } from "./background-story.js";
 import { godByText } from "./faith.js";
 import { useSpellsOf } from "./spell-edition.js";
+import { usesAllSpells } from "./spells-known.js";
 import { spellScalingLine } from "./spell-scaling.js";
 import { ABILITIES, SKILLS } from "../data/abilities-skills.js";
 import { SPELL_DATA, catalogSpellName } from "../data/spells.js";
@@ -92,7 +93,7 @@ function spellList(c){
     var name = (sp.name||"").trim();
     if(!name || seen[name.toLowerCase()]) return;
     seen[name.toLowerCase()] = true;
-    out.push({name: name, level: Number(sp.level)||0, prepared: (Number(sp.level)||0) === 0 || !!sp.prepared, sp: sp, note: ""});
+    out.push({name: name, level: Number(sp.level)||0, prepared: (Number(sp.level)||0) === 0 || !!sp.prepared || usesAllSpells(c), sp: sp, note: ""});
   });
   featureSpells(c).forEach(function(fs){
     if(fs.kind === "expanded") return;          // a patron's list to choose from, not spells known

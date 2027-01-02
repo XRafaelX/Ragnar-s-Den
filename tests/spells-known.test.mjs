@@ -315,6 +315,51 @@ test("prepared limit (2024 table): a cleric 1 prepares 4, even with WIS 8; untic
   assert.equal(SK.preparedState(lock, "Warlock"), null);
 });
 
+test("use all my spells: nothing needs preparing, and the ticks come back when it's off", () => {
+  const c = makeChar([{ name: "Cleric", subclass: "Life Domain", level: 5 }], ["Bane", "Command", "Guiding Bolt", "Sanctuary"]);
+  c.spells[0].prepared = true;
+  const before = JSON.stringify(c.spells);
+  assert.ok(SK.hasPreparingClass(c) && !SK.usesAllSpells(c) && SK.spellNeedsPreparing(c, c.spells[1]));
+  SK.setUseAllSpells(c, true);
+  assert.deepEqual([c.useAllSpells, c.dmApproved], [true, { prepare: true }], "the DM's approval covers the limit too");
+  assert.ok(c.spells.every((sp) => !SK.spellNeedsPreparing(c, sp) && SK.preparingClassFor(c, sp) === "" && SK.prepareProblem(c, sp) === null));
+  assert.deepEqual([SK.classPrepares(c, "Cleric"), SK.preparedState(c, "Cleric"), SK.spellCounts(c)[0].prepared], [false, null, null]);
+  assert.ok(SK.hasPreparingClass(c), "the switch stays on offer");
+  H.longRest(c);
+  const back = JSON.parse(JSON.stringify(c)); ensureShape(back);
+  assert.equal(SK.usesAllSpells(back), true, "kept through a rest, a save and a load");
+  SK.setUseAllSpells(c, false);
+  assert.ok(!("useAllSpells" in c) && SK.spellNeedsPreparing(c, c.spells[1]));
+  assert.equal(JSON.stringify(c.spells), before);
+  // Offered to classes that prepare: not a bard, a 2014 ranger or a paladin 1.
+  const has = (name, level, edition) => SK.hasPreparingClass(makeChar([{ name, subclass: "", level, edition }]));
+  assert.deepEqual([has("Bard", 5), has("Warlock", 5), has("Ranger", 5), has("Paladin", 1), has("Fighter", 5)], [false, false, false, false, false]);
+  assert.deepEqual([has("Wizard", 1), has("Druid", 1), has("Paladin", 2), has("Artificer", 1), has("Ranger", 1, "2024")], [true, true, true, true, true]);
+});
+
+test("use all my spells: a level-up adds new spells, and never asks to prepare one on the sheet", () => {
+  const c = makeChar([{ name: "Cleric", subclass: "Life Domain", level: 4 }],
+    ["Bane", "Command", "Guiding Bolt", "Sanctuary", "Healing Word", "Silence", "Aid", "Augury"], { wis: 14 });
+  c.spells.slice(0, 6).forEach((sp) => { sp.prepared = true; });
+  const off = section(planFor(c, "Cleric"), "prepare");
+  assert.deepEqual([off.title, off.count, off.names.includes("Aid"), off.tags.Aid[0]], ["Spells to prepare", 1, true, "On your sheet"]);
+  SK.setUseAllSpells(c, true);
+  const plan = planFor(c, "Cleric"), on = section(plan, "prepare");
+  assert.deepEqual([on.title, on.count], ["Spells to add", 1], "as many as the class's count grows by, though 8 are on the sheet");
+  assert.equal(on.help, "Pick 1 cleric spell to add, up to 3rd level. You use all your spells, so it's ready to cast.");
+  assert.ok(!on.names.some((n) => c.spells.some((sp) => sp.name === n)) && on.names.includes("Spirit Guardians"));
+  assert.ok(!/prepare/.test(plan.summary), plan.summary);
+  const was = JSON.stringify(c.spells), rec = SK.applyLearn(c, "Cleric", plan, plan.sections, { prepare: ["Spirit Guardians"] });
+  assert.deepEqual([rec.added, rec.toPrepare], [["Spirit Guardians"], []], "the popup says it was learned");
+  SK.undoLearn(c, rec);
+  assert.equal(JSON.stringify(c.spells), was);
+  // A wizard's new spellbook spells are the same, switch or not.
+  const w = makeChar([{ name: "Wizard", subclass: "", level: 4 }], ["Shield"], { int: 16 });
+  const ids = () => planFor(w, "Wizard").sections.map((s) => s.id + s.count);
+  const plain = ids(); SK.setUseAllSpells(w, true);
+  assert.deepEqual(ids(), plain);
+});
+
 test("prepared past the limit: the DM approves once and it's remembered, never a spell of too high a level", () => {
   const c = makeChar([{ name: "Cleric", subclass: "Life Domain", level: 1, edition: "2024" }],
     ["Bane", "Command", "Guiding Bolt", "Healing Word", "Sanctuary", "Shield of Faith", "Lesser Restoration"]);

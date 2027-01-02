@@ -290,19 +290,24 @@ export function learnPlan(c, entry, isNewClass){
     var prepGain = Math.max(0, prepNow - (isNewClass ? 0 : preparedAt(entry.name, lv - 1, entry.edition, scores)));
     var prepHave = known.spells.filter(function(sp){ return sp.prepared; }).length;
     prepareRoom = known.certain ? Math.max(0, prepNow - prepHave) : prepGain;
+    // Using all their spells, every one on the sheet is ready already: new
+    // ones to add, as many as the class's count grows by.
+    if(usesAllSpells(c) && !def.spellbook) prepareRoom = Math.max(prepGain, known.certain ? prepNow - known.spells.length : 0);
   }
   if(prepareRoom && !def.spellbook){
     var prepList = classListNames(entry, def, range(1, maxLevel), tasha, c);
     var prepTags = tagsFor(prepList.names, prepList.extra);
-    var waiting = isNewClass ? [] : known.spells.filter(function(sp){
+    var all = usesAllSpells(c);
+    var waiting = isNewClass || all ? [] : known.spells.filter(function(sp){
       var d = SPELL_DATA[catalogSpellName(sp.name)];
       return !sp.prepared && d && d.level >= 1 && d.level <= maxLevel;
     }).map(function(sp){ return catalogSpellName(sp.name); }).sort();
     waiting.forEach(function(n){ prepTags[n] = ["On your sheet"].concat(prepTags[n] || []); });
     var prepNames = waiting.concat(prepList.names.filter(offered));
     var prepCount = Math.min(prepareRoom, prepNames.length);
-    if(prepCount > 0) sections.push({id: "prepare", kind: "spell", title: "Spells to prepare",
-      help: "Pick " + prepCount + " " + cls + " spell" + (prepCount===1 ? "" : "s") + " to prepare" + upToText(maxLevel) + " You can change them after any long rest on the Spells tab.",
+    if(prepCount > 0) sections.push({id: "prepare", kind: "spell", title: all ? "Spells to add" : "Spells to prepare",
+      help: "Pick " + prepCount + " " + cls + " spell" + (prepCount===1 ? "" : "s") + (all ? " to add" : " to prepare") + upToText(maxLevel) +
+        (all ? " You use all your spells, so " + (prepCount===1 ? "it's" : "they're") + " ready to cast." : " You can change them after any long rest on the Spells tab."),
       count: prepCount, names: prepNames, tags: prepTags});
   }
   if(def.spellbook && maxLevel){
@@ -342,7 +347,7 @@ export function learnPlan(c, entry, isNewClass){
     if(more) tashaNote = "Tasha's Cauldron adds " + more + " more " + cls + " spell" + (more===1 ? "" : "s") + " to choose from if your character uses Tasha's optional class features (Information tab).";
   }
   return {sections: sections, auto: auto, maxLevel: maxLevel, def: def, known: known, note: note, tashaNote: tashaNote, prepareRoom: prepareRoom,
-    granted: granted.map(function(g){ return {name: g.name, source: g.source}; }), freed: freed, summary: summaryText(entry, def, known, lv, prepDef && !def.spells && !isNewClass ? preparedAt(entry.name, lv, entry.edition, abilityScores(c)) : 0)};
+    granted: granted.map(function(g){ return {name: g.name, source: g.source}; }), freed: freed, summary: summaryText(entry, def, known, lv, prepDef && !def.spells && !isNewClass && !usesAllSpells(c) ? preparedAt(entry.name, lv, entry.edition, abilityScores(c)) : 0)};
 }
 function firstCastingLevel(def){
   for(var i = 1; i <= 20; i++) if(def.cantrips[i] || (def.spells && def.spells[i]) || (def.spellbook && i===1)) return i;
@@ -432,7 +437,7 @@ export function applyLearn(c, className, plan, sections, picks){
   sections.forEach(function(s){ (picks[s.id]||[]).slice(0, s.count).forEach(function(n){ if(n) learn(n, s.kind, s.id); }); });
   // The "Spells to prepare" picks, new or already on the sheet (for the popup).
   var prep = sections.find(function(s){ return s.id==="prepare"; });
-  rec.toPrepare = prep ? (picks.prepare||[]).slice(0, prep.count).filter(Boolean) : [];
+  rec.toPrepare = prep && !usesAllSpells(c) ? (picks.prepare||[]).slice(0, prep.count).filter(Boolean) : [];
   return rec;
 }
 
@@ -504,7 +509,7 @@ export function spellCounts(c){
       if(def.spells && def.spells[lv]) row.spells = {have: known.spells.length, max: def.spells[lv]};
     }
     var max = preparedMax(c, cl);
-    if(max && known.certain) row.prepared = preparedCount(c, known, max);
+    if(max && known.certain && !usesAllSpells(c)) row.prepared = preparedCount(c, known, max);
     if(row.spells || row.cantrips || row.prepared) out.push(row);
   });
   return out;
@@ -514,6 +519,21 @@ export function spellCounts(c){
    Intellect counts while attuned). See preparedAt. */
 export function preparedMax(c, cl){
   return preparedAt(cl.name, Number(cl.level)||1, cl.edition, abilityScores(c));
+}
+/* "Use all my spells" (c.useAllSpells), for a table that doesn't prepare
+   spells: every spell on the sheet is ready to cast, and no class of the
+   character's prepares (classPrepares, preparedState). The Prepared ticks
+   stay as they are, for when it's turned off. Going past the daily limit is
+   the DM's call, so turning it on counts as their approval of that too. */
+export function usesAllSpells(c){ return !!c.useAllSpells; }
+export function setUseAllSpells(c, on){
+  if(!on){ delete c.useAllSpells; return; }
+  c.useAllSpells = true;
+  approveByDm(c, "prepare");
+}
+/* Whether the rules have the character prepare spells, used or not. */
+export function hasPreparingClass(c){
+  return (c.classes||[]).some(function(cl){ return preparedMax(c, cl) > 0; });
 }
 /* True when a sheet spell is always ready: a cantrip, or a spell a
    known caster learned (bards, sorcerers, warlocks and rangers don't
@@ -526,10 +546,10 @@ export function spellNeedsPreparing(c, sp){
   return (c.classes||[]).some(function(cl){ return classPrepares(c, cl.name); });
 }
 /* Whether the character's class of that name prepares its spells (the 2024
-   ranger does, the 2014 one knows a set). */
+   ranger does, the 2014 one knows a set). None does when they use all. */
 export function classPrepares(c, className){
   var cl = classEntryOf(c, className);
-  return !!preparingDef(className, cl && cl.edition);
+  return !usesAllSpells(c) && !!preparingDef(className, cl && cl.edition);
 }
 
 /* The preparing class a sheet spell belongs to, or "" when it has none
@@ -553,7 +573,7 @@ function preparedCount(c, known, max){
 }
 /* The day's prepared spells for a preparing class (preparedCount), or null. */
 export function preparedState(c, className){
-  var cl = classEntryOf(c, className);
+  var cl = !usesAllSpells(c) && classEntryOf(c, className);
   var max = cl ? preparedMax(c, cl) : 0;
   if(!max) return null;
   var known = classKnownSpells(c, className);

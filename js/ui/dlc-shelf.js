@@ -142,6 +142,14 @@ export var ARTIFICER_FIREARMS_CARD = {key: "artificerFirearms", series: "Tasha's
   text: "If your DM uses firearms and your artificer has seen them in use, your artificer is proficient with them. You add your proficiency bonus to attacks with pistols, muskets and other guns."};
 export var ARTIFICER_FIREARMS_OUTCOME = "<b>Firearms:</b> you're proficient with them. Add a pistol or musket from the Firearms tab under + Add Weapon on the Inventory tab.";
 
+/* Spells without preparing (c.useAllSpells, see usesAllSpells in
+   js/core/spells-known.js), offered only to a character whose class
+   prepares them. */
+export var ALL_SPELLS_CARD = {key: "allSpells", series: "House rule", title: "Use all your spells", switchLabel: "Use all your spells without preparing them",
+  perks: ["No preparing each day", "Every spell is ready", "Slots still count"],
+  text: "Some classes choose a few spells to prepare after each long rest, and can only cast those. With this on, every spell on your Spells tab is ready to cast."};
+export var ALL_SPELLS_OUTCOME = "<b>All your spells:</b> every spell on the Spells tab is ready to cast. Turn this off to go back to the spells you had prepared.";
+
 /* The 2024 Player's Handbook's character rules (p. 38) for older races
    and backgrounds (wizardState.rules2024 / c.rules2024). The 2024
    backgrounds and species follow them whatever this says (the card is

@@ -22,7 +22,7 @@ import { classEntryOf, isDruid2024 } from "./class-features.js";
 import { characterResources } from "./character-resources.js";
 import { spellSlotsLeft, spendSpellSlot, resourceLeft, spendResource, startConcentration, concentratingOn, characterEffects } from "./effects.js";
 import { characterSpellEdition } from "./spell-edition.js";
-import { spellOwner, spellNeedsPreparing } from "./spells-known.js";
+import { spellOwner, spellNeedsPreparing, usesAllSpells } from "./spells-known.js";
 import { dragonShapeStats, wildShapeSpellNote, hasBeastSpells } from "./druid.js";
 import { smiteSpellDef, characterSmiteSpells, castSmiteFree } from "./smites.js";
 import { spellAtLevel, dropsConcentration } from "./spell-scaling.js";
@@ -48,6 +48,9 @@ function sourcesOf(fs){
   return fs ? spellSources(fs).filter(function(s){ return s.kind!=="expanded"; }) : [];
 }
 function known(s){ return s.kind==="prepared" || s.kind==="known"; }
+/* ...or one a feature wrote in the spellbook (Undead Thralls' Animate
+   Dead), for a character who uses all their spells. */
+function readyFrom(c, s){ return known(s) || (s.kind==="spellbook" && usesAllSpells(c)); }
 
 /* The character's classes a sheet spell can belong to: its own, or, for an
    untagged one that two classes could own, any that has it on its list. */
@@ -90,9 +93,9 @@ function castProblem(c, sp, sources){
 
 /* Whether the spell can be cast with a spell slot: one on the sheet that's
    prepared or known, or one a feature or feat lets you cast with them. */
-function usesSlots(sp, sources, ready){
+function usesSlots(c, sp, sources, ready){
   if(sp && ready && !sp.arcanum) return true;
-  return sources.some(function(s){ return s.cost ? s.cost.slots : known(s) || (s.kind==="free" && !!s.slots); });
+  return sources.some(function(s){ return s.cost ? s.cost.slots : readyFrom(c, s) || (s.kind==="free" && !!s.slots); });
 }
 function hasPlainSlots(c){
   var slots = (c.spellcasting || {}).slots || {};
@@ -142,7 +145,7 @@ export function castOptions(c, o){
   var conc = needsConcentration(name, d), problem = castProblem(c, sp, sources);
   if(!level) return conc ? {ways: problem ? [] : [{id: "cantrip", label: "", left: "", level: 0, log: "Cast."}], problem: problem} : null;
 
-  var ready = sp ? !spellNeedsPreparing(c, sp) || !!sp.prepared : sources.some(known);
+  var ready = sp ? !spellNeedsPreparing(c, sp) || !!sp.prepared : sources.some(function(s){ return readyFrom(c, s); });
   var ways = [], points = [], short = ""; // (short: what ran out, when that leaves no way)
   // (A wizard 18's Spell Mastery works while the spell is prepared, which
   // the 2024 one sees to itself.)
@@ -176,7 +179,7 @@ export function castOptions(c, o){
     }
     if(have >= 0 && have < cost.amount && !short) short = "It costs " + cost.label + ", and you have " + have + " left.";
   });
-  if(!onCard && usesSlots(sp, sources, ready) && hasAnySlots(c)){
+  if(!onCard && usesSlots(c, sp, sources, ready) && hasAnySlots(c)){
     var drake = dragonShapeStats(c);
     var slots = spellSlotsLeft(c).filter(function(s){ return s.level >= level && !(drake && s.level > 3); });
     var pact = pactIsUsual(c, sp, sources);

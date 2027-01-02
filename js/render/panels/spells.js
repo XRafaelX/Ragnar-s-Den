@@ -1,5 +1,5 @@
 import { save } from "../../core/state.js";
-import { wildShapeSpellNote, dragonShapeCastProblem, fmtMod, clamp, ce, featureSpells, patronSpells, characterIsCaster, classSpellChoices, spellOptionText, ordinal, plainAttackRollMode, classEntryOf, concentratingOn, startConcentration, concentrationLabel } from "../../core/helpers.js";
+import { wildShapeSpellNote, dragonShapeCastProblem, fmtMod, clamp, ce, featureSpells, patronSpells, characterIsCaster, classSpellChoices, spellOptionText, ordinal, plainAttackRollMode, classEntryOf, concentratingOn, startConcentration, concentrationLabel, dmApproved } from "../../core/helpers.js";
 import { logRoll } from "../../dice/dice.js";
 import { makeCard, renderAll } from "../sheet.js";
 import { rollAttack } from "./sheet-rolls.js";
@@ -16,7 +16,7 @@ import { showActionToast } from "../../ui/toast.js";
 import { pipChanged, pipsRefilled } from "../../ui/fx.js";
 import { themedPicker } from "../../ui/themed-picker.js";
 import { spellCounts, spellNeedsPreparing, classKnownSpells, casterDef, preparingClassFor, preparedState, prepareProblem, prepareNeedsDm, prepareWithDm, prepareLevelProblem, spellOwner, cantripFormulas, swapCantripFormula } from "../../core/spells-known.js";
-import { classPrepares, keepsPrepared } from "../../core/spells-known.js";
+import { classPrepares, keepsPrepared, usesAllSpells, setUseAllSpells } from "../../core/spells-known.js";
 import { spellScalingLine, spellRangeText, healingNote, circleSpellNote } from "../../core/spell-scaling.js";
 import { spellcastingStats } from "../../core/sheet-numbers.js";
 import { renderSmitesCard } from "./smite-spells.js";
@@ -167,9 +167,13 @@ function appendScaling(card, text){
   card.appendChild(p);
 }
 
-// When Cast was last pressed: the second tap of a double tap on it lands on
-// the row behind the closing sheet, and shouldn't open that one.
-var lastCast = 0;
+// When and where Cast was last pressed: the second tap of a double tap on it
+// lands on the row behind the closing sheet, and shouldn't open that one.
+// (A quick tap anywhere else is meant.)
+var lastCast = null;
+function castTapAgain(e){
+  return !!lastCast && Date.now() - lastCast.at < 400 && Math.abs(e.clientX - lastCast.x) < 30 && Math.abs(e.clientY - lastCast.y) < 30;
+}
 /* The whole card is the tap target for the details sheet. Taps on its
    own controls (Prepared, Learn) stop before they reach it. */
 function makeCardOpen(card, name, open, blocked){
@@ -179,7 +183,7 @@ function makeCardOpen(card, name, open, blocked){
   card.setAttribute("aria-label", (name || "Spell") + (blocked ? ", can't be cast in your dragon shape" : "") + ", show details");
   // (Draconic Magic: greyed, with the reason, while the shape can't cast it.)
   if(blocked){ card.classList.add("spell-shape-blocked"); card.title = blocked; }
-  card.addEventListener("click", function(){ if(Date.now() - lastCast > 400) open(); });
+  card.addEventListener("click", function(e){ if(!castTapAgain(e)) open(); });
   card.addEventListener("keydown", function(e){
     if(e.target !== card) return;
     if(e.key==="Enter" || e.key===" "){ e.preventDefault(); open(); }
@@ -292,7 +296,7 @@ function openSpellDetails(c, o){
     if(sp && spellNeedsPreparing(c, sp)) body.appendChild(preparedSwitch(c, sp, refresh));
     // One a feature wrote in the spellbook (Undead Thralls' Animate Dead) is
     // prepared like the rest: that puts it on the sheet.
-    else if(!sp && fs.kind==="spellbook" && fs.data){
+    else if(!sp && fs.kind==="spellbook" && fs.data && !usesAllSpells(c)){
       var copy = Object.assign(spellFromCatalog(fs.name, fs.data), {learnedBy: fs.className});
       body.appendChild(preparedSwitch(c, copy, function(){
         c.spells.push(copy);
@@ -445,11 +449,11 @@ function castControl(c, o, cast, foot, btns, close){
   } else if(how.textContent) box.appendChild(how);
   b.type = "button"; b.textContent = "Cast";
   b.setAttribute("aria-label", "Cast " + name);
-  b.addEventListener("click", function(){
+  b.addEventListener("click", function(e){
     b.disabled = true; // (it keeps the focus while the sheet slides away)
     var done = castSpell(c, o, way, skip && skip.checked ? cast.skip : "");
     if(!done) return;
-    lastCast = Date.now();
+    lastCast = {at: Date.now(), x: e.clientX, y: e.clientY};
     close();
     save(); renderAll();
     // The last full pip of the slot it took empties.
@@ -1051,9 +1055,17 @@ function countState(n){ return n.have > n.max ? (n.approved ? "full" : "over") :
    A sheet listing each preparing class's spells with a switch each and
    the daily limit (ticking past it asks once if the DM approves, and a
    spell too high a level is blocked). Opened from the Known / prepared card and after a long rest
-   on the Vitals tab (only when there's a spell to choose). */
+   on the Vitals tab (only when there's a spell to choose). A table that
+   doesn't prepare spells turns it all off at the top (usesAllSpells): then
+   it never opens, and the Information tab's Optional rules turn it back on. */
 function preparingClasses(c){
   return (c.classes||[]).filter(function(cl){ return preparedState(c, cl.name); }).map(function(cl){ return cl.name; });
+}
+/* Turn on "Use all my spells", asking once whether the DM approves. */
+export function askToUseAllSpells(c, done){
+  function on(){ setUseAllSpells(c, true); done(); }
+  if(dmApproved(c, "prepare")) on();
+  else askDm("Use all your spells?", "The rules let you prepare only some of your spells each day.", on);
 }
 export function openPrepareSheet(c, onlyWithChoices){
   var classes = preparingClasses(c);
@@ -1077,6 +1089,18 @@ export function openPrepareSheet(c, onlyWithChoices){
     var lead = ce("p", "bs-subtitle");
     lead.textContent = "After a long rest you choose which spells are ready today. Cantrips are always ready.";
     body.appendChild(lead);
+    var all = ce("label", "inv-eq-pill prep-all"), allCb = ce("input", "chk");
+    allCb.type = "checkbox";
+    allCb.addEventListener("change", function(){
+      allCb.checked = false; // (until the DM's answer)
+      askToUseAllSpells(c, function(){
+        close(); save(); renderAll();
+        showActionToast("All your spells are ready. You can turn this off on the Information tab.");
+      });
+    });
+    all.appendChild(allCb);
+    all.appendChild(document.createTextNode("Use all my spells without preparing them"));
+    body.appendChild(all);
 
     var granted = featureSpells(c).filter(function(fs){ return keepsPrepared(fs) && fs.level > 0; });
     classes.forEach(function(cls){

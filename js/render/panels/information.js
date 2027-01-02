@@ -9,13 +9,15 @@ import { BACKGROUND_INFO, BACKGROUND_INFO_FALLBACK, backgroundFeatures } from ".
 import { ALIGNMENT_INFO, ALIGNMENT_INFO_FALLBACK } from "../../data/alignments.js";
 import { classFeatureList, classVariants, variantFor, syncTashaAdditions, escapeHtml, raceTraitFeatures, classHasEdition, editionEntry, setClassEdition, classLevelOf, artificerFirearms } from "../../core/helpers.js";
 import { backgroundFeatGrant, backgroundFeatLabel, campaignFeatMissing, originFeatMissing } from "../../core/feat-picks.js";
-import { dlcShelf, campaignBookCard, GUN_MISFIRE_CARD, GUN_MISFIRE_OUTCOME, ARTIFICER_FIREARMS_CARD, ARTIFICER_FIREARMS_OUTCOME, classEditionCard, classEditionOutcome, RULES_2024_CARD, rules2024Lock } from "../../ui/dlc-shelf.js";
+import { dlcShelf, campaignBookCard, GUN_MISFIRE_CARD, GUN_MISFIRE_OUTCOME, ARTIFICER_FIREARMS_CARD, ARTIFICER_FIREARMS_OUTCOME, classEditionCard, classEditionOutcome, RULES_2024_CARD, rules2024Lock, ALL_SPELLS_CARD, ALL_SPELLS_OUTCOME } from "../../ui/dlc-shelf.js";
 import { hasGunslingerClass } from "../../data/weapons.js";
 import { syncClassPicks } from "../../core/class-picks.js";
 import { LANGUAGES, LANGUAGE_GROUP_LABELS } from "../../data/languages.js";
 import { playAdd, playDelete } from "../../ui/sound.js";
 import { themedPicker } from "../../ui/themed-picker.js";
 import { renderPersonalityCard } from "./personality.js";
+import { askToUseAllSpells } from "./spells.js";
+import { hasPreparingClass, usesAllSpells, setUseAllSpells } from "../../core/spells-known.js";
 import { CAMPAIGN_FEATS } from "../../data/feats.js";
 import { RACE_DATA } from "../../data/race-data.js";
 import { usesRules2024 } from "../../core/feats-2024.js";
@@ -410,6 +412,7 @@ var rulesTapped = ""; // the card tapped just before this redraw
 function optionalRulesCard(c){
   var books = Object.keys(CAMPAIGN_FEATS), gunslinger = hasGunslingerClass(c), artificer = classLevelOf(c, "Artificer") > 0, edClasses = (c.classes||[]).map(function(cl){ return cl.name; }).filter(function(n){ return classHasEdition(n, "2024"); });
   var onEdition = function(n){ return !!editionEntry(c, n, "2024"); };
+  var prepares = hasPreparingClass(c);
   // Swaps the class levels have reached, and the additions the switch gives.
   var variants = [], additions = [];
   (c.classes||[]).forEach(function(cl){
@@ -426,10 +429,10 @@ function optionalRulesCard(c){
   card.appendChild(dlcShelf({
     id: "opt-rules-panel", title: "Optional rules", wide: true, open: !!rulesOpen[c.id], fresh: tapped,
     onToggle: function(open){ rulesOpen[c.id] = open; },
-    lead: "Extra rules from other books. Your DM decides whether your table uses them: tap one to turn it on, and tap it again to turn it off.",
+    lead: "Extra rules, most of them from other books. Your DM decides whether your table uses them: tap one to turn it on, and tap it again to turn it off.",
     sub: function(){
       var on = (c.tashaOptional ? ["Tasha's optional class features"] : []).concat(usesRules2024(c) ? ["the 2024 character rules"] : []).concat(CAMPAIGN_FEATS[c.campaign] ? [c.campaign] : [])
-        .concat(gunslinger && c.gunMisfire ? ["firearm misfires"] : []).concat(artificer && c.artificerFirearms ? ["artificer firearms"] : []).concat(edClasses.filter(onEdition).map(function(n){ return "the 2024 " + n.toLowerCase(); }));
+        .concat(gunslinger && c.gunMisfire ? ["firearm misfires"] : []).concat(artificer && c.artificerFirearms ? ["artificer firearms"] : []).concat(prepares && usesAllSpells(c) ? ["all your spells without preparing"] : []).concat(edClasses.filter(onEdition).map(function(n){ return "the 2024 " + n.toLowerCase(); }));
       return on.length ? "Using " + on.join(" and ") : "Tasha's Cauldron, the 2024 character rules" + (edClasses.length ? ", the campaign books and the 2024 " + edClasses.join(" and ").toLowerCase() : " and the campaign books") + " are in here. None are in use.";
     },
     cards: [{key: "tasha", series: "Tasha's Cauldron of Everything", title: "Optional class features", switchLabel: "Use Tasha's optional class features",
@@ -437,16 +440,24 @@ function optionalRulesCard(c){
       text: "The extra options Tasha's Cauldron adds to class features (fighting styles, Metamagic, maneuvers, eldritch invocations, Pact of the Talisman), the spells it adds to each class's spell list, and swapping a fighting style, Metamagic option or maneuver at Ability Score Improvement levels."}, RULES_2024_CARD]
       .concat(gunslinger ? [GUN_MISFIRE_CARD] : [])
       .concat(artificer ? [ARTIFICER_FIREARMS_CARD] : [])
+      .concat(prepares ? [ALL_SPELLS_CARD] : [])
       .concat(edClasses.map(classEditionCard))
       .concat(books.map(function(k){
         var def = campaignBookCard(k);
         def.text = "A background with no feat of its own gets Skilled or Tough." + (CAMPAIGN_FEATS[k].level4 ? " You pick another feat from the book's list at level 4." : "");
         return def;
       })),
-    isOn: function(k){ return k==="tasha" ? !!c.tashaOptional : k==="rules2024" ? !!c.rules2024 : k==="gunMisfire" ? !!c.gunMisfire : k==="artificerFirearms" ? !!c.artificerFirearms : /^class2024:/.test(k) ? onEdition(k.slice(10)) : c.campaign===k; },
+    isOn: function(k){ return k==="tasha" ? !!c.tashaOptional : k==="rules2024" ? !!c.rules2024 : k==="gunMisfire" ? !!c.gunMisfire : k==="artificerFirearms" ? !!c.artificerFirearms : k==="allSpells" ? usesAllSpells(c) : /^class2024:/.test(k) ? onEdition(k.slice(10)) : c.campaign===k; },
     // (A 2024 species or background holds the 2024 rules on.)
     locked: function(k){ return k==="rules2024" ? rules2024Lock((RACE_DATA[c.race] || {}).edition, (BACKGROUND_INFO[c.background] || {}).edition) : ""; },
     onTap: function(k){
+      function done(){
+        rulesOpen[c.id] = true;
+        rulesTapped = k;
+        save(); renderAll();
+      }
+      // (Past the rules' limit, so it asks whether the DM approves.)
+      if(k==="allSpells" && !usesAllSpells(c)){ askToUseAllSpells(c, done); return; }
       // Steady Aim and Primal Knowledge come and go with it (and the skill picked for that).
       if(k==="tasha"){ c.tashaOptional = !c.tashaOptional; if(syncTashaAdditions(c)) syncClassPicks(c); }
       // A 2024 class: the subclass follows, and Tasha's extras for the class.
@@ -454,11 +465,10 @@ function optionalRulesCard(c){
       else if(k==="rules2024"){ if(c.rules2024) delete c.rules2024; else c.rules2024 = true; }
       else if(k==="gunMisfire"){ c.gunMisfire = !c.gunMisfire; if(!c.gunMisfire) (c.inventory||[]).forEach(function(i){ delete i.misfired; }); }
       else if(k==="artificerFirearms"){ if(c.artificerFirearms) delete c.artificerFirearms; else c.artificerFirearms = true; }
+      else if(k==="allSpells") setUseAllSpells(c, false);
       else if(c.campaign===k) delete c.campaign;
       else c.campaign = k;
-      rulesOpen[c.id] = true;
-      rulesTapped = k;
-      save(); renderAll();
+      done();
     },
     outcome: function(){
       var lines = [];
@@ -476,6 +486,7 @@ function optionalRulesCard(c){
       }
       if(gunslinger && c.gunMisfire) lines.push(GUN_MISFIRE_OUTCOME);
       if(artificer && c.artificerFirearms) lines.push(ARTIFICER_FIREARMS_OUTCOME);
+      if(prepares && usesAllSpells(c)) lines.push(ALL_SPELLS_OUTCOME);
       edClasses.filter(onEdition).forEach(function(n){ lines.push(classEditionOutcome(n)); });
       var camp = CAMPAIGN_FEATS[c.campaign];
       if(camp){

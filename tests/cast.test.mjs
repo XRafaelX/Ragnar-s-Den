@@ -9,8 +9,8 @@ import { optionSetDef } from "../js/data/class-options.js";
 import { spellAtLevel } from "../js/core/spell-scaling.js";
 import { newCharacter, ensureShape } from "../js/core/character.js";
 import { featureSpells, characterResources, startConcentration, effectOn, longRest, spellHeldBy, patronSpells } from "../js/core/helpers.js";
-import { armedSmite, landSmite } from "../js/core/smites.js";
-import { classKnownSpells, spellNeedsPreparing, preparedState } from "../js/core/spells-known.js";
+import { armedSmite, landSmite, characterSmiteSpells } from "../js/core/smites.js";
+import { classKnownSpells, spellNeedsPreparing, preparedState, setUseAllSpells } from "../js/core/spells-known.js";
 import { lunarFreeUsed, useLunarFree, setLunarPhase } from "../js/core/sorcerer.js";
 import { applySpellSlots } from "../js/levelup/levelup.js";
 import { useSpellsOf, characterSpellEdition } from "../js/core/spell-edition.js";
@@ -198,6 +198,27 @@ test("Cast uses the spell's own level: a higher slot is only ever picked by the 
   assert.equal(usual(w, "Hex"), "Pact slot (5th level)", "a pact slot is always the warlock's level");
   const m = make([["Warlock", 3], ["Sorcerer", 1]], { spells: [spell("Hex", { learnedBy: "Warlock" })] });
   assert.equal(usual(m, "Hex"), "1st-level slot");
+});
+
+test("use all my spells: every spell on the sheet can be cast, with a slot as always", () => {
+  const c = make([["Cleric", 5]], { spells: [spell("Bless"), spell("Cure Wounds", { prepared: true })] });
+  assert.equal(options(c, "Bless"), null, "not prepared");
+  setUseAllSpells(c, true);
+  assert.deepEqual(labels(c, "Bless"), labels(c, "Cure Wounds"));
+  cast(c, "Bless");
+  assert.equal(c.spellcasting.slots[1].used, 1);
+  setUseAllSpells(c, false);
+  assert.equal(options(c, "Bless"), null);
+  // A ritual that isn't prepared, and a smite on the Smites card.
+  const cleric = make([["Cleric", 3], ["Paladin", 5]], { spells: [spell("Detect Magic", { learnedBy: "Cleric" }), spell("Wrathful Smite", { learnedBy: "Paladin" })] });
+  assert.deepEqual([options(cleric, "Detect Magic"), characterSmiteSpells(cleric).some((d) => d.name === "Wrathful Smite")], [null, false]);
+  setUseAllSpells(cleric, true);
+  assert.ok(labels(cleric, "Detect Magic").includes("Ritual, 10 minutes longer") && characterSmiteSpells(cleric).some((d) => d.name === "Wrathful Smite"));
+  // What a feature wrote in the spellbook, without adding it to the sheet.
+  const necro = make([["Wizard", 6, "School of Necromancy"]]);
+  assert.equal(options(necro, "Animate Dead"), null);
+  setUseAllSpells(necro, true);
+  assert.deepEqual(labels(necro, "Animate Dead"), ["3rd-level slot, 3 left"]);
 });
 
 test("a pact slot above the spell's level: Cast's own choice for the warlock's spells only", () => {
